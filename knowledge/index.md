@@ -16,4 +16,5 @@ okf_version: 0.1
 ## Decision
 
 * [COE template](/coe-template) - Correction of Error — the fill-in record for a real failure the setup permitted.
+* [Prototype surface for foundry decide](/decisions/surface) - Decision: Prototype surface for foundry decide — chose Local web view.
 * [COE — spec-review's binary convergence loop rubber-stamps and never converges](/review-convergence-coe) - Correction of Error — a primed, severity-blind spec-review passed CLEAN over a real contradiction.

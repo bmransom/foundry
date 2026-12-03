@@ -61,3 +61,24 @@ def test_persist_writes_decision_typed_adr_append_only(tmp_path):
     # append-only: a second persist refuses to overwrite
     with pytest.raises(DecisionError):
         cap.persist_adr(o, d, tmp_path)
+
+
+def test_persisted_adr_frontmatter_passes_strict_yaml(tmp_path):
+    # the blocking bug: a title/description containing ': ' must be quoted so the
+    # knowledge check (strict YAML) accepts the landed ADR. Run foundry's own checker.
+    import importlib.util
+    from pathlib import Path as _P
+    d = OpenDecision(
+        id="store", title="Store: SQLite vs Postgres", context="which db",
+        options=(Option("SQLite", "embedded", (Consequence("simple", "benefit"),)),
+                 Option("Postgres", "server", (Consequence("ops", "cost"),))),
+    )
+    o = cap.capture(d, "SQLite", "zero ops wins", NOW)
+    adr = cap.persist_adr(o, d, tmp_path)
+    content = (tmp_path / adr.path).read_text(encoding="utf-8")
+    assert 'title: "Store: SQLite vs Postgres"' in content  # quoted → safe
+
+    kpy = _P(__file__).resolve().parents[1] / "scripts" / "knowledge.py"
+    spec = importlib.util.spec_from_file_location("kpy", kpy)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    assert mod.strict_yaml_errors(content) == []  # no unquoted ': ' rejection

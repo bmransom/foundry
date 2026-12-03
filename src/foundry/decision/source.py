@@ -24,7 +24,10 @@ def decisions_dir(repo_root: Path | str) -> Path:
 def _frontmatter(text: str) -> tuple[dict, str]:
     if not text.startswith("---"):
         return {}, text
-    _, fm, body = text.split("---", 2)
+    parts = text.split("---", 2)
+    if len(parts) < 3:
+        raise DecisionError("frontmatter opened with '---' but was never closed")
+    _, fm, body = parts
     data: dict = {}
     for line in fm.strip().splitlines():
         if ":" in line:
