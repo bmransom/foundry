@@ -6,6 +6,7 @@ Changes to the knowledge base, newest first. A reserved OKF file — no frontmat
 
 ## 2026-11-17
 
+- **New** `decision-ui` prototype: `foundry decide` serves a derived read-only web surface of **Open decisions** (`roadmap/decisions/*.md`); the engineer picks an option + rationale and it lands as a glossary-wired `decision`-typed ADR (**Decision outcome**). Terms: Open decision, Decision outcome, Decision surface (MADR/DDD provenance).
 - **Update** Fixed `foundry bootstrap` pinning a bare version (`0.2.9`): the shim fetches `git+<repo_url>@<pin>` and releases are tagged `v<version>`, so the pre-push gate failed in every fresh repo. The default pin is now the release tag, with a test tying it to release-please's tag format.
 
 ## 2026-10-18

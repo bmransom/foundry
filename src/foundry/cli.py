@@ -56,6 +56,10 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("run_id")
 
     subparsers.add_parser("gate", help="run the gate suite (AC-5.2)")
+    decide = subparsers.add_parser(
+        "decide", help="serve the interactive architectural-decision surface (prototype)"
+    )
+    decide.add_argument("--port", type=int, default=8700, help="local port (default 8700)")
     subparsers.add_parser("doctor", help="verify the repo's foundry state (AC-6.1)")
 
     boot = subparsers.add_parser(
@@ -281,6 +285,10 @@ def main(argv: list[str] | None = None) -> int:
         return _runs(args)
     if args.command == "gate":
         return _gate(args)
+    if args.command == "decide":
+        from foundry.decision.server import serve
+        serve(Path.cwd(), port=args.port)
+        return 0
     if args.command == "doctor":
         return _doctor(args)
     if args.command == "bootstrap":

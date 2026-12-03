@@ -15,6 +15,9 @@ records why none fits.
 
 | Term | Definition | Replaces (now debt) |
 |---|---|---|
+| **Open decision** | An unmade architectural choice awaiting the engineer — `roadmap/decisions/<id>.md`, ≥2 options, `status: open`; `foundry decide` renders it. Prior art: a proposed ADR (MADR). | `roadmap/decisions/` | — |
+| **Decision outcome** | The engineer's recorded choice: chosen option + rationale + timestamp, persisted as a `decision`-typed ADR under `knowledge/decisions/`. Prior art: MADR "decision outcome". | — | — |
+| **Decision surface** | The derived, read-only view `foundry decide` serves — open decisions as cards (options + consequences); writes only the ADR. | — | — |
 | **Bootstrap** | The one-time act of installing the setup into a consumer repo: inspect → interview → copy → generate → verify. | scaffold (as a verb), init |
 | **Consumer repo** | A repo that received the setup via bootstrap. | target repo, client repo |
 | **Harness** | An AI coding tool that runs foundry's skills and consumes a bootstrapped repo (Claude Code, Codex, …). Agent-harness-engineering vocabulary: the runtime that wraps an LLM — the model proposes, the harness executes — where skills are one layer. | agent (the tool), host |
