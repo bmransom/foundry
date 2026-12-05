@@ -127,7 +127,11 @@ body.left-collapsed .pane.left .pane-head .icon-btn, body.right-collapsed .pane.
 .board.panning { cursor: grabbing; }
 .board text { font-family: var(--sans); }
 .group rect { fill: var(--group); }
-.group text { fill: var(--faint); font-size: 12px; font-weight: 600; }
+.group text { fill: var(--faint); font-size: 12px; font-weight: 600; cursor: zoom-in; transition: fill var(--ease); }
+.group text:hover { fill: var(--accent); }
+/* overview: zoomed out, a card shows only its name (sized to stay legible) */
+.board.far :is(.row text, .row .glyph-dot, .divider, .subtitle, .elabel, .label-bg) { display: none; }
+.board.far .row { pointer-events: none; }
 .node { cursor: grab; }
 .board.dragging .node.moving { cursor: grabbing; }
 .node .card { fill: var(--card); stroke: var(--card-line); stroke-width: 1; filter: drop-shadow(0 1px 2px var(--shadow)); transition: stroke var(--ease); }
@@ -249,9 +253,9 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3
       <button data-view="requirements" role="tab">Spec</button>
     </div>
     <div class="float controls" id="controls">
-      <button class="icon-btn" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
-      <button class="pct" data-zoom="fit" title="Fit to screen" id="pct">100%</button>
-      <button class="icon-btn" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
+      <button class="icon-btn" data-zoom="out" title="Zoom out  (−)" aria-label="Zoom out">−</button>
+      <button class="pct" data-zoom="fit" title="Fit everything  (0). Double-click a card or group to zoom to it; F focuses the selection." id="pct">100%</button>
+      <button class="icon-btn" data-zoom="in" title="Zoom in  (+)" aria-label="Zoom in">+</button>
       <span class="sep"></span>
       <button class="icon-btn" data-zoom="reset" title="Reset layout" aria-label="Reset layout">↺</button>
     </div>
@@ -357,8 +361,9 @@ function buildBoard(kind) {
   b.layers = { groups: sv("g"), edges: sv("g"), nodes: sv("g"), pins: sv("g") };
   b.world.append(b.layers.groups, b.layers.edges, b.layers.nodes, b.layers.pins);
   svg.append(markers(), b.world);
-  b.groupEls = lay.groups.map(gr => {
-    const g = sv("g", { class: "group" }, sv("rect", { rx: 12 }), sv("text", {}, gr.label));
+  b.groupEls = lay.groups.map((gr, i) => {
+    const g = sv("g", { class: "group", "data-group": i }, sv("rect", { rx: 12 }),
+      sv("text", { class: "group-label" }, sv("title", {}, `Zoom to ${gr.label}`), gr.label));
     b.layers.groups.append(g);
     return { gr, g };
   });
@@ -435,8 +440,34 @@ function measureBoard(b) {
       need = Math.max(need, +label.getAttribute("x") + label.getComputedTextLength() + (detail ? 24 + detail.getComputedTextLength() : 0) + G.pad);
     }
     if (need > n.w) { n.w = Math.ceil(need); sizeCard(g, n, G); }
+    n.titleLen = $(".title", g).getComputedTextLength();
   }
   b.measured = true;
+}
+
+// Overview (semantic zoom): below FAR a card shows only its name, sized to read at ~13px
+// on screen but never wider than the card; group labels scale the same way.
+const FAR = 0.6;
+function setDetail(b) {
+  const k = b.view.k, far = k < FAR;
+  if (!far && !b.far) return;
+  b.far = far;
+  b.svg.classList.toggle("far", far);
+  for (const n of b.nodes.values()) {
+    const t = $(".title", b.nodeEls.get(n.id));
+    if (far) {
+      const len = n.titleLen || n.title.length * 7.8;
+      const size = Math.min(13 / k, 13 * (n.w - 2 * b.G.pad) / len, n.h * 0.45);
+      t.style.fontSize = `${size}px`;
+      t.setAttribute("x", n.w / 2); t.setAttribute("y", n.h / 2 + size * 0.35); t.setAttribute("text-anchor", "middle");
+    } else {
+      t.style.fontSize = "";
+      t.setAttribute("x", b.G.pad); t.setAttribute("y", 23); t.removeAttribute("text-anchor");
+    }
+  }
+  b.groupFont = far ? Math.min(12 / k, 40) : 12;
+  for (const { g } of b.groupEls) $("text", g).style.fontSize = far ? `${b.groupFont}px` : "";
+  drawBoard(b);
 }
 
 function rowCenter(b, rowId) {
@@ -504,7 +535,7 @@ function drawBoard(b) {
     const y0 = Math.min(...ns.map(n => n.y - n.h / 2)) - 40, y1 = Math.max(...ns.map(n => n.y + n.h / 2)) + 20;
     const r = $("rect", g);
     r.setAttribute("x", x0); r.setAttribute("y", y0); r.setAttribute("width", x1 - x0); r.setAttribute("height", y1 - y0);
-    const t = $("text", g); t.setAttribute("x", x0 + 16); t.setAttribute("y", y0 + 24);
+    const t = $("text", g); t.setAttribute("x", x0 + 16); t.setAttribute("y", y0 + 10 + (b.groupFont || 12));
   }
   drawPins(b);
 }
@@ -517,9 +548,10 @@ function drawPins(b) {
     if (b.nodes.has(id)) { const n = b.nodes.get(id); x = n.x + n.w / 2; y = n.y - n.h / 2; }
     else if (b.rowOf.has(id)) { const n = b.rowOf.get(id).node; x = n.x + n.w / 2 + 14; y = rowCenter(b, id); }
     else { const hit = b.edgeEls.find(({ e }) => e.id === id); if (!hit || !hit.e._mid) continue; [x, y] = [hit.e._mid[0] + 12, hit.e._mid[1]]; }
+    const s = b.far ? Math.min(1 / b.view.k, 2.5) : 1;  // keep pins legible in the overview
     b.layers.pins.append(sv("g", { class: "pin", "data-anchor": id },
-      sv("title", {}, `${count} open on ${id}`), sv("circle", { cx: x, cy: y, r: 9 }),
-      sv("text", { x, y: y + 3.5, "text-anchor": "middle" }, count)));
+      sv("title", {}, `${count} open on ${id}`), sv("circle", { cx: x, cy: y, r: 9 * s }),
+      sv("text", { x, y: y + 3.5 * s, "text-anchor": "middle", style: `font-size:${10.5 * s}px` }, count)));
   }
 }
 
@@ -530,23 +562,34 @@ function applyView(b) {
   host.style.backgroundSize = `${step}px ${step}px`;
   host.style.backgroundPosition = `${tx}px ${ty}px`;
   if (ui.view === b.kind) $("#pct").textContent = `${Math.round(k * 100)}%`;
+  setDetail(b);
 }
 
-function bounds(b) {
-  const ns = [...b.nodes.values()];
+function bounds(b, ids) {
+  const ns = ids ? ids.map(id => b.nodes.get(id)).filter(Boolean) : [...b.nodes.values()];
   let x0 = Math.min(...ns.map(n => n.x - n.w / 2)), x1 = Math.max(...ns.map(n => n.x + n.w / 2));
   let y0 = Math.min(...ns.map(n => n.y - n.h / 2)), y1 = Math.max(...ns.map(n => n.y + n.h / 2));
   if (b.groupEls.length) { x0 -= 20; x1 += 20; y0 -= 40; y1 += 20; }
   return { x0, y0, x1, y1 };
 }
 
-function fit(b, animate = false) {
+// Fit the given cards (all of them by default) into the canvas, never above maxK.
+function fit(b, animate = false, ids = null, maxK = 1) {
   const W = b.svg.clientWidth, H = b.svg.clientHeight;
   if (!W || !b.lay) return;
-  const { x0, y0, x1, y1 } = bounds(b), top = 56, margin = 32;
-  const k = Math.max(0.3, Math.min(1, (W - 2 * margin) / (x1 - x0), (H - top - 2 * margin) / (y1 - y0)));
+  const { x0, y0, x1, y1 } = bounds(b, ids), top = 56, margin = 32;
+  const k = Math.max(0.3, Math.min(maxK, (W - 2 * margin) / (x1 - x0), (H - top - 2 * margin) / (y1 - y0)));
   moveTo(b, { k, tx: (W - (x1 - x0) * k) / 2 - x0 * k, ty: top + (H - top - (y1 - y0) * k) / 2 - y0 * k }, animate);
 }
+
+// A card and the cards one edge away: what you want to read when you double-click it.
+function neighborhood(b, id) {
+  const ids = new Set([id]);
+  for (const { e } of b.edgeEls) { if (e.from === id) ids.add(e.to); if (e.to === id) ids.add(e.from); }
+  return [...ids];
+}
+const focusCard = (b, id) => fit(b, true, neighborhood(b, id), 1.25);
+const focusGroup = (b, i) => fit(b, true, b.lay.groups[i].members, 1.25);
 
 function moveTo(b, target, animate) {
   if (!animate || !b.view || reduceMotion()) { b.view = target; applyView(b); return; }
@@ -571,8 +614,8 @@ function centerOn(b, id) {
   if (b.nodes.has(id)) ({ x, y } = b.nodes.get(id));
   else if (b.rowOf.has(id)) { x = b.rowOf.get(id).node.x; y = rowCenter(b, id); }
   else { const hit = b.edgeEls.find(({ e }) => e.id === id); if (!hit || !hit.e._mid) return; [x, y] = hit.e._mid; }
-  const W = b.svg.clientWidth, H = b.svg.clientHeight;
-  moveTo(b, { k: b.view.k, tx: W / 2 - x * b.view.k, ty: (H + 56) / 2 - y * b.view.k }, true);
+  const W = b.svg.clientWidth, H = b.svg.clientHeight, k = Math.max(b.view.k, 1);  // navigating brings it to reading size
+  moveTo(b, { k, tx: W / 2 - x * k, ty: (H + 56) / 2 - y * k }, true);
 }
 
 function savePositions(b) {
@@ -589,10 +632,11 @@ function wireBoard(b) {
   const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; drawBoard(b); }); };
   svg.addEventListener("pointerdown", e => {
     if (e.button !== 0 || !b.lay) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     const nodeEl = e.target.closest(".node"), anchorEl = e.target.closest("[data-anchor]");
-    const node = nodeEl ? b.nodes.get(nodeEl.id) : null;
+    const node = nodeEl ? b.nodes.get(nodeEl.id) : null, label = e.target.closest(".group-label");
     b.drag = { x: e.clientX, y: e.clientY, moved: false, node, orig: node && [node.x, node.y], view: { ...b.view },
-      anchor: anchorEl ? anchorEl.dataset.anchor : null };
+      anchor: anchorEl ? anchorEl.dataset.anchor : null, group: label ? +label.parentNode.dataset.group : null };
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener("pointermove", e => {
@@ -620,12 +664,22 @@ function wireBoard(b) {
     b.drag = null;
     svg.classList.remove("dragging", "panning");
     $$(".moving", svg).forEach(n => n.classList.remove("moving"));
-    if (!d.moved) select(d.anchor);
+    if (!d.moved && d.group !== null) focusGroup(b, d.group);
+    else if (!d.moved) select(d.anchor);
     else if (d.node) savePositions(b);
     if (ui.deferred) { ui.deferred = false; refresh(); }
   };
   svg.addEventListener("pointerup", end);
   svg.addEventListener("pointercancel", end);
+  svg.addEventListener("dblclick", e => {
+    if (!b.lay) return;
+    // pointer capture (for dragging) retargets click events to the svg; ask what is really under the pointer
+    const under = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+    const nodeEl = under.closest(".node"), groupEl = under.closest(".group");
+    if (nodeEl) focusCard(b, nodeEl.id);
+    else if (groupEl) focusGroup(b, +groupEl.dataset.group);
+    else fit(b, true);
+  });
   svg.addEventListener("wheel", e => {
     if (!b.lay || !b.view) return;
     e.preventDefault();
@@ -711,10 +765,10 @@ function renderComposer() {
   if (box.contains(document.activeElement) && box.dataset.for === (ui.selected || "")) return;
   box.dataset.for = ui.selected || "";
   if (!ui.selected) {
-    box.replaceChildren(el("p", { class: "empty" }, ui.state.error ? "Fix the model error to comment." : "Click anything in the design to comment on it. Drag cards to rearrange."));
+    box.replaceChildren(el("p", { class: "empty" }, ui.state.error ? "Fix the model error to comment." : "Click anything in the design to comment on it. Drag to move; double-click to zoom."));
     return;
   }
-  const ta = el("textarea", { placeholder: "Add a comment", id: "new-body", "aria-label": "New comment" });
+  const ta = el("textarea", { placeholder: "Add a comment (Enter to start typing)", id: "new-body", "aria-label": "New comment" });
   ta.value = ui.drafts["new:" + ui.selected] || "";
   ta.addEventListener("input", () => { ui.drafts["new:" + ui.selected] = ta.value; });
   ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) postComment(); });
@@ -794,7 +848,7 @@ function select(id) {
   ui.selected = id || null;
   try { history.replaceState(null, "", location.pathname + location.search + (id ? `#${encodeURIComponent(id)}` : "")); } catch {}
   markSelection(); renderComposer(); renderComments();
-  if (id) { const ta = $("#new-body"); if (ta) ta.focus({ preventScroll: true }); }
+  // Selection does not steal focus (the canvas keys must keep working); Enter or C opens the composer.
 }
 
 function showView(kind, remember = true) {
@@ -895,7 +949,29 @@ document.addEventListener("click", e => {
   if (row) { select(row.dataset.anchor); return; }
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && !e.target.closest("textarea")) select(null);
+  const t = e.target instanceof Element ? e.target : null;
+  if ((t && t.closest("textarea, input")) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") { select(null); return; }
+  const onButton = t && t.closest("button");
+  if (((e.key === "Enter" && !onButton) || e.key.toLowerCase() === "c") && ui.selected) {
+    const ta = $("#new-body");
+    if (ta) { e.preventDefault(); ta.focus(); }
+    return;
+  }
+  const b = ui.boards[ui.view];
+  if (!b || !b.view || !BOARDS.includes(ui.view)) return;
+  const W = b.svg.clientWidth, H = b.svg.clientHeight;
+  const keys = {
+    "+": () => zoomAt(b, W / 2, H / 2, 1.25), "=": () => zoomAt(b, W / 2, H / 2, 1.25),
+    "-": () => zoomAt(b, W / 2, H / 2, 0.8), "0": () => fit(b, true),
+    "1": () => zoomAt(b, W / 2, H / 2, 1 / b.view.k),
+    f: () => {
+      const sel = ui.selected && (b.nodes.has(ui.selected) ? ui.selected : b.rowOf.has(ui.selected) ? b.rowOf.get(ui.selected).node.id : null);
+      sel ? focusCard(b, sel) : fit(b, true);
+    },
+  };
+  const run = keys[e.key.toLowerCase()];
+  if (run) { e.preventDefault(); run(); }
 });
 window.addEventListener("resize", () => { const b = ui.boards[ui.view]; if (b && b.view) applyView(b); });
 

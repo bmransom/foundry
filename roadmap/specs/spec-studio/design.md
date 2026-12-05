@@ -262,7 +262,12 @@ guidance (restraint, one accent, a small type scale). Kept only what fits a dens
   controls floating over it (view switcher top-left; zoom, fit, reset bottom-right). Drag a
   card to move it, drag the background or scroll to pan, pinch or ⌘-scroll to zoom. Edge
   labels take the first spot along the curve that clears cards and other labels; a
-  data-model label that repeats its field shows only on hover. Decision state is form
+  data-model label that repeats its field shows only on hover. Zooming out below 60% enters
+  an overview — a card shows only its name, sized to stay legible, and pins and group
+  labels scale with it. Double-click a card (it and its neighbors), a group, or its label
+  to zoom to it; navigating to an element brings it to 100%; keys `+` `−` `0` (fit) `1`
+  (100%) `F` (focus the selection) and `Enter`/`C` (comment) — selection never steals focus
+  from the canvas. Decision state is form
   (dashed = open, filled = accepted, struck = superseded); amber numbered pins mark open
   comments.
 - System sans 12 / 13 / 14 / 18 px, weights 400 / 600, sentence case; monospace only for

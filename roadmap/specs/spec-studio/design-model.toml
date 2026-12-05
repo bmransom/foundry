@@ -50,6 +50,12 @@ story = "US-1"
 statement = "WHEN the engineer drags a card, THE tool SHALL move it with its edges and keep the arrangement until reset."
 
 [[requirement]]
+id = "AC-1.4"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer double-clicks a card or a context group, THE tool SHALL zoom to fit it with its neighbors."
+
+[[requirement]]
 id = "AC-2.1"
 kind = "functional"
 story = "US-2"
