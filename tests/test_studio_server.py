@@ -127,3 +127,30 @@ def test_version_changes_when_the_model_changes(tmp_path, studio):
     v2 = json.loads(_get(base + "/api/version")[1])["version"]
     assert v1 != v2
 
+
+
+@needs_dot
+def test_the_state_carries_focus_views_and_the_punch_list(tmp_path, studio):
+    from studio_delta_fixtures import write_delta
+    write_delta(tmp_path)
+    base = studio(tmp_path, "demo")
+    state = json.loads(_get(base + "/api/state")[1])
+    assert state["error"] is None and state["has_focus"] is True
+    focus = {n["id"]: n["tier"] for n in state["focus_views"]["architecture"]["nodes"]}
+    assert focus["component:reporter"] == "change" and "component:other" not in focus
+    assert [i["kind"] for i in state["punch"]] == ["decide", "check", "check"]
+    assert state["punch"][0]["location"].startswith("roadmap/specs/demo/design-model.toml:")
+
+
+def test_editing_the_system_model_or_a_scenario_changes_the_version(tmp_path, studio):
+    from studio_delta_fixtures import write_delta
+    write_delta(tmp_path)
+    base = studio(tmp_path, "demo")
+    v1 = json.loads(_get(base + "/api/version")[1])["version"]
+    system = tmp_path / "knowledge" / "architecture" / "design-model.toml"
+    os.utime(system, ns=(system.stat().st_atime_ns, system.stat().st_mtime_ns + 1_000_000))
+    v2 = json.loads(_get(base + "/api/version")[1])["version"]
+    (tmp_path / "features").mkdir()
+    (tmp_path / "features" / "demo.feature").write_text("Feature: x\n  @AC-1.2\n  Scenario: y\n")
+    v3 = json.loads(_get(base + "/api/version")[1])["version"]
+    assert len({v1, v2, v3}) == 3

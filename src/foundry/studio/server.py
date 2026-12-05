@@ -14,6 +14,7 @@ the Host header must name localhost (DNS rebinding).
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 from dataclasses import asdict
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from foundry.studio.load import anchor_ids, load_model
 from foundry.studio.model import ModelError
+from foundry.studio.punch import evidence, punch_list
 from foundry.studio.render import RendererError, VIEW_KINDS, layout
 from foundry.studio.review import (
     CommentError, comments_path, load_comments, orphaned_ids, post_comment, reopen_comment, reply,
@@ -33,6 +35,7 @@ MODEL_FILE = "design-model.toml"
 _PAGE = Path(__file__).with_name("page.html")
 _ACTION = re.compile(r"^/api/comments/(c\d+)/(resolve|reopen|reply)$")
 _LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
+_BASE = re.compile(r'^base\s*=\s*"([^"]+)"', re.M)
 
 
 def page() -> str:
@@ -47,6 +50,7 @@ class Studio:
     """The review state for one feature, re-derived from its files on every read."""
 
     def __init__(self, repo_root: Path | str, feature: str):
+        self.repo_root = Path(repo_root)
         self.feature = feature
         self.dir = feature_dir(repo_root, feature)
         self.model_path = self.dir / MODEL_FILE
@@ -61,16 +65,35 @@ class Studio:
         except FileNotFoundError:
             return "0"
 
+    def _base_path(self) -> Path | None:
+        """The system model this feature is a delta on, read cheaply off the model's `base`."""
+        try:
+            m = _BASE.search(self.model_path.read_text(encoding="utf-8"))
+        except OSError:
+            return None
+        return Path(os.path.normpath(self.dir / m.group(1))) if m else None
+
+    def _features_stamp(self) -> str:
+        files = sorted((self.repo_root / "features").glob("*.feature"))
+        return str(hash(tuple((f.name, self._stamp(f)) for f in files)))
+
     def version(self) -> str:
-        return f"{self._stamp(self.model_path)}:{self._stamp(comments_path(self.dir))}"
+        """Changes when the model, its base, the comments, or a Scenario changes."""
+        base = self._base_path()
+        return ":".join((self._stamp(self.model_path), self._stamp(comments_path(self.dir)),
+                         self._stamp(base) if base else "-", self._features_stamp()))
 
     def model_and_views(self):
-        """(model, {kind: layout}); cached per model-file stamp. Raises ModelError / RendererError."""
-        key = self._stamp(self.model_path)
+        """(model, {"system": {kind: layout}, "focus": {kind: layout}}); cached per stamp of the
+        model and its base. Raises ModelError / RendererError."""
+        base = self._base_path()
+        key = f"{self._stamp(self.model_path)}:{self._stamp(base) if base else '-'}"
         with self.lock:
             if self._views_key != key:
                 model = load_model(self.model_path)
-                views = {kind: layout(model, kind) for kind in VIEW_KINDS}
+                views = {"system": {kind: layout(model, kind) for kind in VIEW_KINDS},
+                         "focus": {kind: layout(model, kind, scope="focus") for kind in VIEW_KINDS}
+                         if model.system is not None else {}}
                 self._views_key, self._views = key, (model, views)
             return self._views
 
@@ -79,6 +102,7 @@ class Studio:
             "feature": self.feature, "version": self.version(), "error": None,
             "title": self.feature, "summary": "", "views": {}, "toc": [], "anchors": [],
             "stories": [], "requirements": [], "decisions": [], "comments": [],
+            "focus_views": {}, "has_focus": False, "punch": [], "evidence": {},
         }
         try:
             comments = load_comments(self.dir)
@@ -93,7 +117,10 @@ class Studio:
             return out
         orphaned = orphaned_ids(comments, model)
         out.update(
-            title=model.title, summary=model.summary, views=views,
+            title=model.title, summary=model.summary, views=views["system"],
+            focus_views=views["focus"], has_focus=model.system is not None,
+            punch=[asdict(i) for i in punch_list(model, self.model_path, self.repo_root)],
+            evidence=evidence(model, self.repo_root),
             toc=[asdict(s) for s in toc(model)], anchors=sorted(anchor_ids(model)),
             stories=[asdict(s) for s in model.stories],
             requirements=[asdict(r) for r in model.requirements],
