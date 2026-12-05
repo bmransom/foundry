@@ -18,6 +18,8 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 | Graphviz delivery | system `dot` (≥ 2.42) **lays out** each view (`dot -Tjson0`); the page draws it | fully local (NFR-1); drawing in the browser lets the engineer drag cards, pan, and zoom (AC-1.3) — a Graphviz SVG cannot re-route edges when a node moves; one `apt-get install graphviz` in CI |
 | Comment anchoring | click a drawn element; its `data-anchor` **is** the element id | cards, rows inside cards, and edges each carry their element id, so a click posts a resolvable target; requirements and stories anchor from the Spec view and the outline |
 | ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` needs options, a choice, and a rationale the studio `Decision` does not carry |
+| Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
+| Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
 
 ## Vocabulary and provenance
 
@@ -44,8 +46,10 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 ## Public surface
 
 Structs first — the design model is the spine; views, comments, and the spec bundle derive
-from it. All structs are frozen dataclasses. A **name** (story/requirement/decision id,
-component, entity, field, relationship label) is non-empty and contains no whitespace.
+from it. All structs are frozen dataclasses, and the authored ones are the schema: each
+field declares its TOML key, whether the parent table supplies it, and whether it is a
+**name** (story/requirement/decision id, component, entity, field, relationship label:
+non-empty, no whitespace). Enums are `Literal` types.
 
 - **`DesignModel`** — `feature` (equals the spec directory name), `title`, `summary`, `stories`
   (list of `Story`), `requirements` (list of `Requirement`), `components` (list of
@@ -84,8 +88,13 @@ component, entity, field, relationship label) is non-empty and contains no white
   `view:architecture` | `view:data-model` | `view:requirements`, or empty for a grouping
   heading), `children`
   (list of `Section`).
-- **`Diagram`** — `kind` (`architecture` | `data-model`), `dot`, `layout`. Derived; never
-  authored.
+- **`Graph`** — one view's topology: `kind` (`architecture` | `data-model`), `nodes` (list
+  of `Node`), `edges` (list of `Edge`). Derived; never authored.
+- **`Node`** — `id` (the element id), `label`, `kind` (a component kind, or `entity`),
+  `context`.
+- **`Edge`** — `id` (the element id), `source`, `target` (node ids; the source depends on
+  the target), `label`, `kind` (`interaction` | `has-one` | `has-many` | `references`),
+  `source_row` (the field the edge leaves from, if its label names one).
 - **`VocabularyFlag`** — `term`, `where` (the element id whose text uses it). NFR-5.
 - **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
   aligned `DesignModel`.
@@ -118,6 +127,13 @@ same string:
   card (sized from its text by `GEOMETRY`), a labelled edge per interaction or relationship,
   and one cluster per `context`. A component card lists its decisions as rows (a decision
   rides in its first affected component); an entity card lists its fields as rows.
+- **`to_graph(model, kind, kinds=None) -> Graph`** — the view's graph; `kinds` keeps only
+  those edge kinds. **`strongly_connected(graph) -> list[list[str]]`** — every cycle (a
+  group of more than one node). **`build_order(graph) -> list[list[str]]`** — waves, a
+  target before its source, a cycle whole in one wave (stdlib `graphlib`).
+- **`json_schema() -> dict`** — the JSON Schema of `design-model.toml`, generated from the
+  dataclasses; `foundry studio --schema` prints it, and the committed
+  `src/foundry/studio/design-model.schema.json` must match.
 - **`run_dot(dot, fmt="json0") -> str`** — run the system `dot`; raise `RendererError` when
   it is missing, older than 2.42, or fails.
 - **`layout(model, kind) -> dict`** — `{kind, geometry, nodes, edges, groups}`: each node a
@@ -145,7 +161,8 @@ same string:
 
 `roadmap/specs/<feature>/design-model.toml` — authored. Each table maps to one struct; an
 unknown or missing required key is a `ModelError`. The parent table supplies
-`from_component` / `from_entity`; they are never authored.
+`from_component` / `from_entity`; they are never authored. A first line
+`#:schema <path to design-model.schema.json>` gives editors validation and completion.
 
 | Table | Struct | Required keys | Optional keys |
 |---|---|---|---|
@@ -206,12 +223,14 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
 
 ## Invariants
 
-- **Single source**: every `Diagram` and the `SpecBundle` derive from the `DesignModel`;
+- **Single source**: every `Graph`, its layout, and the `SpecBundle` derive from the `DesignModel`;
   the tool regenerates them and never writes `design-model.toml` (NFR-2).
 - Every cross-reference resolves — `Interaction.to_component`, `Relationship.to_entity`,
   `Decision.affects`, `Requirement.story` — names are unique in their scope, and element
   ids are unique across the model; a violation is a `ModelError` naming the file and the
   element.
+- Ownership edges (`has-one` / `has-many`) never form a cycle except a type containing
+  itself; a loop is a `ModelError` naming it. Other edges may cycle.
 - Each view's layout places, as a card, row, or edge, every id of the kinds the element-id table
   marks clickable in that view — a model element the engineer cannot click is a bug.
   `toc(model)` anchors every story, requirement, and decision.
@@ -303,12 +322,15 @@ classDiagram
   Comment --> TargetRef
   Comment "1" --> "*" Reply
   Section "1" --> "*" Section : children
-  DesignModel ..> Diagram : renders
+  DesignModel ..> Graph : to_graph
+  Graph "1" --> "*" Node
+  Graph "1" --> "*" Edge
+  Edge --> Node : source, target
   DesignModel ..> Section : toc
   DesignModel ..> VocabularyFlag : flags
   DesignModel ..> SpecBundle : generates
   DesignModel ..> ModelError : invalid source
-  Diagram ..> RendererError : dot unavailable
+  Graph ..> RendererError : dot unavailable
   Comment ..> CommentError : rejected action
 ```
 

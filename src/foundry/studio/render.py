@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 
+from foundry.studio.graph import to_graph
 from foundry.studio.load import element_ids
 from foundry.studio.model import Component, DesignModel, Entity, TargetRef
 
@@ -94,18 +95,9 @@ def _cards(m: DesignModel, kind: str) -> list[dict]:
 
 
 def _edges(m: DesignModel, kind: str) -> list[dict]:
-    if kind == "architecture":
-        return [{"id": f"interaction:{i.from_component}->{i.to_component}", "from": f"component:{i.from_component}",
-                 "to": f"component:{i.to_component}", "label": i.label, "kind": "interaction", "from_row": None}
-                for c in m.components for i in c.interactions]
-    out = []
-    for e in m.entities:
-        fields = {f.name for f in e.fields}
-        for r in e.relationships:
-            out.append({"id": f"relationship:{e.name}.{r.label}", "from": f"entity:{e.name}",
-                        "to": f"entity:{r.to_entity}", "label": r.label, "kind": r.kind,
-                        "from_row": f"field:{e.name}.{r.label}" if r.label in fields else None})
-    return out
+    """The view's edges, read off its graph (graph.py is the one topology)."""
+    return [{"id": e.id, "from": e.source, "to": e.target, "label": e.label, "kind": e.kind, "from_row": e.source_row}
+            for e in to_graph(m, kind).edges]
 
 
 def to_dot(m: DesignModel, kind: str) -> str:

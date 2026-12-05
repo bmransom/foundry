@@ -1,98 +1,127 @@
 """The spec-studio structs (design.md §Public surface) — the design model is the spine.
 
-Plain frozen data. `load_model` (load.py) owns validation across structs; a struct owns only
-what it can check alone. Every model element has one element id — `<kind>:<ref>` — shared
-by its SVG node, its comment anchor (`TargetRef`), and its TOC entry.
+Plain frozen dataclasses, and the one schema: each authored struct's fields carry the TOML
+key they read (`toml(key=...)`), whether the parent table supplies them (`owner=True`), and
+whether they are names (`name=True`: non-empty, no whitespace). `schema.py` reads these to
+load `design-model.toml` and to emit its JSON Schema; `load.py` adds the rules that span
+structs. Every model element has one element id — `<kind>:<ref>` — shared by its drawn
+element, its comment anchor (`TargetRef`), and its TOC entry.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
+from typing import Literal
 
 TARGET_KINDS = (
     "story", "requirement", "component", "interaction",
     "entity", "field", "relationship", "decision",
 )
 
+RequirementKind = Literal["functional", "non-functional"]
+NfrCategory = Literal["performance", "security", "reliability", "operability", "maintainability", "cost", "usability"]
+ComponentKind = Literal["service", "module", "store", "external"]
+RelationshipKind = Literal["has-one", "has-many", "references"]
+DecisionStatus = Literal["open", "accepted", "superseded"]
+
 
 class ModelError(ValueError):
     """A `design-model.toml` violation; the message names the file and every element at fault."""
 
 
+def toml(default=dataclasses.MISSING, *, key: str | None = None, owner: bool = False, name: bool = False,
+         pattern: str | None = None, hint: str | None = None, doc: str | None = None):
+    """A dataclass field with its schema: TOML `key` (default: the field name), `owner`
+    (supplied by the parent table, never authored), `name` (non-empty, no whitespace),
+    `pattern` (a regex the value matches; `hint` names it in errors), `doc` (for editors)."""
+    meta = {"key": key, "owner": owner, "name": name, "pattern": pattern, "hint": hint, "doc": doc}
+    return dataclasses.field(default=default, metadata=meta)
+
+
 @dataclass(frozen=True)
 class Story:
-    id: str
-    title: str
+    """A user story; its acceptance criteria are the functional requirements naming it."""
+    id: str = toml(name=True, pattern=r"^US-\d+$", hint="US-<n>")
+    title: str = toml()
 
 
 @dataclass(frozen=True)
 class Requirement:
-    id: str
-    kind: str  # functional | non-functional
-    statement: str
-    story: str | None = None  # functional only
-    category: str | None = None  # non-functional only
+    """A functional requirement (EARS, under a story) or a non-functional one (with a category)."""
+    id: str = toml(name=True)
+    kind: RequirementKind = toml()
+    statement: str = toml(doc="EARS for a functional requirement: WHEN/WHILE/IF/WHERE/THE … SHALL …")
+    story: str | None = toml(None, doc="functional only: the story id")
+    category: NfrCategory | None = toml(None, doc="non-functional only")
 
 
 @dataclass(frozen=True)
 class Interaction:
-    from_component: str
-    to_component: str
-    label: str
+    """A directed architecture edge from its parent component."""
+    from_component: str = toml(owner=True)
+    to_component: str = toml(key="to", doc="the component this one calls or writes")
+    label: str = toml()
 
 
 @dataclass(frozen=True)
 class Component:
-    name: str
-    kind: str  # service | module | store | external
-    summary: str
-    interactions: tuple[Interaction, ...] = ()
-    context: str | None = None  # bounded context; groups the node in its view
+    """An architecture node."""
+    name: str = toml(name=True)
+    kind: ComponentKind = toml()
+    summary: str = toml()
+    interactions: tuple[Interaction, ...] = toml((), key="interaction")
+    context: str | None = toml(None, doc="bounded context; groups the node in its view")
 
 
 @dataclass(frozen=True)
 class Field:
-    name: str
-    type: str
-    optional: bool = False
+    """One entity field, shown as a row of its card."""
+    name: str = toml(name=True)
+    type: str = toml(doc="free text, e.g. list[Story]")
+    optional: bool = toml(False)
 
 
 @dataclass(frozen=True)
 class Relationship:
-    from_entity: str
-    to_entity: str
-    kind: str  # has-one | has-many | references
-    label: str
+    """A directed data-model edge from its parent entity."""
+    from_entity: str = toml(owner=True)
+    to_entity: str = toml(key="to", doc="the entity this one owns or references")
+    kind: RelationshipKind = toml()
+    label: str = toml(name=True, doc="unique within the entity; a field name starts the edge at that row")
 
 
 @dataclass(frozen=True)
 class Entity:
-    name: str
-    summary: str
-    fields: tuple[Field, ...] = ()
-    relationships: tuple[Relationship, ...] = ()
-    context: str | None = None  # bounded context; groups the node in its view
+    """A data-model node."""
+    name: str = toml(name=True)
+    summary: str = toml()
+    fields: tuple[Field, ...] = toml(())
+    relationships: tuple[Relationship, ...] = toml((), key="relationship")
+    context: str | None = toml(None, doc="bounded context; groups the node in its view")
 
 
 @dataclass(frozen=True)
 class Decision:
-    id: str
-    title: str
-    status: str  # open | accepted | superseded
-    affects: tuple[str, ...] = ()
-    adr_ref: str | None = None
+    """An architecture decision, shown in its first affected component's card."""
+    id: str = toml(name=True)
+    title: str = toml()
+    status: DecisionStatus = toml()
+    affects: tuple[str, ...] = toml((), doc="component names")
+    adr_ref: str | None = toml(None, doc="path of an ADR")
 
 
 @dataclass(frozen=True)
 class DesignModel:
-    feature: str
-    title: str
-    summary: str
-    stories: tuple[Story, ...] = ()
-    requirements: tuple[Requirement, ...] = ()
-    components: tuple[Component, ...] = ()
-    entities: tuple[Entity, ...] = ()
-    decisions: tuple[Decision, ...] = ()
+    """A feature's design model: the single source its views and spec derive from."""
+    feature: str = toml(doc="the spec directory name")
+    title: str = toml()
+    summary: str = toml()
+    stories: tuple[Story, ...] = toml((), key="story")
+    requirements: tuple[Requirement, ...] = toml((), key="requirement")
+    components: tuple[Component, ...] = toml((), key="component")
+    entities: tuple[Entity, ...] = toml((), key="entity")
+    decisions: tuple[Decision, ...] = toml((), key="decision")
 
 
 @dataclass(frozen=True)
@@ -135,10 +164,3 @@ class Section:
     title: str
     anchor: str  # an element id, `view:<kind>`, or "" for a grouping heading
     children: tuple[Section, ...] = ()
-
-
-@dataclass(frozen=True)
-class Diagram:
-    kind: str  # architecture | data-model
-    dot: str
-    svg: str

@@ -63,7 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
     studio = subparsers.add_parser(
         "studio", help="serve the spec-studio design review for roadmap/specs/<feature>/"
     )
-    studio.add_argument("feature", help="the spec directory name, e.g. spec-studio")
+    studio.add_argument("feature", nargs="?", help="the spec directory name, e.g. spec-studio")
+    studio.add_argument("--schema", action="store_true", help="print the design-model JSON Schema and exit")
     studio.add_argument("--port", type=int, default=8700, help="local port (default 8700)")
     subparsers.add_parser("doctor", help="verify the repo's foundry state (AC-6.1)")
 
@@ -295,6 +296,14 @@ def main(argv: list[str] | None = None) -> int:
         serve(Path.cwd(), port=args.port)
         return 0
     if args.command == "studio":
+        if args.schema:
+            import json
+            from foundry.studio.schema import json_schema
+            print(json.dumps(json_schema(), indent=2))
+            return 0
+        if not args.feature:
+            print("foundry studio: name a feature (roadmap/specs/<feature>/design-model.toml)")
+            return 2
         from foundry.studio.server import serve as serve_studio
         return serve_studio(Path.cwd(), args.feature, port=args.port)
     if args.command == "doctor":

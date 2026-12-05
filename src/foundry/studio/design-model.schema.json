@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "spec-studio design model",
+  "description": "A feature's design model: the single source its views and spec derive from.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "feature": {
+      "type": "string",
+      "description": "the spec directory name"
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "story": {
+      "type": "array",
+      "items": {
+        "description": "A user story; its acceptance criteria are the functional requirements naming it.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^US-\\d+$"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      }
+    },
+    "requirement": {
+      "type": "array",
+      "items": {
+        "description": "A functional requirement (EARS, under a story) or a non-functional one (with a category).",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "kind": {
+            "enum": [
+              "functional",
+              "non-functional"
+            ]
+          },
+          "statement": {
+            "type": "string",
+            "description": "EARS for a functional requirement: WHEN/WHILE/IF/WHERE/THE \u2026 SHALL \u2026"
+          },
+          "story": {
+            "type": "string",
+            "description": "functional only: the story id"
+          },
+          "category": {
+            "enum": [
+              "performance",
+              "security",
+              "reliability",
+              "operability",
+              "maintainability",
+              "cost",
+              "usability"
+            ],
+            "description": "non-functional only"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "statement"
+        ]
+      }
+    },
+    "component": {
+      "type": "array",
+      "items": {
+        "description": "An architecture node.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "kind": {
+            "enum": [
+              "service",
+              "module",
+              "store",
+              "external"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "interaction": {
+            "type": "array",
+            "items": {
+              "description": "A directed architecture edge from its parent component.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "the component this one calls or writes"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "label"
+              ]
+            }
+          },
+          "context": {
+            "type": "string",
+            "description": "bounded context; groups the node in its view"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "summary"
+        ]
+      }
+    },
+    "entity": {
+      "type": "array",
+      "items": {
+        "description": "A data-model node.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "description": "One entity field, shown as a row of its card.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^\\S+$"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "free text, e.g. list[Story]"
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "type"
+              ]
+            }
+          },
+          "relationship": {
+            "type": "array",
+            "items": {
+              "description": "A directed data-model edge from its parent entity.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "the entity this one owns or references"
+                },
+                "kind": {
+                  "enum": [
+                    "has-one",
+                    "has-many",
+                    "references"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "pattern": "^\\S+$",
+                  "description": "unique within the entity; a field name starts the edge at that row"
+                }
+              },
+              "required": [
+                "to",
+                "kind",
+                "label"
+              ]
+            }
+          },
+          "context": {
+            "type": "string",
+            "description": "bounded context; groups the node in its view"
+          }
+        },
+        "required": [
+          "name",
+          "summary"
+        ]
+      }
+    },
+    "decision": {
+      "type": "array",
+      "items": {
+        "description": "An architecture decision, shown in its first affected component's card.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "accepted",
+              "superseded"
+            ]
+          },
+          "affects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "adr_ref": {
+            "type": "string",
+            "description": "path of an ADR"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ]
+      }
+    }
+  },
+  "required": [
+    "feature",
+    "title",
+    "summary"
+  ]
+}

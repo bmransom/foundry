@@ -1,3 +1,4 @@
+#:schema ../../../src/foundry/studio/design-model.schema.json
 # The spec-studio design model — the single source its views and spec derive from.
 # Authored by the engineer and the agent; `foundry studio` only reads it.
 
@@ -156,7 +157,7 @@ label = "--generate"
 [[component]]
 name = "renderer"
 kind = "module"
-summary = "to_dot + layout: dot places the cards; the page draws them"
+summary = "to_graph, to_dot, layout: dot places the cards; the page draws them"
 [[component.interaction]]
 to = "dot"
 label = "dot -Tjson0"
@@ -229,6 +230,18 @@ id = "adr-scope"
 title = "No ADR persistence; adr_ref is an authored pointer"
 status = "accepted"
 affects = ["design-model.toml"]
+
+[[decision]]
+id = "schema-source"
+title = "The dataclasses are the one schema; JSON Schema is generated (stdlib only)"
+status = "accepted"
+affects = ["design-model.toml"]
+
+[[decision]]
+id = "cycle-rules"
+title = "Ownership edges may not loop (self-containment aside); other cycles may"
+status = "accepted"
+affects = ["renderer"]
 
 [[decision]]
 id = "layout-persistence"
@@ -456,14 +469,54 @@ kind = "has-many"
 label = "children"
 
 [[entity]]
-name = "Diagram"
+name = "Graph"
 context = "Rendering"
-summary = "a rendered view; derived, never authored"
+summary = "one view's topology: what the layout, the checks, and generation read"
 fields = [
   { name = "kind", type = "architecture | data-model" },
-  { name = "dot", type = "str" },
-  { name = "layout", type = "dict" },
+  { name = "nodes", type = "list[Node]" },
+  { name = "edges", type = "list[Edge]" },
 ]
+[[entity.relationship]]
+to = "Node"
+kind = "has-many"
+label = "nodes"
+[[entity.relationship]]
+to = "Edge"
+kind = "has-many"
+label = "edges"
+
+[[entity]]
+name = "Node"
+context = "Rendering"
+summary = "a component or an entity"
+fields = [
+  { name = "id", type = "str" },
+  { name = "label", type = "str" },
+  { name = "kind", type = "str" },
+  { name = "context", type = "str", optional = true },
+]
+
+[[entity]]
+name = "Edge"
+context = "Rendering"
+summary = "an interaction or a relationship; the source depends on the target"
+fields = [
+  { name = "id", type = "str" },
+  { name = "source", type = "str" },
+  { name = "target", type = "str" },
+  { name = "label", type = "str" },
+  { name = "kind", type = "interaction | has-one | has-many | references" },
+  { name = "source_row", type = "str", optional = true },
+]
+[[entity.relationship]]
+to = "Node"
+kind = "references"
+label = "source"
+[[entity.relationship]]
+to = "Node"
+kind = "references"
+label = "target"
 
 [[entity]]
 name = "SpecBundle"
