@@ -2,8 +2,8 @@
 before a feature is ready, derived on every read, never authored.
 
 In order: the feature's open decisions (they unblock the design), its open comments, then
-the acceptance criteria no Scenario checks — traced criteria first, in the build order of
-the elements they touch. A criterion is checked when a `features/*.feature` Scenario
+the names a reader must decode (names.py), then the acceptance criteria no Scenario checks
+— traced criteria first, in the build order of the elements they touch. A criterion is checked when a `features/*.feature` Scenario
 carries its id as a tag (`@AC-7.1`). Every item carries the `path:line` of its source, so
 an editor or a terminal can jump to it; `foundry studio <feature> --check` prints the list.
 """
@@ -17,14 +17,17 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from foundry.studio.focus import node_of
+from foundry.studio.focus import focus_set, node_of
+from foundry.studio.load import element_ids
+from foundry.studio.locate import definitions
+from foundry.studio.names import glossary_words, obscure_words, reason
 from foundry.studio.graph import build_order, to_graph
 from foundry.studio.load import load_model
 from foundry.studio.model import DesignModel, ModelError
 from foundry.studio.review import comments_path, load_comments, orphaned_ids
 
 _TAG = re.compile(r"@(AC-\d+\.\d+)\b")
-GROUPS = (("decide", "Decisions"), ("resolve", "Comments"), ("check", "Unchecked criteria"))
+GROUPS = (("decide", "Decisions"), ("resolve", "Comments"), ("rename", "Names"), ("check", "Unchecked criteria"))
 
 
 @dataclass(frozen=True)
@@ -106,6 +109,7 @@ def punch_list(model: DesignModel, model_path: Path | str, repo_root: Path | str
             reason = ("orphaned: " if c.id in orphaned else "") + (first[:77] + "…" if len(first) > 78 else first)
             line = _line_matching(cpath, rf'"id": "{re.escape(c.id)}"')
             items.append(PunchItem("resolve", str(c.target), reason, _loc(cpath, line, repo_root)))
+    items += _rename_items(model, model_path, repo_root)
     tags = scenario_tags(repo_root / "features", repo_root)
     wave: dict[str, int] = {}
     for kind in ("architecture", "data-model"):
@@ -121,6 +125,28 @@ def punch_list(model: DesignModel, model_path: Path | str, repo_root: Path | str
             model_path, _table_line(model_path, "requirement", f'id = "{r.id}"'), repo_root)
         items.append(PunchItem("check", f"requirement:{r.id}", f"no Scenario checks {r.id}: {r.statement}", where))
     return items
+
+
+def _name_of(element_id: str) -> str | None:
+    """The authored name inside an element id, or None for ids that are not names."""
+    kind, _, ref = element_id.partition(":")
+    if kind in ("component", "entity", "decision"):
+        return ref
+    if kind in ("field", "relationship"):
+        return ref.split(".", 1)[1]
+    return None
+
+
+def _rename_items(model: DesignModel, model_path: Path, repo_root: Path) -> list[PunchItem]:
+    """AC-7.7: each obscure word in a name the feature defines (all names, without a base)."""
+    fs = focus_set(model)
+    own = [e for e, c in fs.items() if c == "new"] if model.system is not None else element_ids(model)
+    allowed, defs, out = glossary_words(repo_root), definitions(model, model_path, repo_root), []
+    for eid in own:
+        name = _name_of(eid)
+        for word, spelling in obscure_words(name, allowed) if name else ():
+            out.append(PunchItem("rename", eid, reason(word, spelling), defs.get(eid)))
+    return out
 
 
 def evidence(model: DesignModel, repo_root: Path | str) -> dict[str, str]:

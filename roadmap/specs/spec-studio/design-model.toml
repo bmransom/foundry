@@ -211,6 +211,12 @@ story = "US-7"
 statement = "WHEN the punch list is empty, THE tool SHALL show the feature as ready."
 
 [[requirement]]
+id = "AC-7.7"
+kind = "functional"
+story = "US-7"
+statement = "WHEN a name the feature defines contains an abbreviation or a short word with no vowel, THE tool SHALL list it on the punch list with a suggested spelling, unless the glossary defines it."
+
+[[requirement]]
 id = "AC-8.1"
 kind = "functional"
 story = "US-8"
@@ -792,7 +798,7 @@ name = "PunchItem"
 context = "Review"
 summary = "one thing left before the feature is ready; derived, never authored"
 fields = [
-  { name = "kind", type = "decide | resolve | check" },
+  { name = "kind", type = "decide | resolve | rename | check" },
   { name = "target", type = "element id" },
   { name = "reason", type = "str" },
   { name = "location", type = "file:line", optional = true },
@@ -803,7 +809,7 @@ name = "StudioEvent"
 context = "Review"
 summary = "one line of the event log; wide and append-only"
 fields = [
-  { name = "ts", type = "str" },
+  { name = "occurred_at", type = "str" },
   { name = "feature", type = "str" },
   { name = "event", type = "comment.posted | comment.replied | comment.resolved | comment.reopened | model.reloaded | problems.changed | selected" },
   { name = "actor", type = "engineer | agent | studio" },

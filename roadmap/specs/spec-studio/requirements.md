@@ -103,6 +103,9 @@ comments, and the Scenarios, never maintained by hand.
 - AC-7.5 WHEN the engineer runs foundry studio with --check, THE tool SHALL print the punch
   list and exit non-zero while it is not empty.
 - AC-7.6 WHEN the punch list is empty, THE tool SHALL show the feature as ready.
+- AC-7.7 WHEN a name the feature defines contains an abbreviation or a short word with no
+  vowel, THE tool SHALL list it on the punch list with a suggested spelling, unless the
+  glossary defines it.
 
 ### US-8 Work in a design IDE
 The studio behaves like the IDE the engineer already uses: a workbench, keyboard-first,

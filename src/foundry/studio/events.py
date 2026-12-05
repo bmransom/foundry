@@ -39,7 +39,7 @@ class EventLog:
     def append(self, event: str, actor: str, **fields) -> dict:
         if actor not in ACTORS:
             raise ValueError(f"actor '{actor}' not one of {', '.join(ACTORS)}")
-        record = {"ts": _now(), "feature": self.feature, "event": event, "actor": actor}
+        record = {"occurred_at": _now(), "feature": self.feature, "event": event, "actor": actor}
         record.update({k: v for k, v in fields.items() if v is not None})
         line = json.dumps(record, ensure_ascii=False) + "\n"
         with _LOCK:

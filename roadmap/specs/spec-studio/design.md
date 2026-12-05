@@ -111,12 +111,13 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
   aligned `DesignModel`.
 - **`StudioEvent`** — one line of `.foundry/studio/<feature>/events.jsonl`, append-only and
-  gitignored like the run ledger: `ts` (ISO-8601 UTC), `feature`, `event`
+  gitignored like the run ledger: `occurred_at` (when the action happened, ISO-8601 UTC),
+  `feature`, `event`
   (`comment.posted` | `comment.replied` | `comment.resolved` | `comment.reopened` |
   `model.reloaded` | `problems.changed` | `selected`), `actor` (`engineer` | `agent` |
   `studio`), `target` (an element id), `comment` (its id), `detail` (the body, the error,
   the counts). `design-comments.json` stays the versioned record; the log is what happened.
-- **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `check`), `target` (an
+- **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `rename` | `check`), `target` (an
   element id), `reason` (one line), `location` (`path:line` of its source — the decision
   in `design-model.toml`, the comment in `design-comments.json`, the criterion in
   `requirements.md`). Derived, never authored.
@@ -202,6 +203,13 @@ same string:
   no Scenario checks, in `build_order` of the elements they touch. A criterion is checked
   when a `features/*.feature` Scenario carries its id as a tag (`@AC-7.1`); the checking
   Scenario's `path:line` is its evidence. Scoped to the focus set for a feature delta.
+- **Name check** (`names.py`, AC-7.7): every name the feature defines (components,
+  entities, fields, relationship labels, decision ids) is split into words; a word is
+  flagged when it is a known abbreviation (`ts` → timestamp, `cfg` → config, `ctx` →
+  context, …) or three letters or fewer with no vowel — unless the glossary defines it or
+  it is on a short allowlist (`id`, `url`, `api`, `cli`, `ui`, `io`, `ok`). Each flag is a
+  `rename` punch item, after the comments and before the unchecked criteria, with the
+  suggested spelling and the name's `path:line`.
 - **CLI:** `foundry studio <feature> --check` prints the punch list grouped by kind, one
   `path:line  kind  target  reason` line per item, and exits 1 while it is not empty;
   `--json` emits the same items for agents and CI.

@@ -37,7 +37,7 @@ def test_each_review_action_appends_one_event_with_its_actor(feature):
         ("comment.posted", "engineer", "c1"), ("comment.replied", "agent", "c1"),
         ("comment.resolved", "engineer", "c1"), ("comment.reopened", "agent", "c1")]
     assert events[0]["target"] == "component:db" and events[0]["detail"] == {"body": "why a store?"}
-    assert all(e["feature"] == "demo" and e["ts"].endswith("Z") for e in events)
+    assert all(e["feature"] == "demo" and e["occurred_at"].endswith("Z") for e in events)
     log = EventLog(feature_dir).path
     assert log.relative_to(feature_dir.parents[2]).as_posix() == ".foundry/studio/demo/events.jsonl"
 

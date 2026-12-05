@@ -165,11 +165,10 @@ class Studio:
             touches=[asdict(x) for x in model.touches],
             comments=[_comment_json(c, c.id in orphaned) for c in comments],
         )
-        counts = tuple(sum(1 for i in out["punch"] if i["kind"] == k) for k in ("decide", "resolve", "check"))
+        counts = {k: sum(1 for i in out["punch"] if i["kind"] == k) for k in ("decide", "resolve", "rename", "check")}
         if self.log and counts != self._logged_counts:
             self._logged_counts = counts
-            self.log.append("problems.changed", "studio",
-                            detail={"total": sum(counts), "decide": counts[0], "resolve": counts[1], "check": counts[2]})
+            self.log.append("problems.changed", "studio", detail={"total": sum(counts.values()), **counts})
         return out
 
     def _log_model(self, error: str | None) -> None:

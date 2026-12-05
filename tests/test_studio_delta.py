@@ -14,14 +14,14 @@ def test_a_delta_merges_onto_its_system_model(tmp_path):
     m = load_model(write_delta(tmp_path))
     assert [c.name for c in m.components] == ["user", "cli", "core", "store", "other", "reporter"]
     assert m.system is not None and m.system.feature == "architecture"
-    assert [d.id for d in m.decisions] == ["storage", "fmt"]
+    assert [d.id for d in m.decisions] == ["storage", "report-format"]
 
 
 def test_the_focus_set_is_what_the_feature_defines_plus_its_touches(tmp_path):
     fs = focus_set(load_model(write_delta(tmp_path)))
     assert fs["component:reporter"] == "new"
     assert fs["interaction:reporter->store"] == "new"
-    assert fs["decision:fmt"] == "new"
+    assert fs["decision:report-format"] == "new"
     assert fs["component:core"] == "modify"
     assert "component:cli" not in fs and "component:store" not in fs
 
@@ -49,7 +49,7 @@ def test_a_model_without_a_base_has_no_focus(tmp_path):
     ('touches = ["component:reporter", "component:core"]', 'touches = ["component:cli"]',
      r"requirement 'AC-1.1'.*'component:cli' is outside the feature's focus set"),
     ('affects = ["component:reporter", "component:core"]', 'affects = ["component:other"]',
-     r"decision 'fmt'.*'component:other' is outside the feature's focus set"),
+     r"decision 'report-format'.*'component:other' is outside the feature's focus set"),
     ('change = "modify"', 'change = "rewrite"', r"change 'rewrite' not one of modify, use"),
 ])
 def test_each_delta_rule_rejects_its_defect(tmp_path, old, new, message):

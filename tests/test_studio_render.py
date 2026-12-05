@@ -134,7 +134,7 @@ def test_a_decision_shows_on_every_card_it_affects(tmp_path):
     from studio_delta_fixtures import write_delta
     lay = layout(load_model(write_delta(tmp_path)), "architecture")
     rows = {n["id"]: [r["id"] for r in n["rows"]] for n in lay["nodes"]}
-    assert "decision:fmt" in rows["component:reporter"] and "decision:fmt" in rows["component:core"]
+    assert "decision:report-format" in rows["component:reporter"] and "decision:report-format" in rows["component:core"]
     assert rows["component:store"] == ["decision:storage"]
 
 

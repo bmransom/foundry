@@ -34,13 +34,13 @@ def test_the_list_orders_decisions_then_comments_then_unchecked_criteria(tmp_pat
     post_comment(path.parent, load_model(path), "component:reporter", "name it summarize?")
     items = punch_list(load_model(path), path, tmp_path)
     assert [(i.kind, i.target) for i in items] == [
-        ("decide", "decision:fmt"),
+        ("decide", "decision:report-format"),
         ("resolve", "component:reporter"),
         ("check", "requirement:AC-1.1"),  # traced to the changes, so it comes first
         ("check", "requirement:AC-1.2"),
     ]
     decide = items[0]
-    fmt_line = DELTA.splitlines().index('id = "fmt"') + 1
+    fmt_line = DELTA.splitlines().index('id = "report-format"') + 1
     assert decide.location == f"roadmap/specs/demo/design-model.toml:{fmt_line}"
     assert items[1].location.startswith("roadmap/specs/demo/design-comments.json:")
     assert items[2].reason.startswith("no Scenario checks AC-1.1")

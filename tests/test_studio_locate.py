@@ -23,7 +23,7 @@ def test_every_element_resolves_to_its_declaration(tmp_path):
     defs = definitions(load_model(path), path, tmp_path)
     assert defs["component:reporter"] == at(FEATURE, DELTA, 'name = "reporter"')
     assert defs["interaction:reporter->store"] == at(FEATURE, DELTA, 'to = "store"', 'name = "reporter"')
-    assert defs["decision:fmt"] == at(FEATURE, DELTA, 'id = "fmt"')
+    assert defs["decision:report-format"] == at(FEATURE, DELTA, 'id = "report-format"')
     assert defs["requirement:AC-1.1"] == at(FEATURE, DELTA, 'id = "AC-1.1"')
     assert defs["component:core"] == at(SYSTEM_PATH, SYSTEM, 'name = "core"')
     assert defs["field:Record.id"] == at(SYSTEM_PATH, SYSTEM, 'fields = [{ name = "id", type = "str" }]')

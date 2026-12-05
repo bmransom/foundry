@@ -95,7 +95,7 @@ change = "modify"
 note = "calls the reporter"
 
 [[decision]]
-id = "fmt"
+id = "report-format"
 title = "Report as JSON"
 status = "open"
 affects = ["component:reporter", "component:core"]

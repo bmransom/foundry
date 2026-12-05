@@ -90,7 +90,7 @@
       "id": "c5",
       "target": "decision:generate-direction",
       "body": "How does it decide?",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T19:33:09Z",
       "thread": [
         {
@@ -145,6 +145,11 @@
           "author": "agent",
           "body": "It's the moment the action happened: when you posted, replied, resolved or reopened, when the model reloaded, or when your selection settled. The server writes the event in the same request that does the action, so 'happened' and 'written down' are the same instant (UTC, to the second).\nThe name I'd use is 'occurred_at': it says when, and what. It's the domain-event convention from DDD (Vaughn Vernon's 'occurredOn'). CloudEvents, the CNCF event standard, calls the same field 'time' but has to define it as 'when the occurrence happened', which is your point exactly.\nShall I rename StudioEvent.ts to occurred_at (model, events.py, the Activity panel, tests) and build the name check that would have caught 'ts'?",
           "created_at": "2026-12-05T19:42:15Z"
+        },
+        {
+          "author": "engineer",
+          "body": "yes",
+          "created_at": "2026-12-05T19:42:32Z"
         }
       ]
     },
@@ -171,6 +176,14 @@
           "created_at": "2026-12-05T19:38:49Z"
         }
       ]
+    },
+    {
+      "id": "c9",
+      "target": "decision:headless-agent",
+      "body": "I see an open decision here. How do I see what decision needs to be made and how do I address it? Same for other open decisions.",
+      "status": "open",
+      "created_at": "2026-12-05T19:45:00Z",
+      "thread": []
     }
   ]
 }

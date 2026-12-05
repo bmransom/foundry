@@ -67,3 +67,10 @@ Feature: spec-studio focuses on a feature and says what is left
     Then it prints "demo: 3 left" grouped by kind with path:line locations and exits 1
     When the decision is accepted and every criterion is tagged
     Then it prints "demo: ready" and exits 0
+
+  @AC-7.7
+  Scenario: An obscure name the feature defines is on the punch list
+    Given a feature that defines a component named "rpt-mgr"
+    When the studio derives the punch list
+    Then it lists "rpt" as not a word and "mgr" as abbreviating "manager", each at the name's path:line
+    And a word the glossary defines is never flagged
