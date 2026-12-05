@@ -21,6 +21,7 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 | Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
 | Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is evergreen architecture knowledge (the OKF `architecture` type), each feature's delta is dated and folds in at merge |
+| Open questions settled (2026-12-04) | edits to existing elements are a note on the touch; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
 
 ## Vocabulary and provenance
 
@@ -159,9 +160,14 @@ same string:
   (`id`, `from`, `to`, `label`, `kind`, `from_row`), each group a context with its members.
   The page draws cards, routes edges as curves between card sides (a relationship leaves
   its field's row), and lets the engineer drag cards, pan, and zoom; dragged positions
-  persist per browser until reset. `layout(model, kind, scope="focus")` lays out only the
-  focus set and its direct neighbors (each card marked `focus` with its change, or
-  `context`); `scope="system"` lays out everything and marks the focus set.
+  persist per browser until reset. `layout(model, kind, scope="focus")` lays out only a
+  feature's tiers and hides the rest; `scope="system"` lays out everything and marks the
+  tiers. Each card carries its `tier`: `change` (with `change` = `new` | `modify`),
+  `impact` (depends on a change, directly or transitively — re-check it), `context` (a
+  change depends on it, or the feature declares `use`).
+- **`tiers(model, kind) -> dict[str, str]`** — node id → `change` | `impact` | `context`,
+  computed from the focus set over the view's graph: impact walks edges backwards from the
+  changes, context walks them forward one step.
 - **`post_comment(feature_dir, model, target, body) -> Comment`**, **`reply(feature_dir,
   id, author, body) -> Comment`**, **`resolve_comment(feature_dir, id) -> Comment`**,
   **`reopen_comment(feature_dir, id) -> Comment`** — the review loop over
@@ -398,12 +404,6 @@ glossary rows, and the prototype ADR `knowledge/decisions/surface.md`.
 ```json
 {"open_questions": [
   {"topic": "invariant", "question": "generate_specs direction: one-shot compile (model → spec, read-only forever) or regenerate-in-place that preserves hand edits? One-shot matches the derived stance."},
-  {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."},
-  {"topic": "surface", "question": "How does a feature add a field or an edge to an existing element: a note on its touch only, or structured additions (e.g. add_fields, add_interactions) the merge applies?"},
-  {"topic": "surface", "question": "Who folds a merged feature's delta into the system model: the agent by hand in the merging PR, or a `foundry studio --fold` command?"},
-  {"topic": "invariant", "question": "Ids are names, so renaming a system element breaks every feature that touches it (loudly). Add renamed_from aliases, or accept the break?"},
-  {"topic": "surface", "question": "A criterion is checked when a features/ Scenario carries its id as a tag; should a pytest that names the id count too?"},
-  {"topic": "invariant", "question": "Should a card's Done (or foundry gate) require an empty punch list — `foundry studio <feature> --check` as a gate?"},
-  {"topic": "surface", "question": "Should the punch list also flag modified components the branch has not changed yet? It needs a source-path mapping per component (the conformance work)."}
+  {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."}
 ]}
 ```

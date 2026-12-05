@@ -127,7 +127,7 @@ statement = "WHEN a feature model defines an element its base already has, THE t
 id = "AC-6.3"
 kind = "functional"
 story = "US-6"
-statement = "THE tool SHALL show a Focus view of the elements a feature adds, modifies, or uses, with their direct neighbors faded for context."
+statement = "THE tool SHALL show a Focus view of a feature's changes, the elements that depend on them, and the elements they depend on, and hide the rest."
 
 [[requirement]]
 id = "AC-6.4"
@@ -158,6 +158,12 @@ id = "AC-6.8"
 kind = "functional"
 story = "US-6"
 statement = "WHEN a feature's decision affects an element outside the feature's focus set, THE tool SHALL reject it."
+
+[[requirement]]
+id = "AC-6.9"
+kind = "functional"
+story = "US-6"
+statement = "WHEN an element depends on a feature's change, directly or through other elements, THE tool SHALL mark it as impact."
 
 [[requirement]]
 id = "AC-7.1"
@@ -388,20 +394,20 @@ affects = ["system-model"]
 
 [[decision]]
 id = "existing-element-edits"
-title = "How does a feature add a field or an edge to an existing element: a note only, or structured additions on its touch?"
-status = "open"
+title = "A feature describes edits to an existing element in its touch's note (no structured additions yet)"
+status = "accepted"
 affects = ["design-model.toml"]
 
 [[decision]]
 id = "fold-at-merge"
-title = "Who folds a merged feature's delta into the system model: the agent by hand, or foundry studio --fold?"
-status = "open"
+title = "The agent folds a merged feature's delta into the system model by hand, in the merging PR"
+status = "accepted"
 affects = ["system-model"]
 
 [[decision]]
 id = "rename-policy"
-title = "Ids are names, so a rename breaks feature links loudly; add renamed_from aliases?"
-status = "open"
+title = "Ids are names; a rename breaks feature links loudly, fixed in the same PR (no aliases)"
+status = "accepted"
 affects = ["system-model"]
 
 [[decision]]
@@ -424,26 +430,26 @@ affects = ["punch-list"]
 
 [[decision]]
 id = "gate-on-punch-list"
-title = "Should a card's Done (or foundry gate) require an empty punch list?"
-status = "open"
+title = "Done is not gated on the punch list yet; foundry studio --check is there to script it"
+status = "accepted"
 affects = ["punch-list"]
 
 [[decision]]
 id = "ac-evidence"
-title = "A criterion is checked when a features/ Scenario carries its id as a tag; should a pytest that names it count too?"
-status = "open"
+title = "A criterion is checked only when a features/ Scenario carries its id as a tag"
+status = "accepted"
 affects = ["punch-list"]
 
 [[decision]]
 id = "punch-list-scope"
-title = "Should the punch list also flag modified components the branch has not changed yet (needs component paths)?"
-status = "open"
+title = "The punch list ignores source paths for now (that is the conformance card)"
+status = "accepted"
 affects = ["punch-list"]
 
 [[decision]]
 id = "layout-persistence"
-title = "Keep dragged positions per browser, or in a version-controlled file?"
-status = "open"
+title = "Dragged positions stay per browser"
+status = "accepted"
 affects = ["foundry-studio"]
 
 [[decision]]
