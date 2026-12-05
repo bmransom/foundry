@@ -363,6 +363,20 @@ kind = "store"
 summary = ".foundry/studio/<feature>/events.jsonl: append-only wide events (who did what, when), gitignored like the run ledger"
 
 [[component]]
+name = "headless-agent"
+kind = "service"
+summary = "foundry studio <feature> --agent (a follow-up, not built): answers each new comment through a harness with no session open, using the event log to listen"
+[[component.interaction]]
+to = "event-log"
+label = "listens (--wait)"
+[[component.interaction]]
+to = "harness"
+label = "asks for an answer"
+[[component.interaction]]
+to = "design-comments.json"
+label = "replies (--reply)"
+
+[[component]]
 name = "design-comments.json"
 kind = "store"
 summary = "anchored comment threads"
@@ -509,7 +523,7 @@ affects = ["component:event-log"]
 id = "headless-agent"
 title = "foundry studio --agent answers comments through a harness with no session open (a follow-up)"
 status = "open"
-affects = ["component:event-log"]
+affects = ["component:headless-agent"]
 
 [[decision]]
 id = "layout-persistence"

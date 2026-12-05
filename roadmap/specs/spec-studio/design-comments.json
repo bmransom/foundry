@@ -28,7 +28,7 @@
       "id": "c2",
       "target": "component:materializer",
       "body": "What is the materializer?",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T05:48:17Z",
       "thread": [
         {
@@ -71,6 +71,28 @@
           "created_at": "2026-12-05T05:49:44Z"
         }
       ]
+    },
+    {
+      "id": "c4",
+      "target": "decision:headless-agent",
+      "body": "This should be separate from the event-log store right? It would use the event-log store",
+      "status": "open",
+      "created_at": "2026-12-05T19:32:27Z",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "Yes, you're right. I'd attached the decision to the event-log store, which made them look like one thing. Fixed in the model: 'headless-agent' is now its own component (a service, marked as a not-built follow-up). It listens to event-log (--wait), asks the harness for an answer, and writes its reply to design-comments.json (--reply). The decision now sits on that component. It uses the store; it isn't part of it.",
+          "created_at": "2026-12-05T19:32:48Z"
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "target": "decision:generate-direction",
+      "body": "How does it decide?",
+      "status": "open",
+      "created_at": "2026-12-05T19:33:09Z",
+      "thread": []
     }
   ]
 }
