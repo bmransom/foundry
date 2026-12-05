@@ -22,6 +22,7 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
 | Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is evergreen architecture knowledge (the OKF `architecture` type), each feature's delta is dated and folds in at merge |
 | Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
+| Generate direction (2026-12-05) | **regenerate in place**: `generate_specs` rewrites only the sections it marks as generated (`<!-- generated:<section> -->` … `<!-- /generated -->`); hand-written sections between them are kept; `foundry studio --check` and the gate fail when a generated section no longer matches the model | the engineer's choice (review c5): the model stays the single source (NFR-2), and kept hand-written sections mean the model need not carry everything |
 
 ## Vocabulary and provenance
 
@@ -406,7 +407,6 @@ glossary rows, and the prototype ADR `knowledge/decisions/surface.md`.
 
 ```json
 {"open_questions": [
-  {"topic": "invariant", "question": "generate_specs direction: one-shot compile (model → spec, read-only forever) or regenerate-in-place that preserves hand edits? One-shot matches the derived stance."},
   {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."}
 ]}
 ```

@@ -76,7 +76,7 @@
       "id": "c4",
       "target": "decision:headless-agent",
       "body": "This should be separate from the event-log store right? It would use the event-log store",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T19:32:27Z",
       "thread": [
         {
@@ -97,6 +97,16 @@
           "author": "agent",
           "body": "You decide; I record it. Tell me here and I'll set this decision to accepted with your choice. The tool never edits the model itself. The two options:\n(A) One-shot: 'foundry studio --generate' writes requirements.md, design.md and tasks.md once. From then on you edit the markdown and the model stops being the source, so the two drift apart.\n(B) Regenerate in place: the model stays the source and the markdown is rebuilt whenever the model changes. Sections marked as generated (from the model) are rewritten; hand-written sections between them (rationale, prose) are kept. The gate fails if a generated section no longer matches the model.\nMy recommendation is (B). It keeps everything derived from one source (NFR-2), and the hand-written sections mean the model doesn't have to carry everything, which mostly settles 'spec-feasibility' too. Which do you want?",
           "created_at": "2026-12-05T19:33:36Z"
+        },
+        {
+          "author": "engineer",
+          "body": "B",
+          "created_at": "2026-12-05T19:40:17Z"
+        },
+        {
+          "author": "agent",
+          "body": "Recorded: generate-direction is now accepted as (B). In Wave 3, 'generate_specs' rewrites only the sections it marks as generated and keeps your hand-written sections between them. 'foundry studio --check' and the gate will fail when a generated section no longer matches the model. This mostly settles 'spec-feasibility' too: the model generates what it can, and people write the rest by hand in the kept sections. If that's how you'd settle it, say so on that decision and I'll record it.",
+          "created_at": "2026-12-05T19:40:34Z"
         }
       ]
     },

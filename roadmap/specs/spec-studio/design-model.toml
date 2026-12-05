@@ -533,8 +533,8 @@ affects = ["component:foundry-studio"]
 
 [[decision]]
 id = "generate-direction"
-title = "One-shot compile or regenerate-in-place?"
-status = "open"
+title = "Regenerate in place: the model stays the source; generated sections are rebuilt on change, hand-written sections between them are kept, and the gate fails on drift"
+status = "accepted"
 affects = ["component:spec-generator"]
 
 [[decision]]
