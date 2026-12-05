@@ -1,45 +1,36 @@
-> **Status:** In progress (2026-12-02) — tracked on the [board](../../ROADMAP.md).
+> **Status:** In progress (2026-12-04) — tracked on the [board](../../ROADMAP.md).
 
-# decision-ui — tasks (prototype)
+# decision-ui — tasks
 
-Waves are ordered; tasks within a wave are independent. Each task is TDD (its test lands
-red first) and names the gate that proves it. The goal is a **playable prototype**, not the
-production tool — build the thinnest slice that exercises open-decision → recorded ADR.
+Waves ordered; each task is TDD and names its gate. Build the design-review tool; reuse the
+prototype's ADR/glossary/derived-server pieces, supersede its card/game surfaces.
 
-## Wave 0 — settle the one blocker
+## Wave 0 — settle the source + a sample
+- **T0** Resolve open-question #1 (where the `DesignModel` source lives) and #2 (Graphviz
+  delivery). Author one sample model — dog-food: **this tool's own design** — so there's a
+  real model to render and review. *Gate: a recorded decision; the sample loads.*
 
-- **T0** Resolve open-question #1 (where open decisions are authored) — pick the source the
-  prototype reads: a `roadmap/decisions/` folder of pending-ADR markdown is the default.
-  Write 2-3 sample open decisions for the foundry repo to play against. *Gate: a human
-  decision recorded in the spec; sample files parse.*
+## Wave 1 — model + the two views
+- **T1** `DesignModel` + `load_model` (+ dangling-anchor and EARS checks). *Gate: pytest —
+  loads the sample, rejects a bad model.*
+- **T2** `to_dot` + `render_svg` for both views: architecture (components + interactions +
+  decisions) and data-model (entities + **field names** + relationships), well-styled.
+  *Gate: pytest — the DOT contains the entities, their fields, and the interactions.*
 
-## Wave 1 — the decision model + loader
+## Wave 2 — the review UI + comments
+- **T3** `foundry design`: serve the UI — left TOC pane (collapsible), center canvas (both
+  diagrams), right comments pane (collapsible, resolve/reopen). Select a node/edge/section →
+  `post_comment`; comments persist as version-controlled files. A feature Scenario drives
+  select→comment→resolve through the real entrypoint. *Gate: `foundry gate`; Scenario green.*
 
-- **T1** The structs (`OpenDecision`, `Option`, `Consequence`, `DecisionOutcome`,
-  `VocabularyFlag`, `AdrRecord`) and `load_open_decisions` — read the Wave-0 source into
-  typed decisions; a <2-option decision is a load error. *Gate: `uv run pytest` — loads the
-  samples, rejects a malformed/one-option decision.*
-
-## Wave 2 — capture + persist (the logic, headless)
-
-- **T2** `capture` + `check_vocabulary` + `persist_adr`: build a validated `DecisionOutcome`
-  (reject unselected option / empty rationale), soft-flag non-glossary terms, write the
-  MADR-shaped `decision`-typed OKF ADR append-only. *Gate: `uv run pytest` — outcome
-  round-trips; the ADR passes `scripts/knowledge.py check`; a non-glossary term flags.*
-
-## Wave 3 — the playable surface
-
-- **T3** `foundry decide`: load → `render_surface` → a local web view of decision cards
-  (context, options, consequences) → pick + rationale posts back → capture/persist. Derived
-  read-only; one command; no external service. A feature-file Scenario drives the loop
-  through the real CLI entrypoint. *Gate: `uv run foundry gate`; the Scenario is green.*
+## Wave 3 — compile to spec
+- **T4** `generate_specs(model) -> SpecBundle`: emit `roadmap/specs/<feature>/{requirements,
+  design,tasks}.md` from the aligned model, functional + non-functional requirements, in the
+  repo's spec format. *Gate: pytest — the generated spec passes the spec-stage checks
+  (Public surface + Invariants present; `foundry rubric spec` obligations).*
 
 ## Wave 4 — close
-
-- **T4** Knowledge: glossary terms (Open decision, Option, Consequence, Decision outcome,
-  ADR record) with provenance; `log.md`; board row. Dog-food: record this prototype's own
-  "web view vs TUI vs artifact" choice as the first ADR through the tool. *Gate: `uv run
-  foundry gate`.*
-- **T5** Fresh-context `code-review`; apply findings. Then **play with it** and capture
-  feedback against the open questions before any final-design work. *Gate: `CODE_REVIEW:
-  PASS`; the engineer's playtest notes recorded.*
+- **T5** Knowledge (glossary terms: design model, design-review, the two view kinds), board
+  row, rename the card if adopted (OQ #6). Dog-food: review this tool's own design in the
+  tool and generate its next spec. *Gate: `foundry gate`.*
+- **T6** Fresh-context `code-review`; apply findings. *Gate: `CODE_REVIEW: PASS`.*

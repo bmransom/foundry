@@ -1,67 +1,68 @@
-> **Status:** In progress (2026-12-02) — tracked on the [board](../../ROADMAP.md).
+> **Status:** In progress (2026-12-04) — tracked on the [board](../../ROADMAP.md).
 
-# decision-ui — requirements (prototype)
+# decision-ui — requirements
 
-A solo engineer makes high-level architectural decisions better when the options sit in
-front of them with their tradeoffs, not buried in prose. This is the spec for a
-**throwaway-grade prototype** — enough to *play with the interaction* and judge it before
-the final design is locked, not the production tool. Deep research (2026-12-02) grounds
-the shape: MADR-format decisions, a derived read-only surface, a human-in-the-loop widget
-(not an agentation-style annotate-the-page loop), and the glossary as the vocabulary the
-decisions must use.
+A local, collaborative **design-review tool**: it renders a repo's design as two
+well-styled Graphviz views — an **architecture** diagram and a **data model** (with field
+names) — lets the engineer select and comment on any part, feeds those comments back to the
+backend to iterate the design, and once aligned **compiles the design to the foundry spec
+markdown** (`requirements.md`/`design.md`/`tasks.md`) an agent then builds from. Reviewed
+against both **functional and non-functional** requirements. Dog-fooded: foundry's own
+design is the first thing it reviews.
 
-Scope is deliberately thin. The prototype answers one question: **does presenting a
-decision as an interactive card — options, consequences, pick, rationale — feel clean, and
-does landing it as a glossary-wired ADR fit the foundry workflow?**
+This supersedes the earlier decision-card / "gut-check game" explorations (kept in git
+history as throwaway prototypes). What carries forward: the derived-from-source backbone,
+knowledge/ADR persistence, and glossary wiring.
 
-## US-1 See the open decisions
+## Functional requirements
 
-As the engineer, I want the prototype to show the decisions awaiting me, drawn from the
-repo, so I review the real design, not a mock.
+### US-1 See the design as two diagrams
+- AC-1.1 THE tool SHALL render an **architecture** Graphviz view (components/services and
+  their interactions, plus architecture decisions) and a **separate data-model** Graphviz
+  view showing entities and their **field names**, both derived from the design source.
+- AC-1.2 THE diagrams SHALL be well-styled (readable typography, clear edges, grouping) and
+  derived read-only — the tool never hand-edits a diagram, it regenerates from the model.
 
-- AC-1.1 WHEN the prototype starts in a foundry repo, THE SYSTEM SHALL read the repo's open
-  decisions from source and present each as a card showing its context, options, and each
-  option's consequences.
-- AC-1.2 WHEN the source has no open decisions, THE SYSTEM SHALL say so rather than show an
-  empty or fabricated card.
-- AC-1.3 THE presented view SHALL be **derived read-only** — the prototype never edits the
-  design model or diagrams it renders.
+### US-2 Select and comment on any part
+- AC-2.1 WHEN the engineer selects a node, edge, or region of either diagram (or a
+  requirement/section), THE tool SHALL let them attach a comment anchored to that target.
+- AC-2.2 WHEN a comment is submitted, THE tool SHALL send it to the backend so the agent can
+  act on it to iterate the design and the views.
+- AC-2.3 THE engineer SHALL be able to **resolve** (and reopen) a comment.
 
-## US-2 Make a decision
+### US-3 Two collapsible panes
+- AC-3.1 THE right pane SHALL list all conversations/comments with their resolve state and
+  be collapsible.
+- AC-3.2 THE left pane SHALL show a table of contents of the design (requirements, both
+  diagrams, decisions) for quick navigation, and be collapsible.
 
-As the engineer, I want to choose an option and say why, in the UI, so the decision and its
-rationale are captured together.
+### US-4 Align, then generate the spec
+- AC-4.1 WHEN the design is aligned (comments resolved to the engineer's satisfaction), THE
+  tool SHALL generate the foundry spec files (`requirements.md`, `design.md`, `tasks.md`)
+  from the design model, in the repo's spec format.
+- AC-4.2 THE generated spec SHALL be what an agent picks up to build — i.e. it passes the
+  repo's spec-stage gate (Public surface + Invariants present, glossary vocabulary).
 
-- AC-2.1 WHEN the engineer selects an option on a decision card and enters a rationale, THE
-  SYSTEM SHALL record the chosen option, the rationale, and a timestamp.
-- AC-2.2 WHEN no option is selected, THE SYSTEM SHALL NOT let the decision be recorded.
-- AC-2.3 WHEN the engineer defers a decision, THE SYSTEM SHALL leave it open and move on.
+### US-5 Review both requirement kinds
+- AC-5.1 THE review SHALL cover **functional** requirements (behavior, EARS) and
+  **non-functional** requirements (performance, security, reliability, operability, cost),
+  each visible and commentable.
 
-## US-3 Land it as a glossary-wired ADR
+## Non-functional requirements
 
-As the engineer, I want a made decision to become a durable ADR in the knowledge base,
-written in the project's vocabulary, so decisions are first-class knowledge.
+- NFR-1 **Local & self-contained** — runs from one command against the current repo, no
+  external service; stdlib + a pinned diagram renderer (Graphviz `dot`).
+- NFR-2 **Derived / single-source** — every view and the generated spec come from one design
+  model; the UI cannot desync from it (the correctness stance the 2026-12-02 research and
+  foundry's docs-sync both favor).
+- NFR-3 **Durable, inspectable state** — comments and the design model persist as
+  version-controlled files in the repo (reviewable, diffable), not a hidden database.
+- NFR-4 **Responsive** — diagram render + comment round-trip feel immediate at a human-design
+  scale (tens of entities/components), not enterprise scale.
+- NFR-5 **Honest provenance** — generated specs and decisions use the glossary's canonical
+  vocabulary; a coined term is flagged to register (carries from the prototype).
 
-- AC-3.1 WHEN a decision is recorded, THE SYSTEM SHALL write it as a `decision`-typed OKF
-  record (MADR shape: context, considered options, outcome, consequences) under `knowledge/`.
-- AC-3.2 THE written record SHALL be append-only: a later change supersedes it, never
-  rewrites it.
-- AC-3.3 WHEN a decision's text uses a domain term absent from `knowledge/glossary.md`, THE
-  SYSTEM SHALL flag it (a soft vocabulary check), so the engineer coins-and-registers or
-  rewords — it SHALL NOT silently accept undefined vocabulary.
-
-## US-4 Playable in one sitting
-
-As the engineer, I want to run the prototype locally with one command and exercise the full
-loop, so I can judge the interaction before committing to the final design.
-
-- AC-4.1 THE prototype SHALL launch from a single command against the current repo and need
-  no service beyond the local machine.
-
-## Out of scope (deferred to the final design)
-
-Stated so the prototype stays thin and the review doesn't grade it as the product: the full
-C4 model and drift/conformance check against code; two-way editing of diagrams or model;
-adopting an agent-UI framework (AG-UI/CopilotKit) — the prototype uses a plain local web
-view; a hard vocabulary linter in the gate; and a formal ADR↔board↔model link mechanism
-(the prototype carries a free-text card reference).
+## Out of scope (first build)
+Real-time multi-user collaboration; two-way editing of code from the UI; auto-layout beyond
+Graphviz; rendering a live codebase's actual architecture (that's the conformance/drift
+problem — a later card). The first build reviews the *design*, not the running system.

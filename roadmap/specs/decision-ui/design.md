@@ -1,149 +1,126 @@
-> **Status:** In progress (2026-12-02) — tracked on the [board](../../ROADMAP.md).
+> **Status:** In progress (2026-12-04) — tracked on the [board](../../ROADMAP.md).
 
-# decision-ui — design (prototype)
+# decision-ui — design
 
-A derived, read-only decision surface layered over foundry's artifacts. It reads the repo's
-open decisions, presents each as an interactive card (options + consequences), captures the
-engineer's choice and rationale, and lands the outcome as a glossary-wired ADR in the
-knowledge base. The research verdict drives three stances: **derived read-only** (the UI
-renders from source, never edits the model), **decision-as-widget** (not agentation's
-annotate-the-DOM loop), and **glossary-as-vocabulary** (decisions use sanctioned terms).
-
-The prototype's one write is the **decision outcome** (an ADR) — the tool's output, not an
-edit to the model it renders. That distinction is the spine of the read-only invariant.
+A design-review tool built on one **design model** that is the single source for everything
+the UI shows and everything it emits: it renders two Graphviz views (architecture; data
+model with fields), carries the functional + non-functional requirements and decisions,
+collects anchored comments, and — once aligned — compiles to the foundry spec files. Derived
+read-only (the tool regenerates views and specs from the model; it never hand-edits them),
+state persisted as version-controlled files, glossary vocabulary enforced.
 
 ## Bounded contexts
 
-Three, each with its own slice of the language:
-
 | Context | Owns | Boundary |
 |---|---|---|
-| Presentation | the open decisions, their options and consequences, the derived render | reads source; writes nothing |
-| Decision capture | the chosen option, rationale, timestamp — the outcome | the only mutation the tool makes |
-| Knowledge | the ADR record and the glossary vocabulary it must use | foundry's existing knowledge base + glossary-as-contract |
-
-"Decision" means an *open* choice in Presentation and the *recorded* outcome in Knowledge;
-the outcome is the ADR, never edited after it lands.
+| Design model | entities, components, decisions, requirements — the single source | the only authored state |
+| Review | anchored comments and their resolve state | reads the model; writes comments |
+| Rendering | the two Graphviz views + the UI (TOC pane, canvas, comments pane) | derived from the model + comments; writes nothing |
+| Emit | the generated spec bundle (requirements/design/tasks) | derived from an aligned model |
 
 ## Public surface
 
-Structs first.
+Structs first — the design model is the spine; views, comments, and the spec bundle are
+derived from it.
 
-- **`OpenDecision`** — an architectural choice awaiting the engineer. Fields: `id`
-  (slug-safe), `title`, `context` (the problem, markdown), `drivers` (list of decision
-  drivers), `options` (list of `Option`), `card_ref` (free-text board reference, optional),
-  `status` (`open`). Invariant: at least two `options`.
-- **`Option`** — one considered choice. Fields: `name`, `summary`, `consequences` (list of
-  `Consequence`). Invariant: `name` unique within its `OpenDecision`.
-- **`Consequence`** — a stated outcome of choosing an option. Fields: `text`, `kind`
-  (`benefit` | `cost` | `risk`).
-- **`DecisionOutcome`** — the engineer's recorded choice. Fields: `decision_id`,
-  `chosen_option` (a `name` from the decision's options), `rationale` (markdown, non-empty),
-  `decided_at` (timestamp). Invariant: `chosen_option` resolves to an `Option.name` on the
-  referenced decision.
-- **`VocabularyFlag`** — a soft warning. Fields: `term`, `where` (field + decision id),
-  `suggestion` (`register` | `reword`). Not an error; advisory to the engineer.
-- **`AdrRecord`** — the persisted ADR (MADR shape) derived from an `OpenDecision` +
-  `DecisionOutcome`. Fields: OKF frontmatter (`title`, `type: decision`, `description`,
-  `lifecycle: current`), and body sections (context, considered options, outcome,
-  consequences). Invariant: append-only once written (supersede, never rewrite).
+- **`DesignModel`** — the single source. Fields: `entities` (list of `Entity`), `components`
+  (list of `Component`), `decisions` (list of `Decision`), `requirements` (list of
+  `Requirement`), `glossary_ref`. Invariant: every name used resolves to a glossary term or
+  is flagged.
+- **`Entity`** — a data-model node. Fields: `name`, `fields` (list of `Field`),
+  `relationships` (list of `Relationship`). Renders into the data-model view.
+- **`Field`** — `name`, `type`, `optional` (bool). Field names appear in the diagram (US-1).
+- **`Relationship`** — `from_entity`, `to_entity`, `kind` (`has-one` | `has-many` |
+  `references`), `label`.
+- **`Component`** — an architecture node. Fields: `name`, `kind` (`service` | `module` |
+  `store` | `external`), `interactions` (list of `Interaction`).
+- **`Interaction`** — `from_component`, `to_component`, `label`, `direction`.
+- **`Decision`** — an architecture decision on the canvas. Fields: `id`, `title`,
+  `status` (`open` | `accepted` | `superseded`), `adr_ref` (the persisted ADR, optional).
+- **`Requirement`** — `id`, `kind` (`functional` | `non-functional`), `statement`,
+  `category` (NFR only: performance/security/…). Invariant: a functional requirement is EARS.
+- **`Comment`** — an anchored annotation. Fields: `id`, `target` (`TargetRef`), `body`,
+  `status` (`open` | `resolved`), `thread` (list of replies), `created_at`.
+- **`TargetRef`** — what a comment anchors to: `kind` (`entity` | `field` | `component` |
+  `edge` | `decision` | `requirement`), `ref` (the id/name). Invariant: resolves to a real
+  model element.
+- **`Diagram`** — a rendered view. Fields: `kind` (`architecture` | `data-model`), `dot`
+  (the Graphviz source), `svg`. Derived; never authored.
+- **`SpecBundle`** — the emitted spec. Fields: `requirements_md`, `design_md`, `tasks_md`,
+  generated from an aligned `DesignModel`.
 
 Then the interfaces over them:
 
-- **`load_open_decisions(repo_root) -> list[OpenDecision]`** — read the repo's open
-  decisions from their source location.
-- **`render_surface(decisions) -> view`** — produce the derived read-only view (the local
-  web UI payload); an empty decision list renders an explicit "no open decisions" state (AC-1.2).
-- **`capture(decision_id, chosen_option, rationale, now) -> DecisionOutcome`** — validate
-  and build the outcome; raises on an unselected option or empty rationale. Defer is the
-  absence of a `capture` call: the decision's `status` stays `open` (AC-2.3).
-- **`check_vocabulary(outcome, decision, glossary) -> list[VocabularyFlag]`** — soft-flag
-  domain terms absent from the glossary.
-- **`persist_adr(outcome, decision, repo_root) -> AdrRecord`** — write the ADR as a
-  `decision`-typed OKF record under `knowledge/`; append-only.
-- **CLI:** `foundry decide` (prototype) — launches the local surface against the cwd repo.
+- **`load_model(repo_root) -> DesignModel`** — read the design model from its source files.
+- **`to_dot(model, kind) -> str`** / **`render_svg(dot) -> str`** — build and render each
+  Graphviz view (well-styled).
+- **`post_comment(target, body) -> Comment`** / **`resolve_comment(id) -> Comment`** — the
+  review loop; comments persist to the repo.
+- **`toc(model) -> list[Section]`** — the left-pane navigation.
+- **`generate_specs(model) -> SpecBundle`** — compile the aligned model to the spec markdown
+  (US-4); writes `roadmap/specs/<feature>/`.
+- **CLI:** `foundry design` (working name) — serve the review UI against the cwd repo.
 
 ## Invariants
 
-- The render is **derived read-only**: `render_surface` and `load_open_decisions` never
-  write; the sole mutation is `persist_adr` writing a *new* ADR.
-- An `AdrRecord` is **append-only** — superseded by a new record, never rewritten (foundry's
-  dated-record rule).
-- A `DecisionOutcome` cannot be built without a `chosen_option` that resolves to one of the
-  decision's `Option.name`s and a non-empty `rationale`.
-- Every `OpenDecision` presented has ≥2 options; a decision with fewer is a load error, not
-  a one-option card.
-- Vocabulary enforcement is **advisory in the prototype** — a `VocabularyFlag` warns, never
-  blocks (the hard linter is deferred).
-- The ADR lands in the repo's `knowledge/` and parses under `scripts/knowledge.py check`.
-
-## Metrics
-
-- **Loop completion**: the engineer can go open-decision → recorded ADR for a real decision
-  in one sitting, no manual file editing. The prototype's pass/fail signal.
-- **Round-trip fidelity**: a persisted ADR re-read shows the chosen option + rationale
-  intact, and `knowledge.py check` stays clean.
-- **Interaction feel** (subjective, the point of a prototype): the engineer's own read on
-  whether decision-as-card is clean — captured as feedback, not a number.
+- **Single source**: every `Diagram` and the `SpecBundle` derive from the `DesignModel`; the
+  tool regenerates them, never hand-edits — the UI cannot desync from the model (NFR-2).
+- A `Comment.target` always resolves to a real model element; a dangling anchor is a load error.
+- A functional `Requirement` is EARS; the review surfaces functional and non-functional
+  alike (US-5).
+- Model, comments, and generated specs are **version-controlled files** (NFR-3) — no hidden store.
+- The data-model view shows **field names** (US-1); the architecture view shows interactions.
+- A generated `SpecBundle` passes the repo's spec-stage gate (Public surface + Invariants +
+  glossary vocabulary) (AC-4.2).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  SRC["repo source:\nopen decisions + glossary"] --> L["load_open_decisions"]
-  L --> R["render_surface\n(derived, read-only)"]
-  R --> UI["local web surface\n(decision cards)"]
-  UI -->|pick + rationale| C["capture → DecisionOutcome"]
-  C --> V["check_vocabulary\n(soft flags vs glossary)"]
-  V --> P["persist_adr"]
-  P --> KB["knowledge/ ADR\n(decision-typed OKF)"]
+  SRC["design model (source files)"] --> M["load_model"]
+  M --> AV["to_dot architecture → SVG"]
+  M --> DV["to_dot data-model (+fields) → SVG"]
+  M --> TOC["toc (left pane)"]
+  AV & DV --> UI["review UI: TOC · canvas · comments"]
+  UI -->|select + comment| CM["post_comment / resolve_comment"]
+  CM --> STORE["comments (version-controlled)"]
+  STORE -. agent iterates .-> SRC
+  M -->|aligned| GEN["generate_specs → roadmap/specs/<feature>/"]
 ```
 
 ## Class model
 
 ```mermaid
 classDiagram
-  OpenDecision "1" --> "2..*" Option
-  Option "1" --> "*" Consequence
-  OpenDecision "1" --> "0..1" DecisionOutcome : resolved by
-  OpenDecision ..> AdrRecord : sourced from
-  DecisionOutcome --> AdrRecord : persisted as
-  DecisionOutcome ..> VocabularyFlag : may raise
-  class OpenDecision
-  class Option
-  class Consequence
-  class DecisionOutcome
-  class AdrRecord
-  class VocabularyFlag
+  DesignModel "1" --> "*" Entity
+  DesignModel "1" --> "*" Component
+  DesignModel "1" --> "*" Decision
+  DesignModel "1" --> "*" Requirement
+  Entity "1" --> "*" Field
+  Entity "1" --> "*" Relationship
+  Component "1" --> "*" Interaction
+  Comment --> TargetRef
+  DesignModel ..> Diagram : renders
+  DesignModel ..> SpecBundle : generates
+  Decision ..> "0..1" AdrRecord : accepted →
 ```
 
-## Skill dispositions (spec stage)
-
-- `naming-standards` — new glossary terms (**Open decision**, **Option**, **Consequence**,
-  **Decision outcome**, **ADR record**) coined with provenance; the tool eats its own
-  dog food (its decisions are glossary-wired ADRs). Prior art: MADR, DDD ubiquitous language.
-- `modular-structure` — the three bounded contexts are the module seam; Presentation depends
-  on Knowledge only through `persist_adr`, not the reverse.
-- `design-patterns` — load → render → capture → persist is a pipeline; the derived render is
-  a read model over the repo source.
-- `performance` — N/A (a local, human-paced tool).
-
-## Advisory design questions (for review)
-
-- **Simplest sufficient**: is a local web view the thinnest playable surface, or would a TUI
-  / a generated HTML artifact prove the interaction with less to build?
-- **Grounded**: the derived/read-only + decision-as-widget stances cite the 2026-12-02
-  research; the agentation-style loop was assessed and rejected there.
+## Reuse from the prototype
+`src/foundry/decision/` already has: `persist_adr` (a `Decision` accepted → an ADR),
+`check_vocabulary` (NFR-5), the derived read-only server pattern, and `knowledge.py` index
+regen. The data model + the two Graphviz views + comments + `generate_specs` are new. The
+card/game surfaces (`game.py`, `render_surface`) are superseded — delete or keep as a
+throwaway reference.
 
 ## Open questions
 
 ```json
 {"open_questions": [
-  {"topic": "surface", "question": "Where are open decisions authored — a new roadmap/decisions/ folder of pending ADRs, open_questions in a design.md, or a dedicated decisions.md? The prototype needs one source to read."},
-  {"topic": "surface", "question": "Final interaction surface: plain local web view (prototype) vs an AG-UI/CopilotKit human-in-the-loop widget vs a generated artifact — decided after playing with the prototype."},
-  {"topic": "invariant", "question": "Read-only forever, or a guarded two-way (edit a decision's options in the UI, write back to source)? Research flags two-way's merge/drift hazards."},
-  {"topic": "surface", "question": "The concrete ADR↔board-card↔domain-model link: the prototype carries a free-text card_ref; the final design needs a resolvable link so decisions are navigable."},
-  {"topic": "feasibility", "question": "Is a hard vocabulary linter (design docs/ADRs may use only glossary terms) worth building on foundry's prose-lint, or does the soft flag suffice? No existing tool does this natively (research open question)."},
-  {"topic": "evidence", "question": "MADR depth for a solo dev: full drivers/pros-cons, or a trimmed context/options/outcome? The prototype runs trimmed; playing with it is the evidence."}
+  {"topic": "surface", "question": "Where does the DesignModel source live — a structured file (YAML/JSON) under roadmap/specs/<feature>/, or is it derived from an existing design.md? The tool needs one authored source."},
+  {"topic": "surface", "question": "Graphviz delivery: shell out to a pinned `dot` binary, a bundled wasm build, or a JS renderer (d3-graphviz)? Affects the no-external-service NFR."},
+  {"topic": "surface", "question": "Comment anchoring on an SVG diagram — click a node/edge (needs stable element ids in the DOT→SVG), region-select, or anchor to model ids in a side list? Fidelity vs build cost."},
+  {"topic": "invariant", "question": "generate_specs direction: one-shot compile (model → spec, read-only forever) or regenerate-in-place that preserves hand edits? One-shot is safer (matches derived stance)."},
+  {"topic": "feasibility", "question": "Does the aligned model carry enough to generate a spec that passes the spec gate unaided, or does it seed a draft an agent completes?"},
+  {"topic": "surface", "question": "Rename the card — 'decision-ui' now undersells it (it's a design-review + spec-authoring tool). Candidate: design-studio / spec-studio / design-review."}
 ]}
 ```
