@@ -1,0 +1,133 @@
+"""Runner for features/studio.feature: drives `foundry studio` over real HTTP."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import threading
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from foundry.studio.load import load_model
+from foundry.studio.render import view_anchor_ids
+from foundry.studio.review import comments_path, post_comment
+from foundry.studio.server import make_server
+from studio_fixtures import MINIMAL, copy_sample, write_model
+
+needs_dot = pytest.mark.skipif(
+    shutil.which("dot") is None and not os.environ.get("CI"),
+    reason="Graphviz dot not installed (CI installs it)",
+)
+
+
+@pytest.fixture
+def studio():
+    servers = []
+
+    def start(repo_root, feature):
+        httpd = make_server(repo_root, feature, port=0)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        servers.append(httpd)
+        return f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    yield start
+    for httpd in servers:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def _get(url):
+    with urllib.request.urlopen(url, timeout=10) as r:
+        return r.status, r.read().decode("utf-8")
+
+
+def _post(url, payload=None):
+    data = json.dumps(payload or {}).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def _svg_ids(svg):
+    return {el.get("id") for el in ET.fromstring(svg).iter() if el.get("id")}
+
+
+def _toc_anchors(sections):
+    out = set()
+    for s in sections:
+        out.add(s["anchor"])
+        out |= _toc_anchors(s["children"])
+    return out
+
+
+@needs_dot
+def test_scenario_review_state_carries_both_views_and_every_anchor(tmp_path, studio):
+    model_path = copy_sample(tmp_path)
+    base = studio(tmp_path, "spec-studio")
+    status, page = _get(base + "/")
+    assert status == 200 and "<title>" in page
+    state = json.loads(_get(base + "/api/state")[1])
+    assert state["error"] is None
+    model = load_model(model_path)
+    for kind in ("architecture", "data-model"):
+        assert view_anchor_ids(model, kind) <= _svg_ids(state["views"][kind])
+    wanted = {f"story:{s.id}" for s in model.stories} | {f"requirement:{r.id}" for r in model.requirements} \
+        | {f"decision:{d.id}" for d in model.decisions}
+    assert wanted <= _toc_anchors(state["toc"])
+
+
+@needs_dot
+def test_scenario_a_comment_persists_then_resolves(tmp_path, studio):
+    model_path = copy_sample(tmp_path)
+    base = studio(tmp_path, "spec-studio")
+    status, comment = _post(base + "/api/comments",
+                            {"target": "component:design-comments.json", "body": "why a store?"})
+    assert status == 201 and comment["id"] == "c1"
+    stored = json.loads(comments_path(model_path.parent).read_text())["comments"]
+    assert stored[0]["target"] == "component:design-comments.json" and stored[0]["status"] == "open"
+    assert _post(base + "/api/comments/c1/resolve")[0] == 200
+    stored = json.loads(comments_path(model_path.parent).read_text())["comments"]
+    assert stored[0]["status"] == "resolved"
+
+
+def test_scenario_a_comment_on_an_unknown_element_is_rejected(tmp_path, studio):
+    model_path = copy_sample(tmp_path)
+    base = studio(tmp_path, "spec-studio")
+    status, body = _post(base + "/api/comments", {"target": "entity:Nope", "body": "?"})
+    assert status == 400 and "entity:Nope" in body["error"]
+    assert not comments_path(model_path.parent).exists()
+
+
+def test_scenario_a_broken_model_shows_its_error(tmp_path, studio):
+    path = write_model(tmp_path, MINIMAL.replace('to = "db"', 'to = "nope"'))
+    base = studio(tmp_path, "demo")
+    state = json.loads(_get(base + "/api/state")[1])
+    assert str(path) in state["error"] and "nope" in state["error"]
+    assert state["views"] == {}
+
+
+@needs_dot
+def test_scenario_an_orphaned_comment_is_listed_not_dropped(tmp_path, studio):
+    path = write_model(tmp_path)
+    post_comment(path.parent, load_model(path), "entity:Team", "rename?")
+    write_model(tmp_path, MINIMAL.replace('[[entity]]\nname = "Team"\nsummary = "a team"\n', "").replace(
+        '[[entity.relationship]]\nto = "Team"\nkind = "references"\nlabel = "team"\n', ""))
+    base = studio(tmp_path, "demo")
+    state = json.loads(_get(base + "/api/state")[1])
+    assert [(c["id"], c["orphaned"]) for c in state["comments"]] == [("c1", True)]
+
+
+def test_version_changes_when_the_model_changes(tmp_path, studio):
+    path = write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    v1 = json.loads(_get(base + "/api/version")[1])["version"]
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
+    v2 = json.loads(_get(base + "/api/version")[1])["version"]
+    assert v1 != v2

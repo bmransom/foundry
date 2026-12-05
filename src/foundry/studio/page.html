@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spec-studio</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #111827; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #2563eb; --accent-soft: #dbeafe; --open: #d97706; --open-soft: #fef3c7;
+  --ok: #15803d; --ok-soft: #dcfce7; --bad: #b91c1c; --bad-soft: #fee2e2; --canvas: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #8b949e; --line: #30363d;
+    --accent: #58a6ff; --accent-soft: #1f2d44; --open: #f0b44c; --open-soft: #3b2e14;
+    --ok: #3fb950; --ok-soft: #12301b; --bad: #f85149; --bad-soft: #3d1618; --canvas: #f8fafc;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; font: 13.5px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg); color: var(--ink); display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+}
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+header {
+  display: flex; align-items: center; gap: 14px; padding: 8px 14px;
+  background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0;
+}
+header h1 { margin: 0; font-size: 15px; white-space: nowrap; }
+header .summary { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.live { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+.live.down i { background: var(--bad); }
+
+main { display: grid; grid-template-columns: var(--left, 250px) minmax(0, 1fr) var(--right, 360px); min-height: 0; }
+body.left-collapsed main { --left: 34px; }
+body.right-collapsed main { --right: 34px; }
+aside { background: var(--panel); min-height: 0; overflow: auto; }
+aside.left { border-right: 1px solid var(--line); }
+aside.right { border-left: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+.pane-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
+  position: sticky; top: 0; z-index: 1; background: var(--panel); border-bottom: 1px solid var(--line);
+  font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+}
+.collapse { border: 0; background: none; color: var(--muted); padding: 2px 6px; border-radius: 4px; font-size: 14px; line-height: 1; }
+.collapse:hover { background: var(--line); color: var(--ink); }
+body.left-collapsed aside.left > :not(.pane-head),
+body.right-collapsed aside.right > :not(.pane-head) { display: none; }
+body.left-collapsed aside.left .pane-head span,
+body.right-collapsed aside.right .pane-head span { display: none; }
+body.left-collapsed aside.left .pane-head, body.right-collapsed aside.right .pane-head { justify-content: center; padding: 8px 0; }
+
+/* TOC */
+.toc { list-style: none; margin: 0; padding: 6px 0 16px; }
+.toc ul { list-style: none; margin: 0; padding-left: 14px; }
+.toc a {
+  display: flex; justify-content: space-between; gap: 6px; padding: 3px 12px; color: var(--ink);
+  text-decoration: none; border-radius: 4px; margin: 0 4px; cursor: pointer;
+}
+.toc a.group { color: var(--muted); font-weight: 600; cursor: default; }
+.toc a:not(.group):hover { background: var(--accent-soft); }
+.toc a.selected { background: var(--accent-soft); color: var(--accent); }
+.toc > li > a { font-weight: 600; margin-top: 6px; }
+.count { background: var(--open-soft); color: var(--open); border-radius: 9px; padding: 0 6px; font-size: 11px; font-weight: 600; }
+
+/* center */
+.center { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.tabs { display: flex; align-items: center; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--line); }
+.tabs button {
+  border: 1px solid transparent; border-bottom: 0; background: none; padding: 6px 12px; color: var(--muted);
+  border-radius: 6px 6px 0 0; margin-bottom: -1px;
+}
+.tabs button.on { background: var(--bg); border-color: var(--line); color: var(--ink); font-weight: 600; }
+.tabs .spacer { flex: 1; }
+.zoom { display: flex; gap: 2px; padding-bottom: 6px; }
+.zoom button { border: 1px solid var(--line); background: var(--panel); border-radius: 5px; padding: 2px 8px; font-size: 12px; }
+.view { flex: 1; overflow: auto; padding: 14px; min-height: 0; display: none; }
+.view.on { display: block; }
+.canvas { background: var(--canvas); border-radius: 8px; border: 1px solid var(--line); padding: 10px; display: inline-block; min-width: 100%; }
+.canvas svg { display: block; height: auto; }
+.error {
+  margin: 14px; padding: 12px 14px; border-radius: 8px; background: var(--bad-soft); color: var(--bad);
+  border: 1px solid var(--bad); white-space: pre-wrap; font: 12px/1.5 ui-monospace, Menlo, monospace; display: none;
+}
+.error.on { display: block; }
+
+/* SVG interaction */
+svg .anchor { cursor: pointer; }
+svg .anchor:hover { filter: drop-shadow(0 0 2px rgba(37, 99, 235, .55)); }
+svg .has-open { filter: drop-shadow(0 0 2.5px #f59e0b) drop-shadow(0 0 1px #f59e0b); }
+svg .selected { filter: drop-shadow(0 0 3px #2563eb) drop-shadow(0 0 1.5px #2563eb) !important; }
+svg .selected text { fill: #1d4ed8 !important; font-weight: 700; }
+svg .selected > path, svg .selected > polygon, svg .selected > ellipse { stroke: #2563eb !important; stroke-width: 2.4px; }
+
+/* requirements view */
+.reqs { max-width: 880px; }
+.reqs h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; }
+.story { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+.story > .item { font-weight: 600; background: var(--bg); }
+.item { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; border-left: 3px solid transparent; }
+.story > .item:first-child { border-top: 0; }
+.item:hover { background: var(--accent-soft); }
+.item .rid { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); padding-top: 1px; }
+.item .tag { font-size: 11px; color: var(--muted); align-self: start; }
+.item.has-open { border-left-color: var(--open); }
+.item.selected { background: var(--accent-soft); border-left-color: var(--accent); }
+.nfrs { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; overflow: hidden; }
+
+/* comments pane */
+.composer { padding: 10px; border-bottom: 1px solid var(--line); }
+.composer .target { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.composer .hint { color: var(--muted); font-size: 12.5px; }
+.chip { font: 11.5px ui-monospace, Menlo, monospace; background: var(--accent-soft); color: var(--accent); border-radius: 4px; padding: 1px 6px; cursor: pointer; border: 0; }
+.chip.dead { background: var(--bad-soft); color: var(--bad); }
+textarea { width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; background: var(--bg); }
+textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.row { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 6px; }
+.row .kbd { color: var(--muted); font-size: 11px; margin-right: auto; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:disabled { opacity: .5; cursor: default; }
+.filters { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.filters button { border: 1px solid var(--line); background: none; border-radius: 12px; padding: 1px 10px; font-size: 12px; color: var(--muted); }
+.filters button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.list { overflow: auto; flex: 1; padding: 8px 10px 20px; }
+.empty { color: var(--muted); font-size: 12.5px; padding: 12px 2px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; background: var(--panel); }
+.card.focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.card.resolved { opacity: .72; }
+.card .meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.card .meta .id { font-weight: 600; color: var(--ink); }
+.status { border-radius: 9px; padding: 0 7px; font-size: 11px; font-weight: 600; }
+.status.open { background: var(--open-soft); color: var(--open); }
+.status.resolved { background: var(--ok-soft); color: var(--ok); }
+.status.orphaned { background: var(--bad-soft); color: var(--bad); }
+.card .body { margin: 6px 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply { border-left: 2px solid var(--line); margin: 6px 0 0 2px; padding: 2px 0 2px 8px; }
+.reply .who { font-size: 11px; font-weight: 600; color: var(--muted); }
+.reply.agent .who { color: var(--accent); }
+.reply .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.card textarea { min-height: 34px; margin-top: 8px; font-size: 12.5px; }
+.toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 7px 14px; border-radius: 6px; font-size: 12.5px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: .95; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">spec-studio</h1>
+  <div class="summary" id="summary"></div>
+  <div class="live" id="live" title="Live: reloads when the model or comments change"><i></i><span>live</span></div>
+</header>
+<main>
+  <aside class="left">
+    <div class="pane-head"><span>Contents</span><button class="collapse" data-pane="left" title="Collapse contents">⟨</button></div>
+    <ul class="toc" id="toc"></ul>
+  </aside>
+  <section class="center">
+    <div class="tabs" id="tabs">
+      <button data-view="architecture">Architecture</button>
+      <button data-view="data-model">Data model</button>
+      <button data-view="requirements">Requirements</button>
+      <span class="spacer"></span>
+      <div class="zoom" id="zoom">
+        <button data-zoom="out" title="Zoom out">−</button>
+        <button data-zoom="fit" title="Fit width">Fit</button>
+        <button data-zoom="in" title="Zoom in">+</button>
+      </div>
+    </div>
+    <div class="error" id="error"></div>
+    <div class="view" id="view-architecture"><div class="canvas"></div></div>
+    <div class="view" id="view-data-model"><div class="canvas"></div></div>
+    <div class="view" id="view-requirements"><div class="reqs"></div></div>
+  </section>
+  <aside class="right">
+    <div class="pane-head"><span>Comments</span><button class="collapse" data-pane="right" title="Collapse comments">⟩</button></div>
+    <div class="composer" id="composer"></div>
+    <div class="filters" id="filters">
+      <button data-filter="open">Open</button><button data-filter="resolved">Resolved</button><button data-filter="all">All</button>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const VIEW_OF = { component: "architecture", interaction: "architecture", decision: "architecture",
+  entity: "data-model", field: "data-model", relationship: "data-model",
+  story: "requirements", requirement: "requirements" };
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("studio:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("studio:" + k, JSON.stringify(v)); } catch {} },
+};
+
+const ui = {
+  state: null, version: null, anchors: new Set(),
+  view: store.get("view", "architecture"), selected: null, filter: store.get("filter", "open"),
+  zoom: { architecture: 1, "data-model": 1 }, drafts: {}, commentsKey: "", focusComment: null,
+};
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+    n.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return n;
+}
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), 2200);
+}
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function openCounts() {
+  const counts = {};
+  for (const c of ui.state.comments) if (c.status === "open" && !c.orphaned) counts[c.target] = (counts[c.target] || 0) + 1;
+  return counts;
+}
+
+/* ---------- rendering ---------- */
+
+function render() {
+  const s = ui.state;
+  document.title = `${s.title} · spec-studio`;
+  $("#title").textContent = s.title;
+  $("#summary").textContent = (s.summary || "").trim();
+  $("#summary").title = (s.summary || "").trim();
+  const err = $("#error");
+  err.textContent = s.error || ""; err.classList.toggle("on", !!s.error);
+  ui.anchors = new Set(s.anchors);
+  if (ui.selected && !ui.anchors.has(ui.selected)) ui.selected = null;
+  renderViews(); renderRequirements(); renderToc(); renderComposer(); renderComments(true); showView(ui.view, false);
+}
+
+function renderViews() {
+  for (const kind of ["architecture", "data-model"]) {
+    const canvas = $(`#view-${kind} .canvas`);
+    canvas.innerHTML = ui.state.views[kind] || "";
+    const svg = $("svg", canvas);
+    if (!svg) continue;
+    svg.removeAttribute("height");
+    // Graphviz sizes in points; 1pt = 4/3 CSS px is the diagram's true size (zoom 1).
+    svg.dataset.natural = (svg.viewBox.baseVal ? svg.viewBox.baseVal.width : svg.getBBox().width) * 4 / 3;
+    for (const g of $$("[id]", svg)) if (ui.anchors.has(g.id)) g.classList.add("anchor");
+    applyZoom(kind);
+  }
+}
+
+function applyZoom(kind) {
+  const svg = $(`#view-${kind} svg`);
+  if (!svg) return;
+  const z = ui.zoom[kind];
+  svg.style.width = z === "fit" ? "100%" : `${Math.round(svg.dataset.natural * z)}px`;
+  svg.style.maxWidth = z === "fit" ? `${Math.round(svg.dataset.natural)}px` : "none";
+}
+
+function renderRequirements() {
+  const root = $("#view-requirements .reqs");
+  root.replaceChildren();
+  const s = ui.state;
+  const item = (anchor, rid, text, tag) => el("div", { class: "item", "data-anchor": anchor, title: anchor },
+    el("span", { class: "rid" }, rid), el("span", {}, text), el("span", { class: "tag" }, tag || ""));
+  root.append(el("h2", {}, "Functional"));
+  for (const st of s.stories) {
+    root.append(el("div", { class: "story" },
+      item(`story:${st.id}`, st.id, st.title, "story"),
+      s.requirements.filter(r => r.story === st.id).map(r => item(`requirement:${r.id}`, r.id, r.statement))));
+  }
+  const nfrs = s.requirements.filter(r => r.kind === "non-functional");
+  if (nfrs.length) {
+    root.append(el("h2", {}, "Non-functional"));
+    root.append(el("div", { class: "nfrs" }, nfrs.map(r => item(`requirement:${r.id}`, r.id, r.statement, r.category))));
+  }
+}
+
+function renderToc() {
+  const counts = openCounts();
+  const build = (sections) => sections.map(sec => {
+    const n = counts[sec.anchor];
+    const a = el("a", { class: sec.anchor ? "" : "group", "data-anchor": sec.anchor || null, title: sec.anchor || null },
+      el("span", {}, sec.title), n ? el("span", { class: "count" }, n) : null);
+    return el("li", {}, a, sec.children.length ? el("ul", {}, build(sec.children)) : null);
+  });
+  $("#toc").replaceChildren(...build(ui.state.toc));
+  markSelection();
+}
+
+function renderComposer() {
+  const box = $("#composer");
+  if (box.contains(document.activeElement) && box.dataset.for === (ui.selected || "")) return;
+  box.dataset.for = ui.selected || "";
+  if (!ui.selected) {
+    box.replaceChildren(el("div", { class: "hint" }, ui.state.error ? "Fix the model error to comment." :
+      "Click any element in a diagram, or a requirement, to comment on it."));
+    return;
+  }
+  const ta = el("textarea", { placeholder: "Comment on this element…", id: "new-body" });
+  ta.value = ui.drafts["new:" + ui.selected] || "";
+  ta.addEventListener("input", () => { ui.drafts["new:" + ui.selected] = ta.value; });
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) postComment(); });
+  box.replaceChildren(
+    el("div", { class: "target" }, "On", el("button", { class: "chip", onclick: () => reveal(ui.selected) }, ui.selected),
+      el("button", { class: "collapse", title: "Clear selection", onclick: () => select(null) }, "×")),
+    ta,
+    el("div", { class: "row" }, el("span", { class: "kbd" }, "⌘/Ctrl + Enter"),
+      el("button", { class: "btn primary", onclick: postComment }, "Comment")));
+}
+
+function renderComments(force) {
+  const s = ui.state;
+  const key = JSON.stringify([s.comments, ui.filter, ui.selected, ui.focusComment]);
+  if (!force && key === ui.commentsKey) return;
+  const list = $("#list");
+  if (list.contains(document.activeElement) && !force) return;
+  ui.commentsKey = key;
+  const counts = { open: 0, resolved: 0, all: s.comments.length };
+  for (const c of s.comments) counts[c.status]++;
+  for (const b of $$("#filters button")) {
+    b.classList.toggle("on", b.dataset.filter === ui.filter);
+    b.textContent = `${b.dataset.filter[0].toUpperCase()}${b.dataset.filter.slice(1)} ${counts[b.dataset.filter]}`;
+  }
+  let shown = s.comments.filter(c => ui.filter === "all" || c.status === ui.filter);
+  shown = shown.slice().sort((a, b) => (b.target === ui.selected) - (a.target === ui.selected) || (b.orphaned - a.orphaned));
+  if (!shown.length) {
+    list.replaceChildren(el("div", { class: "empty" }, s.comments.length ? "No comments in this filter." : "No comments yet."));
+    return;
+  }
+  list.replaceChildren(...shown.map(card));
+}
+
+function card(c) {
+  const ta = el("textarea", { placeholder: "Reply…" });
+  ta.value = ui.drafts["reply:" + c.id] || "";
+  ta.addEventListener("input", () => { ui.drafts["reply:" + c.id] = ta.value; });
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) act(c.id, "reply", ta.value); });
+  const focus = c.target === ui.selected || c.id === ui.focusComment;
+  return el("div", { class: `card ${c.status}${focus ? " focus" : ""}`, "data-comment": c.id },
+    el("div", { class: "meta" },
+      el("span", { class: "id" }, c.id),
+      el("button", { class: `chip${c.orphaned ? " dead" : ""}`, title: c.orphaned ? "This element no longer exists in the model" : "Show in the design",
+        onclick: () => c.orphaned ? toast(`${c.target} no longer exists in the model`) : reveal(c.target) }, c.target),
+      c.orphaned ? el("span", { class: "status orphaned" }, "orphaned") : el("span", { class: `status ${c.status}` }, c.status),
+      el("span", {}, c.created_at.replace("T", " ").replace("Z", ""))),
+    el("div", { class: "body" }, c.body),
+    c.thread.map(r => el("div", { class: `reply ${r.author}` }, el("div", { class: "who" }, r.author), el("div", { class: "text" }, r.body))),
+    ta,
+    el("div", { class: "row" },
+      el("button", { class: "btn", onclick: () => act(c.id, "reply", ta.value) }, "Reply"),
+      el("button", { class: "btn", onclick: () => act(c.id, c.status === "open" ? "resolve" : "reopen") },
+        c.status === "open" ? "Resolve" : "Reopen")));
+}
+
+/* ---------- selection + navigation ---------- */
+
+function markSelection() {
+  const counts = openCounts();
+  for (const n of $$(".anchor, [data-anchor]")) {
+    const id = n.dataset.anchor || n.id;
+    n.classList.toggle("selected", id === ui.selected);
+    if (n.classList.contains("anchor") || n.classList.contains("item")) n.classList.toggle("has-open", !!counts[id]);
+  }
+}
+
+function select(id) {
+  ui.selected = id;
+  try { history.replaceState(null, "", id ? `#${encodeURIComponent(id)}` : location.pathname); } catch {}
+  markSelection(); renderComposer(); renderComments(true);
+  if (id) { const ta = $("#new-body"); if (ta) ta.focus({ preventScroll: true }); }
+}
+
+function showView(kind, remember = true) {
+  ui.view = kind;
+  if (remember) store.set("view", kind);
+  for (const b of $$("#tabs [data-view]")) b.classList.toggle("on", b.dataset.view === kind);
+  for (const v of $$(".view")) v.classList.toggle("on", v.id === `view-${kind}`);
+  $("#zoom").style.visibility = kind === "requirements" ? "hidden" : "visible";
+}
+
+function reveal(anchor) {
+  if (!anchor) return;
+  if (anchor.startsWith("view:")) { showView(anchor.slice(5)); return; }
+  const kind = anchor.split(":", 1)[0];
+  const view = VIEW_OF[kind];
+  if (view) showView(view);
+  select(anchor);
+  const target = $$(`#view-${view} [id], #view-${view} [data-anchor]`).find(n => (n.dataset.anchor || n.id) === anchor);
+  if (target) target.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+}
+
+/* ---------- actions ---------- */
+
+async function postComment() {
+  const ta = $("#new-body");
+  if (!ta || !ta.value.trim()) return;
+  try {
+    const c = await api("/api/comments", { target: ui.selected, body: ta.value });
+    delete ui.drafts["new:" + ui.selected];
+    ta.value = "";
+    ui.focusComment = c.id;
+    if (ui.filter === "resolved") { ui.filter = "open"; store.set("filter", "open"); }
+    toast(`${c.id} posted on ${c.target}`);
+    await refresh(true);
+  } catch (e) { toast(e.message); }
+}
+
+async function act(id, action, body) {
+  if (action === "reply" && !(body || "").trim()) return;
+  try {
+    await api(`/api/comments/${id}/${action}`, action === "reply" ? { body } : {});
+    if (action === "reply") delete ui.drafts["reply:" + id];
+    ui.focusComment = id;
+    await refresh(true);
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- live reload ---------- */
+
+async function refresh(force = false) {
+  const state = await api("/api/state");
+  const modelChanged = !ui.state || state.version.split(":")[0] !== ui.state.version.split(":")[0] || state.error !== ui.state.error;
+  ui.state = state; ui.version = state.version;
+  if (modelChanged) render();
+  else { renderToc(); renderComments(force); markSelection(); }
+}
+
+async function poll() {
+  try {
+    const { version } = await api("/api/version");
+    $("#live").classList.remove("down");
+    if (version !== ui.version) await refresh();
+  } catch { $("#live").classList.add("down"); }
+  setTimeout(poll, 1500);
+}
+
+/* ---------- wiring ---------- */
+
+document.addEventListener("click", e => {
+  const pane = e.target.closest(".collapse[data-pane]");
+  if (pane) {
+    const cls = `${pane.dataset.pane}-collapsed`;
+    document.body.classList.toggle(cls);
+    store.set(cls, document.body.classList.contains(cls));
+    return;
+  }
+  const tab = e.target.closest("#tabs [data-view]");
+  if (tab) { showView(tab.dataset.view); return; }
+  const z = e.target.closest("#zoom [data-zoom]");
+  if (z) {
+    const kind = ui.view, cur = ui.zoom[kind];
+    const svg = $(`#view-${kind} svg`);
+    const fitScale = svg ? svg.getBoundingClientRect().width / svg.dataset.natural : 1;
+    const base = cur === "fit" ? fitScale : cur;
+    ui.zoom[kind] = z.dataset.zoom === "fit" ? "fit" : Math.max(0.3, Math.min(4, base * (z.dataset.zoom === "in" ? 1.25 : 0.8)));
+    applyZoom(kind);
+    return;
+  }
+  const f = e.target.closest("#filters [data-filter]");
+  if (f) { ui.filter = f.dataset.filter; store.set("filter", ui.filter); renderComments(true); return; }
+  const tocLink = e.target.closest("#toc a[data-anchor]");
+  if (tocLink) { reveal(tocLink.dataset.anchor); return; }
+  const item = e.target.closest("#view-requirements [data-anchor]");
+  if (item) { select(item.dataset.anchor); return; }
+  const canvas = e.target.closest(".canvas");
+  if (canvas) {
+    for (let n = e.target; n && n !== canvas; n = n.parentNode) {
+      if (n.id && ui.anchors.has(n.id)) { select(n.id); return; }
+    }
+    select(null);
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.target.closest("textarea")) select(null);
+});
+
+for (const side of ["left", "right"]) if (store.get(`${side}-collapsed`, false)) document.body.classList.add(`${side}-collapsed`);
+showView(ui.view, false);
+window.addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+refresh(true).then(() => { if (location.hash.length > 1) reveal(decodeURIComponent(location.hash.slice(1))); }).then(poll).catch(e => { $("#error").textContent = String(e); $("#error").classList.add("on"); poll(); });
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import html
 import re
 import shutil
 import subprocess
+import textwrap
 import xml.etree.ElementTree as ET
 
 from foundry.studio.load import element_ids
@@ -64,10 +65,15 @@ def _h(text: str) -> str:
     return html.escape(text, quote=True)
 
 
+def _wrapped(text: str, width: int = 26) -> str:
+    """HTML-label text wrapped onto `<BR/>`-separated lines."""
+    return "<BR/>".join(_h(line) for line in textwrap.wrap(text, width) or [""])
+
+
 def _graph_header(name: str) -> list[str]:
     return [
         f"digraph {_q(name)} {{",
-        f'  graph [rankdir=LR, bgcolor="transparent", pad=0.3, nodesep=0.45, ranksep=0.9, '
+        f'  graph [rankdir=LR, bgcolor="transparent", pad=0.3, nodesep=0.35, ranksep=0.6, '
         f'fontname="{_FONT}"]',
         f'  node [fontname="{_FONT}", fontsize=11, fontcolor="{_INK}", penwidth=1.3, margin="0.18,0.08"]',
         f'  edge [fontname="{_FONT}", fontsize=9, fontcolor="{_MUTED}", color="{_LINE}", '
@@ -89,7 +95,7 @@ def _architecture(m: DesignModel) -> str:
     for d in m.decisions:
         fill, border = _DECISION_STYLE.get(d.status, _DECISION_STYLE["open"])
         label = (f'<<FONT POINT-SIZE="8" COLOR="{border}"><B>{_h(d.status.upper())}</B></FONT><BR/>'
-                 f'{_h(d.title)}>')
+                 f'{_wrapped(d.title)}>')
         node = f"decision:{d.id}"
         out.append(f"  {_q(node)} [id={_q(node)}, shape=note, style=filled, fillcolor={_q(fill)}, "
                    f"color={_q(border)}, fontsize=10, label={label}, tooltip={_q(d.title)}]")
