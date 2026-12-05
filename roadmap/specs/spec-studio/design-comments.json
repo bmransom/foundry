@@ -127,6 +127,20 @@
           "created_at": "2026-12-05T19:35:42Z"
         }
       ]
+    },
+    {
+      "id": "c8",
+      "target": "entity:Graph",
+      "body": "Is the graph really just for rendering, or is it for managing state on the backend as well for agent analysis?",
+      "status": "open",
+      "created_at": "2026-12-05T19:35:56Z",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "More than rendering. Rendering is only one of four places it's used:\n(1) validation: load.py rejects ownership cycles through it;\n(2) focus: focus.py computes the change, impact and context tiers and each impact path;\n(3) the punch list: punch.py orders unchecked criteria by build order;\n(4) the layout reads its edges.\nWave 3 will use it to order tasks.md into waves.\nIt isn't stored state. The stored state is the model (design-model.toml), the comments, and the event log. The graph is rebuilt from the model on every load, so it can't drift from it. I've moved Graph, Node and Edge out of 'Rendering' into a new 'Analysis' group and added that boundary to design.md.\nFor agents, one idea: put that analysis on the CLI as JSON queries, e.g. 'foundry studio <feature> --query impact component:cli', '--query refs <id>', '--query order', '--query cycles'. An agent could then reason about the design without the UI or Python. Want that?",
+          "created_at": "2026-12-05T19:36:21Z"
+        }
+      ]
     }
   ]
 }

@@ -44,6 +44,7 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 | Design model | stories, requirements, components, entities, decisions — the single source | the only authored state; the tool reads it |
 | Review | anchored comments and their resolve state | reads the model; writes `design-comments.json` |
 | Rendering | the two Graphviz views + the UI (TOC pane, canvas, comments pane) | views derive from the model alone; the UI overlays comment badges by element id; writes nothing |
+| Analysis | the view graphs and what they answer: ownership cycles, a feature's focus and impact paths, build order | derived from the model on every load, never stored; read by validation, focus, the punch list, and the layout |
 | Emit | the generated spec bundle (requirements/design/tasks) | derived from an aligned model |
 
 ## Public surface

@@ -838,8 +838,8 @@ label = "children"
 
 [[entity]]
 name = "Graph"
-context = "Rendering"
-summary = "one view's topology: what the layout, the checks, and generation read"
+context = "Analysis"
+summary = "one view's topology, derived from the model on every load and never stored: what validation, focus and impact, the punch list's order, and the layout read"
 fields = [
   { name = "kind", type = "architecture | data-model" },
   { name = "nodes", type = "list[Node]" },
@@ -856,7 +856,7 @@ label = "edges"
 
 [[entity]]
 name = "Node"
-context = "Rendering"
+context = "Analysis"
 summary = "a component or an entity"
 fields = [
   { name = "id", type = "str" },
@@ -867,7 +867,7 @@ fields = [
 
 [[entity]]
 name = "Edge"
-context = "Rendering"
+context = "Analysis"
 summary = "an interaction or a relationship; the source depends on the target"
 fields = [
   { name = "id", type = "str" },
