@@ -35,6 +35,10 @@ title = "Review both requirement kinds"
 id = "US-6"
 title = "Focus on a feature"
 
+[[story]]
+id = "US-7"
+title = "Know what's left"
+
 [[requirement]]
 id = "AC-1.1"
 kind = "functional"
@@ -138,6 +142,48 @@ story = "US-6"
 statement = "WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id outside the feature's focus set."
 
 [[requirement]]
+id = "AC-6.6"
+kind = "functional"
+story = "US-6"
+statement = "WHEN a decision affects several elements, THE tool SHALL show it on every affected card and highlight every copy when one is selected."
+
+[[requirement]]
+id = "AC-6.7"
+kind = "functional"
+story = "US-6"
+statement = "WHEN a decision names an affected element id that does not resolve, THE tool SHALL reject it."
+
+[[requirement]]
+id = "AC-6.8"
+kind = "functional"
+story = "US-6"
+statement = "WHEN a feature's decision affects an element outside the feature's focus set, THE tool SHALL reject it."
+
+[[requirement]]
+id = "AC-7.1"
+kind = "functional"
+story = "US-7"
+statement = "THE tool SHALL derive the feature's punch list from its open decisions, its open comments, and the acceptance criteria no Scenario checks."
+
+[[requirement]]
+id = "AC-7.2"
+kind = "functional"
+story = "US-7"
+statement = "WHEN a Scenario in features/ is tagged with an acceptance criterion's id, THE tool SHALL count that criterion as checked."
+
+[[requirement]]
+id = "AC-7.3"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer presses Next, THE tool SHALL focus the canvas on the next punch-list item and show only the action it needs."
+
+[[requirement]]
+id = "AC-7.4"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the punch list is empty, THE tool SHALL show the feature as ready."
+
+[[requirement]]
 id = "NFR-1"
 kind = "non-functional"
 category = "operability"
@@ -193,6 +239,9 @@ label = "writes comments"
 [[component.interaction]]
 to = "spec-generator"
 label = "--generate"
+[[component.interaction]]
+to = "punch-list"
+label = "what's left"
 
 [[component]]
 name = "renderer"
@@ -238,6 +287,22 @@ label = "edits"
 [[component.interaction]]
 to = "system-model"
 label = "folds the delta in at merge"
+
+[[component]]
+name = "punch-list"
+kind = "module"
+summary = "derives what is left: open decisions, open comments, unchecked criteria, in that order"
+[[component.interaction]]
+to = "design-comments.json"
+label = "open threads"
+[[component.interaction]]
+to = "scenarios"
+label = "AC tags"
+
+[[component]]
+name = "scenarios"
+kind = "store"
+summary = "features/*.feature: Scenarios tagged with the criteria they check (@AC-7.1)"
 
 [[component]]
 name = "spec-generator"
@@ -323,6 +388,30 @@ id = "rename-policy"
 title = "Ids are names, so a rename breaks feature links loudly; add renamed_from aliases?"
 status = "open"
 affects = ["system-model"]
+
+[[decision]]
+id = "decision-on-every-card"
+title = "A decision shows on every card it affects; selecting one copy selects all"
+status = "accepted"
+affects = ["renderer"]
+
+[[decision]]
+id = "affects-by-id"
+title = "A decision's affects names element ids in either view (components, entities, fields)"
+status = "accepted"
+affects = ["design-model.toml"]
+
+[[decision]]
+id = "ac-evidence"
+title = "A criterion is checked when a features/ Scenario carries its id as a tag; should a pytest that names it count too?"
+status = "open"
+affects = ["punch-list"]
+
+[[decision]]
+id = "punch-list-scope"
+title = "Should the punch list also flag modified components the branch has not changed yet (needs component paths)?"
+status = "open"
+affects = ["punch-list"]
 
 [[decision]]
 id = "layout-persistence"
@@ -504,13 +593,9 @@ fields = [
   { name = "id", type = "str" },
   { name = "title", type = "str" },
   { name = "status", type = "open | accepted | superseded" },
-  { name = "affects", type = "list[str]" },
+  { name = "affects", type = "list[element id]" },
   { name = "adr_ref", type = "str", optional = true },
 ]
-[[entity.relationship]]
-to = "Component"
-kind = "references"
-label = "affects"
 
 [[entity]]
 name = "TargetRef"
@@ -541,6 +626,16 @@ label = "target"
 to = "Reply"
 kind = "has-many"
 label = "thread"
+
+[[entity]]
+name = "PunchItem"
+context = "Review"
+summary = "one thing left before the feature is ready; derived, never authored"
+fields = [
+  { name = "kind", type = "decide | resolve | check" },
+  { name = "target", type = "element id" },
+  { name = "reason", type = "str" },
+]
 
 [[entity]]
 name = "Reply"

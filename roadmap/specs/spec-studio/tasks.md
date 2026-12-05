@@ -46,6 +46,16 @@ T5 retires the rest.
 - **T3c** `layout(..., scope=)` and a Focus / System toggle on the canvas: focus cards
   badged New / Modify / Use, one hop of faded context, the rest hidden. *Gate: pytest on
   the focus layout; a scripted browser check toggles both scopes.*
+- **T3d** Decisions span elements: `affects` takes element ids in either view (migrate the
+  dog-food model's bare names); a decision row on every affected card, copies selected
+  together. *Gate: pytest — a dangling or out-of-focus `affects` id fails; the layout puts
+  the row on each card; a scripted browser check selects one copy and sees all highlighted.*
+
+## Wave 2c — know what's left (US-7)
+- **T3e** `punch_list` + the "N left" line and **Next** walk-through; tag
+  `features/studio.feature` Scenarios with the criteria they check. *Gate: pytest — each
+  item kind appears in order and disappears when resolved; an untagged criterion is
+  listed; a scripted browser check walks Next to "Ready".*
 
 ## Wave 3 — compile to spec
 - **T4** Settle open questions 1–2, then `generate_specs(model) -> SpecBundle`,

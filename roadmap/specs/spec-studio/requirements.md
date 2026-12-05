@@ -62,6 +62,24 @@ just what the feature touches.
   model with the feature's elements marked by change.
 - AC-6.5 WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id
   outside the feature's focus set.
+- AC-6.6 WHEN a decision affects several elements, THE tool SHALL show it on every affected
+  card and highlight every copy when one is selected.
+- AC-6.7 WHEN a decision names an affected element id that does not resolve, THE tool SHALL
+  reject it.
+- AC-6.8 WHEN a feature's decision affects an element outside the feature's focus set, THE
+  tool SHALL reject it.
+
+### US-7 Know what's left
+While building, the engineer asks one question: am I done, and if not, what's next? The
+**punch list** answers it: derived from the model, the comments, and the Scenarios, never
+maintained by hand, worked one item at a time.
+- AC-7.1 THE tool SHALL derive the feature's punch list from its open decisions, its open
+  comments, and the acceptance criteria no Scenario checks.
+- AC-7.2 WHEN a Scenario in features/ is tagged with an acceptance criterion's id, THE tool
+  SHALL count that criterion as checked.
+- AC-7.3 WHEN the engineer presses Next, THE tool SHALL focus the canvas on the next
+  punch-list item and show only the action it needs.
+- AC-7.4 WHEN the punch list is empty, THE tool SHALL show the feature as ready.
 
 ## Non-functional requirements
 

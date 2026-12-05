@@ -32,6 +32,7 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 | **Design model** | The authored `design-model.toml`: stories, requirements, components, entities, decisions — the single source views and specs derive from. | C4/Structurizr model-as-code: one model, many derived views; UML's model-vs-diagram split. | — |
 | **Element id** | The one string naming a model element — its drawn element's id, its `TargetRef`, and its TOC anchor. | DOM/SVG `id`; W3C Web Annotation target. | — |
 | **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
+| **Punch list** | What is left before a feature is ready — open decisions, open comments, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. | Construction punch list: the items to finish before handover. | — |
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model.
 
@@ -79,9 +80,10 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`Relationship`** — `from_entity` (the owning entity), `to_entity` (resolves to an
   `Entity`), `kind` (`has-one` | `has-many` | `references`), `label` (unique within its
   entity).
-- **`Decision`** — an architecture decision on the canvas. `id` (unique), `title`, `status`
-  (`open` | `accepted` | `superseded`), `affects` (component names; each resolves),
-  `adr_ref` (path of an ADR, optional; authored).
+- **`Decision`** — a design decision on the canvas. `id` (unique), `title`, `status`
+  (`open` | `accepted` | `superseded`), `affects` (element ids in either view — components,
+  entities, fields; each resolves), `adr_ref` (path of an ADR, optional; authored). It
+  shows on every card it affects; the copies are one element, so selecting any selects all.
 - **`TargetRef`** — what a comment anchors to. `kind` (`story` | `requirement` |
   `component` | `interaction` | `entity` | `field` | `relationship` | `decision`), `ref`.
   `str(target)` is `<kind>:<ref>` — the element id below; `TargetRef.parse(id)` splits on
@@ -104,6 +106,8 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`VocabularyFlag`** — `term`, `where` (the element id whose text uses it). NFR-5.
 - **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
   aligned `DesignModel`.
+- **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `check`), `target` (an
+  element id), `reason` (one line). Derived, never authored.
 - **`ModelError`** — a `design-model.toml` violation, naming the file and the element.
   **`RendererError`** — `dot` missing, too old, or failing, naming the install command.
   **`CommentError`** — a rejected review action: unknown target or comment, empty body, bad
@@ -136,8 +140,9 @@ same string:
 - **`anchor_ids(model) -> set[str]`** — every element id; the comment-anchor universe.
 - **`to_dot(model, kind) -> str`** — the layout graph for one view: a fixed-size box per
   card (sized from its text by `GEOMETRY`), a labelled edge per interaction or relationship,
-  and one cluster per `context`. A component card lists its decisions as rows (a decision
-  rides in its first affected component); an entity card lists its fields as rows.
+  and one cluster per `context`. A card lists the decisions that affect it as rows (a
+  decision affecting several elements appears on each); an entity card lists its fields
+  first.
 - **`to_graph(model, kind, kinds=None) -> Graph`** — the view's graph; `kinds` keeps only
   those edge kinds. **`strongly_connected(graph) -> list[list[str]]`** — every cycle (a
   group of more than one node). **`build_order(graph) -> list[list[str]]`** — waves, a
@@ -162,6 +167,11 @@ same string:
   `anchor_ids(model)`.
 - **`toc(model) -> list[Section]`** — the left-pane navigation: requirements by story,
   then NFRs, the two views, the decisions.
+- **`punch_list(model, comments, scenarios_dir) -> list[PunchItem]`** — what is left, in
+  order: open decisions (they unblock the design), open comments, then acceptance criteria
+  no Scenario checks, in `build_order` of the elements they touch. A criterion is checked
+  when a `features/*.feature` Scenario carries its id as a tag (`@AC-7.1`). Scoped to the
+  focus set for a feature delta.
 - **`vocabulary_flags(model, terms) -> list[VocabularyFlag]`** — a backticked term in a
   statement or summary absent from the glossary; `terms` from the prototype's
   `glossary_terms`, moved into the studio.
@@ -254,8 +264,10 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
   alike (US-5).
 - **Feature deltas** (US-6): every `Touch.id` resolves in the base; a feature never
   redefines an element its base has (it touches it instead); a requirement's `touches`
-  stay inside the focus set. Each is a `ModelError` naming the id. The system model is
-  itself a design model with no `base`.
+  stay inside the focus set, and so do its decisions' `affects`. Each is a `ModelError`
+  naming the id. The system model is itself a design model with no `base`.
+- The **punch list** is derived on every read (never stored, never authored); empty means
+  ready (US-7).
 - The data-model view shows **field names** (US-1); the architecture view shows
   interactions and decisions.
 - Model, comments, and generated specs are **version-controlled files** (NFR-3) — no
@@ -297,6 +309,11 @@ guidance (restraint, one accent, a small type scale). Kept only what fits a dens
   compact gutters.
 - Motion only on user action (120ms ease-out), off under `prefers-reduced-motion`; WCAG AA
   contrast in both themes; a collapsed pane keeps a 40px rail so nothing shifts.
+- **What's left** answers one question — am I done, and if not, what's next? — with one
+  number and one button: the top of the outline reads "4 left" and **Next** (`N`) moves the
+  canvas to the next punch-list item and shows only the action it needs (decide, resolve,
+  add a check). Nothing else asks for attention; when the list is empty the line reads
+  "Ready" and the canvas is quiet.
 
 Rejected as fitting marketing pages, not a review tool: web fonts (a local tool must not
 fetch them), Anthropic's warm brand palette (cream + serif is a listed generated look, and
@@ -346,6 +363,7 @@ classDiagram
   Decision --> "*" Component : affects
   Comment --> TargetRef
   Comment "1" --> "*" Reply
+  DesignModel ..> PunchItem : punch_list
   Section "1" --> "*" Section : children
   DesignModel ..> Graph : to_graph
   Graph "1" --> "*" Node
@@ -376,6 +394,8 @@ glossary rows, and the prototype ADR `knowledge/decisions/surface.md`.
   {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."},
   {"topic": "surface", "question": "How does a feature add a field or an edge to an existing element: a note on its touch only, or structured additions (e.g. add_fields, add_interactions) the merge applies?"},
   {"topic": "surface", "question": "Who folds a merged feature's delta into the system model: the agent by hand in the merging PR, or a `foundry studio --fold` command?"},
-  {"topic": "invariant", "question": "Ids are names, so renaming a system element breaks every feature that touches it (loudly). Add renamed_from aliases, or accept the break?"}
+  {"topic": "invariant", "question": "Ids are names, so renaming a system element breaks every feature that touches it (loudly). Add renamed_from aliases, or accept the break?"},
+  {"topic": "surface", "question": "A criterion is checked when a features/ Scenario carries its id as a tag; should a pytest that names the id count too?"},
+  {"topic": "surface", "question": "Should the punch list also flag modified components the branch has not changed yet? It needs a source-path mapping per component (the conformance work)."}
 ]}
 ```
