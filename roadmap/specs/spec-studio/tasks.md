@@ -18,8 +18,8 @@ T5 retires the rest.
   whitespace name, duplicate name in scope, element-id collision, dangling reference, bad
   enum, story/category wrong for the kind, a story id off `US-<n>`, a non-EARS or
   `SHALL be able to` functional statement, and a `feature` that differs from the directory
-  name. A drift test asserts each `AC-` line in `requirements.md` matches the model's
-  statement. *Gate: pytest — loads the sample; every seeded defect fails; the drift test
+  name. A drift test asserts each `AC-` criterion in `requirements.md` matches the model's
+  statement once both collapse whitespace and drop backticks. *Gate: pytest — loads the sample; every seeded defect fails; the drift test
   fails on an edited statement.*
 - **T2** `studio/render.py`: `to_dot` for both views — architecture (components +
   interactions + decisions) and data-model (entities + **field names** + relationships),
