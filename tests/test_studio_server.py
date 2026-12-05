@@ -182,3 +182,28 @@ def test_source_serves_only_the_model_and_its_base(tmp_path, studio):
             raise AssertionError(f"served {bad}")
         except urllib.error.HTTPError as e:
             assert e.code == 404
+
+
+def test_the_page_logs_selections_and_the_studio_logs_reloads(tmp_path, studio):
+    from foundry.studio.events import EventLog
+    path = write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    json.loads(_get(base + "/api/state")[1])
+    assert _post(base + "/api/events", {"event": "selected", "target": "entity:User"})[0] == 201
+    assert _post(base + "/api/events", {"event": "selected", "target": "entity:Nope"})[0] == 400
+    assert _post(base + "/api/events", {"event": "deleted", "target": "entity:User"})[0] == 400
+    events = EventLog(path.parent).read()[0]
+    kinds = [(e["event"], e["actor"]) for e in events]
+    assert ("model.reloaded", "studio") in kinds and ("problems.changed", "studio") in kinds
+    assert ("selected", "engineer") in kinds
+    served = json.loads(_get(base + "/api/events?since=0")[1])
+    assert served["next"] == len(events) and served["events"][-1]["event"] == "selected"
+
+
+def test_version_carries_the_agents_presence(tmp_path, studio):
+    from foundry.studio.events import EventLog
+    path = write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    assert json.loads(_get(base + "/api/version")[1])["agent"]["listening"] is False
+    EventLog(path.parent).beat()
+    assert json.loads(_get(base + "/api/version")[1])["agent"]["listening"] is True

@@ -335,6 +335,15 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .status .ok { color: var(--added); } .status .bad { color: var(--error); }
 .status .live { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
 .status .live.down { background: var(--error); }
+.status .agent-on { color: var(--added); } .status .agent-off { color: var(--faint); }
+.waiting { color: var(--modified); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.act-row { display: grid; grid-template-columns: 64px 64px 150px minmax(0, 1fr); gap: 10px; align-items: center; height: 22px; padding: 0 12px; white-space: nowrap; font-size: 12px; }
+.act-row:hover { background: var(--hover); }
+.act-row .when { color: var(--faint); font: 11.5px var(--mono); }
+.act-row .who { font-weight: 600; } .act-row .who.engineer { color: var(--ink); } .act-row .who.agent { color: var(--accent); } .act-row .who.studio { color: var(--faint); }
+.act-row .what { color: var(--muted); font: 12px var(--mono); }
+.act-row .detail { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--ink); }
+.act-row .detail button { font: 12px var(--mono); color: var(--accent); margin-right: 6px; }
 
 /* ---------- command palette ---------- */
 .palette { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .12); display: flex; justify-content: center; align-items: flex-start; padding-top: 10vh; }
@@ -400,6 +409,7 @@ textarea:focus { outline: none; border-color: var(--accent); }
       <div class="panel-tabs">
         <button data-ptab="problems">Problems<span class="n" id="problems-n">0</span></button>
         <button data-ptab="impact">Impact<span class="n" id="impact-n">0</span></button>
+        <button data-ptab="activity" title="The event log: every review action, and who did it">Activity</button>
         <span class="grow"></span>
         <button class="tool" data-toggle="panel" title="Close panel  (⌘J)" aria-label="Close panel">×</button>
       </div>
@@ -447,6 +457,7 @@ const ui = {
   punchAt: -1, expanded: new Set(store.get("expanded", ["sec:requirements", "sec:architecture", "sec:data-model", "sec:decisions"])),
   seeded: store.get("expanded", null) !== null,
   source: { path: null, text: "", key: null, line: null },
+  agent: { listening: false, last_seen: null }, activity: [], activityNext: 0,
 };
 
 function el(tag, attrs = {}, ...kids) {
@@ -1280,8 +1291,12 @@ function thread(c, showTarget) {
     setTimeout(() => box.focus(), 0);
   }
   const state = c.orphaned ? "orphaned" : c.status;
+  const lastAuthor = c.thread.length ? c.thread[c.thread.length - 1].author : "engineer";
+  const waiting = c.status === "open" && lastAuthor !== "agent";
   return el("div", { class: `thread ${c.status}${c.id === ui.focusComment ? " focus" : ""}` },
     el("div", { class: "th" }, el("i", { class: `dot ${state}`, title: state }),
+      waiting ? el("span", { class: "waiting", title: ui.agent.listening ? "An agent is listening and will answer" : "No agent is listening: run foundry studio <feature> --wait" },
+        ui.agent.listening ? "waiting for the agent" : "no agent listening") : null,
       showTarget ? el("button", { class: `chip${c.orphaned ? " gone" : ""}`, onclick: () => c.orphaned ? toast(`${c.target} is no longer in the model`) : reveal(c.target) }, c.target)
         : el("span", {}, c.id),
       el("span", { class: "time", title: c.created_at }, c.created_at.slice(5, 16).replace("T", " "))),
@@ -1309,6 +1324,7 @@ function renderPanel() {
   $("#impact-n").textContent = paths.length;
   for (const b of $$(".panel-tabs [data-ptab]")) b.classList.toggle("on", b.dataset.ptab === ui.ptab);
   const body = $("#panel-body");
+  if (ui.ptab === "activity") { renderActivity(); return; }
   if (ui.ptab === "impact") {
     body.replaceChildren(...(paths.length ? paths.map(([id, path]) => el("div", { class: "prow", "data-anchor": id },
       el("span", { class: "sev" }, el("span", { class: "deco I" }, "I")),
@@ -1332,6 +1348,30 @@ function renderPanel() {
         const p = it.location.slice(0, j); if (p === s.files.model || p === s.files.base) openSource(p, +it.location.slice(j + 1)); else goToDefinition(it.target); } }, it.location) : null));
   }
   body.replaceChildren(...(rows.length ? rows : [el("p", { class: "empty-note" }, "No problems. Ready: decisions settled, comments resolved, every criterion checked by a Scenario.")]));
+}
+
+async function loadActivity() {
+  try {
+    const r = await api(`/api/events?since=${ui.activityNext}`);
+    if (r.next < ui.activityNext) { ui.activity = []; }  // the log was reset
+    ui.activity = ui.activity.concat(r.events).slice(-500);
+    ui.activityNext = r.next;
+  } catch {}
+}
+function renderActivity() {
+  const body = $("#panel-body");
+  if (!ui.activity.length) { body.replaceChildren(el("p", { class: "empty-note" }, "No events yet. Comments, replies, reloads, and selections appear here.")); return; }
+  const stick = body.scrollTop + body.clientHeight >= body.scrollHeight - 4;
+  body.replaceChildren(...ui.activity.map(e => {
+    const d = e.detail || {};
+    const what = e.event === "problems.changed" ? `${d.total} left` : e.event === "model.reloaded" ? (d.ok ? "loads" : "error") : d.body || "";
+    return el("div", { class: "act-row", title: JSON.stringify(e) },
+      el("span", { class: "when" }, e.ts.slice(11, 19)),
+      el("span", { class: `who ${e.actor}` }, e.actor),
+      el("span", { class: "what" }, e.event),
+      el("span", { class: "detail" }, e.target ? el("button", { onclick: () => reveal(e.target) }, e.target) : null, e.comment ? `${e.comment}  ` : "", what));
+  }));
+  if (stick) body.scrollTop = body.scrollHeight;
 }
 
 function goToProblem(i) {
@@ -1365,6 +1405,8 @@ function renderStatus() {
     ui.selected ? el("span", { class: "item mono" }, ui.selected) : null,
     s.has_focus && BOARDS.includes(ui.view) ? el("button", { title: "Toggle Focus / System", onclick: () => setScope(focusScope() ? "system" : "focus") }, focusScope() ? "Focus" : "System") : null,
     b && b.view && BOARDS.includes(ui.view) ? el("button", { title: "Fit (0)", onclick: () => fit(b, true) }, `${Math.round(b.view.k * 100)}%`) : null,
+    el("span", { class: "item", title: ui.agent.listening ? `An agent is listening (heartbeat ${ui.agent.last_seen})` : `No agent is listening. Start one with: foundry studio ${s.feature} --wait` },
+      el("span", { class: ui.agent.listening ? "agent-on" : "agent-off" }, ui.agent.listening ? "● Agent listening" : "○ No agent listening")),
     el("button", { title: "Command palette", onclick: openPalette }, isMac ? "⌘K" : "Ctrl+K"),
     el("span", { class: "item", title: "Live: reloads when the model, its base, the comments, or a Scenario changes" }, el("i", { class: `live${ui.offline ? " down" : ""}` })),
   ];
@@ -1465,6 +1507,8 @@ function markSelection() {
 }
 function select(id) {
   ui.selected = id || null;
+  clearTimeout(select.timer);  // report a selection once it settles (US-9)
+  if (id) select.timer = setTimeout(() => { if (ui.selected === id) api("/api/events", { event: "selected", target: id }).catch(() => {}); }, 800);
   try { history.replaceState(null, "", location.pathname + location.search + (id ? `#${encodeURIComponent(id)}` : "")); } catch {}
   if (id) expandTo(id);
   markSelection(); renderInspector(); renderCrumbs(); renderStatus();
@@ -1553,9 +1597,12 @@ async function refresh() {
 }
 async function poll() {
   try {
-    const { version } = await api("/api/version");
+    const { version, agent } = await api("/api/version");
     if (ui.offline) { ui.offline = false; renderStatus(); }
+    if (agent && agent.listening !== ui.agent.listening) { ui.agent = agent; renderStatus(); renderSide(); renderInspector(); }
+    else if (agent) ui.agent = agent;
     if (version !== ui.version) await refresh();
+    if (ui.ptab === "activity" && !document.body.classList.contains("no-panel")) { const n = ui.activityNext; await loadActivity(); if (ui.activityNext !== n) renderActivity(); }
   } catch { ui.offline = true; renderStatus(); }
   setTimeout(poll, 1500);
 }
@@ -1585,7 +1632,7 @@ document.addEventListener("click", e => {
     return;
   }
   const ptab = e.target.closest(".panel-tabs [data-ptab]");
-  if (ptab) { ui.ptab = ptab.dataset.ptab; store.set("ptab", ui.ptab); renderPanel(); return; }
+  if (ptab) { ui.ptab = ptab.dataset.ptab; store.set("ptab", ui.ptab); if (ui.ptab === "activity") loadActivity().then(renderPanel); else renderPanel(); return; }
   const prob = e.target.closest("#panel-body [data-punch]");
   if (prob) { goToProblem(+prob.dataset.punch); return; }
   const filt = e.target.closest(".filters [data-filter]");

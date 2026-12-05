@@ -25,6 +25,7 @@ from pathlib import Path
 
 from foundry.studio.load import anchor_ids, load_model
 from foundry.studio.model import ModelError
+from foundry.studio.events import EventLog
 from foundry.studio.focus import impact_paths
 from foundry.studio.locate import definitions, model_files
 from foundry.studio.punch import evidence, punch_list
@@ -61,6 +62,9 @@ class Studio:
         self.lock = threading.Lock()
         self._views_key: str | None = None
         self._views: tuple | None = None
+        self.log = EventLog(self.dir) if self.dir.is_dir() else None
+        self._logged_model: str | None = None
+        self._logged_counts: tuple | None = None
 
     def _stamp(self, path: Path) -> str:
         try:
@@ -141,8 +145,10 @@ class Studio:
         except (ModelError, RendererError) as e:
             out["error"] = str(e)
             out["comments"] = [_comment_json(c, False) for c in comments]
+            self._log_model(str(e))
             return out
         orphaned = orphaned_ids(comments, model)
+        self._log_model(None)
         out.update(
             title=model.title, summary=model.summary, views=views["system"],
             focus_views=views["focus"], has_focus=model.system is not None,
@@ -159,7 +165,23 @@ class Studio:
             touches=[asdict(x) for x in model.touches],
             comments=[_comment_json(c, c.id in orphaned) for c in comments],
         )
+        counts = tuple(sum(1 for i in out["punch"] if i["kind"] == k) for k in ("decide", "resolve", "check"))
+        if self.log and counts != self._logged_counts:
+            self._logged_counts = counts
+            self.log.append("problems.changed", "studio",
+                            detail={"total": sum(counts), "decide": counts[0], "resolve": counts[1], "check": counts[2]})
         return out
+
+    def _log_model(self, error: str | None) -> None:
+        """One `model.reloaded` event per change of the model or its base (US-9)."""
+        base = self._base_path()
+        key = f"{self._stamp(self.model_path)}:{self._stamp(base) if base else '-'}"
+        if self.log and key != self._logged_model:
+            self._logged_model = key
+            self.log.append("model.reloaded", "studio", detail={"ok": error is None, **({"error": error} if error else {})})
+
+    def presence(self) -> dict:
+        return self.log.presence() if self.log else {"listening": False, "last_seen": None}
 
 
 def _comment_json(c, orphaned: bool) -> dict:
@@ -197,7 +219,13 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
             if path == "/":
                 return self._send(200, page(), "text/html; charset=utf-8")
             if path == "/api/version":
-                return self._json(200, {"version": studio.version()})
+                return self._json(200, {"version": studio.version(), "agent": studio.presence()})
+            if path == "/api/events":
+                if not studio.log:
+                    return self._json(200, {"events": [], "next": 0})
+                since = int(parse_qs(urlsplit(self.path).query).get("since", ["0"])[0] or 0)
+                events, nxt = studio.log.read(max(since, 0))
+                return self._json(200, {"events": events[-500:], "next": nxt})
             if path == "/api/state":
                 return self._json(200, studio.state())
             if path == "/api/source":
@@ -223,6 +251,13 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
             path = self.path.split("?", 1)[0]
             try:
                 with studio.lock:
+                    if path == "/api/events":  # the page reports only settled selections
+                        if payload.get("event") != "selected":
+                            return self._json(400, {"error": "the page may log only 'selected' events"})
+                        target = str(payload.get("target", ""))
+                        if target not in anchor_ids(load_model(studio.model_path)):
+                            return self._json(400, {"error": f"'{target}' is not an element of this model"})
+                        return self._json(201, studio.log.append("selected", "engineer", target=target))
                     if path == "/api/comments":
                         model = load_model(studio.model_path)
                         c = post_comment(studio.dir, model, str(payload.get("target", "")), str(payload.get("body", "")))

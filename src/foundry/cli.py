@@ -67,6 +67,11 @@ def build_parser() -> argparse.ArgumentParser:
     studio.add_argument("--schema", action="store_true", help="print the design-model JSON Schema and exit")
     studio.add_argument("--check", action="store_true", help="print the feature's punch list; exit 1 while items remain")
     studio.add_argument("--json", action="store_true", help="with --check: emit the punch list as JSON")
+    studio.add_argument("--wait", action="store_true",
+                        help="listen: return when the engineer acts after --since, printing the events (exit 124 on --timeout)")
+    studio.add_argument("--since", type=int, default=None, help="with --wait: the event-log line to start after (default: now)")
+    studio.add_argument("--timeout", type=float, default=0, help="with --wait: seconds to wait (0 waits forever)")
+    studio.add_argument("--reply", nargs=2, metavar=("COMMENT", "TEXT"), help="answer a comment thread as the agent")
     studio.add_argument("--port", type=int, default=8700, help="local port (default 8700)")
     subparsers.add_parser("doctor", help="verify the repo's foundry state (AC-6.1)")
 
@@ -281,6 +286,31 @@ def _review(args) -> int:
     return 0 if result.verdict == "PASS" else 1
 
 
+def _studio_agent(args) -> int:
+    """The agent's side of the studio loop: listen (--wait) or answer (--reply)."""
+    import json
+
+    from foundry.studio.events import wait_for
+    from foundry.studio.review import CommentError, reply
+
+    feature_dir = Path.cwd() / "roadmap" / "specs" / args.feature
+    if not feature_dir.is_dir():
+        print(f"foundry studio: no feature at {feature_dir}")
+        return 2
+    if args.reply:
+        try:
+            reply(feature_dir, args.reply[0], "agent", args.reply[1])
+        except CommentError as e:
+            print(f"foundry studio: {e}")
+            return 1
+        return 0
+    events, nxt = wait_for(feature_dir, since=args.since, timeout=args.timeout)
+    for e in events:
+        print(json.dumps(e, ensure_ascii=False))
+    print(f"next {nxt}")
+    return 0 if any(e.get("actor") == "engineer" for e in events) else 124
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -309,6 +339,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.check:
             from foundry.studio.punch import check_report
             return check_report(Path.cwd(), args.feature, as_json=args.json)
+        if args.wait or args.reply:
+            return _studio_agent(args)
         from foundry.studio.server import serve as serve_studio
         return serve_studio(Path.cwd(), args.feature, port=args.port)
     if args.command == "doctor":
