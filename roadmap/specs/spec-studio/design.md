@@ -20,6 +20,7 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 | ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` needs options, a choice, and a rationale the studio `Decision` does not carry |
 | Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
+| Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is evergreen architecture knowledge (the OKF `architecture` type), each feature's delta is dated and folds in at merge |
 
 ## Vocabulary and provenance
 
@@ -53,14 +54,19 @@ non-empty, no whitespace). Enums are `Literal` types.
 
 - **`DesignModel`** — `feature` (equals the spec directory name), `title`, `summary`, `stories`
   (list of `Story`), `requirements` (list of `Requirement`), `components` (list of
-  `Component`), `entities` (list of `Entity`), `decisions` (list of `Decision`).
+  `Component`), `entities` (list of `Entity`), `decisions` (list of `Decision`), `base`
+  (optional path to the system model, relative to this file), `touches` (list of `Touch`).
+- **`Touch`** — an existing system element this feature changes or relies on: `id` (an
+  element id; resolves in the base), `change` (`modify` | `use`), `note` (optional).
 - **`Story`** — `id` (`US-<n>`, unique), `title`.
 - **`Requirement`** — `id` (unique), `kind` (`functional` | `non-functional`), `statement`,
   `story` (functional: required, resolves to a `Story`; NFR: absent), `category` (NFR:
   required, one of `performance` | `security` | `reliability` | `operability` |
   `maintainability` | `cost` | `usability`; functional: absent). A functional `statement`
   is EARS: it opens with `WHEN`, `WHILE`, `IF`, `WHERE`, or `THE`, contains `SHALL`, and
-  never `SHALL be able to` (a user capability, not a system response).
+  never `SHALL be able to` (a user capability, not a system response). `touches` (optional
+  list of element ids) traces the requirement to the elements it changes; each must be in
+  the feature's focus set.
 - **`Component`** — an architecture node. `name` (unique), `kind` (`service` | `module` |
   `store` | `external`), `summary`, `interactions` (list of `Interaction`), `context`
   (optional bounded-context name; groups the node in its view).
@@ -121,7 +127,12 @@ same string:
 **Interfaces**
 
 - **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`;
-  a `feature` that differs from the file's directory name is a `ModelError`.
+  a `feature` that differs from the file's directory name is a `ModelError`. With a
+  `base`, it loads the system model too and returns the merge: the base's elements plus
+  the feature's new ones.
+- **`focus_set(model) -> dict[str, str]`** — element id → `new` | `modify` | `use`: every
+  element the feature defines (and its fields, rows, edges) is `new`; each touch keeps its
+  `change`. Empty for a model without a `base`.
 - **`anchor_ids(model) -> set[str]`** — every element id; the comment-anchor universe.
 - **`to_dot(model, kind) -> str`** — the layout graph for one view: a fixed-size box per
   card (sized from its text by `GEOMETRY`), a labelled edge per interaction or relationship,
@@ -141,7 +152,9 @@ same string:
   (`id`, `from`, `to`, `label`, `kind`, `from_row`), each group a context with its members.
   The page draws cards, routes edges as curves between card sides (a relationship leaves
   its field's row), and lets the engineer drag cards, pan, and zoom; dragged positions
-  persist per browser until reset.
+  persist per browser until reset. `layout(model, kind, scope="focus")` lays out only the
+  focus set and its direct neighbors (each card marked `focus` with its change, or
+  `context`); `scope="system"` lays out everything and marks the focus set.
 - **`post_comment(feature_dir, model, target, body) -> Comment`**, **`reply(feature_dir,
   id, author, body) -> Comment`**, **`resolve_comment(feature_dir, id) -> Comment`**,
   **`reopen_comment(feature_dir, id) -> Comment`** — the review loop over
@@ -166,9 +179,10 @@ unknown or missing required key is a `ModelError`. The parent table supplies
 
 | Table | Struct | Required keys | Optional keys |
 |---|---|---|---|
-| top level | `DesignModel` | `feature`, `title`, `summary` | `story`, `requirement`, `component`, `entity`, `decision` (arrays) |
+| top level | `DesignModel` | `feature`, `title`, `summary` | `base`; `story`, `requirement`, `component`, `entity`, `decision`, `touch` (arrays) |
+| `[[touch]]` | `Touch` | `id`, `change` | `note` |
 | `[[story]]` | `Story` | `id`, `title` | — |
-| `[[requirement]]` | `Requirement` | `id`, `kind`, `statement` | `story`, `category` (required by `kind`) |
+| `[[requirement]]` | `Requirement` | `id`, `kind`, `statement` | `story`, `category` (required by `kind`), `touches` |
 | `[[component]]` | `Component` | `name`, `kind`, `summary` | `interaction` (array), `context` |
 | `[[component.interaction]]` | `Interaction` | `to` → `to_component`, `label` | — |
 | `[[entity]]` | `Entity` | `name`, `summary` | `fields` (inline tables), `relationship` (array), `context` |
@@ -238,6 +252,10 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
   target stops resolving shows as **orphaned** — never dropped.
 - A functional `Requirement` is EARS; the review surfaces functional and non-functional
   alike (US-5).
+- **Feature deltas** (US-6): every `Touch.id` resolves in the base; a feature never
+  redefines an element its base has (it touches it instead); a requirement's `touches`
+  stay inside the focus set. Each is a `ModelError` naming the id. The system model is
+  itself a design model with no `base`.
 - The data-model view shows **field names** (US-1); the architecture view shows
   interactions and decisions.
 - Model, comments, and generated specs are **version-controlled files** (NFR-3) — no
@@ -319,6 +337,8 @@ classDiagram
   DesignModel "1" --> "*" Component
   DesignModel "1" --> "*" Entity
   DesignModel "1" --> "*" Decision
+  DesignModel "1" --> "*" Touch
+  DesignModel ..> DesignModel : base
   Requirement --> "0..1" Story : story
   Component "1" --> "*" Interaction
   Entity "1" --> "*" Field
@@ -353,6 +373,9 @@ glossary rows, and the prototype ADR `knowledge/decisions/surface.md`.
 ```json
 {"open_questions": [
   {"topic": "invariant", "question": "generate_specs direction: one-shot compile (model → spec, read-only forever) or regenerate-in-place that preserves hand edits? One-shot matches the derived stance."},
-  {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."}
+  {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."},
+  {"topic": "surface", "question": "How does a feature add a field or an edge to an existing element: a note on its touch only, or structured additions (e.g. add_fields, add_interactions) the merge applies?"},
+  {"topic": "surface", "question": "Who folds a merged feature's delta into the system model: the agent by hand in the merging PR, or a `foundry studio --fold` command?"},
+  {"topic": "invariant", "question": "Ids are names, so renaming a system element breaks every feature that touches it (loudly). Add renamed_from aliases, or accept the break?"}
 ]}
 ```

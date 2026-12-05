@@ -31,6 +31,10 @@ title = "Align, then generate the spec"
 id = "US-5"
 title = "Review both requirement kinds"
 
+[[story]]
+id = "US-6"
+title = "Focus on a feature"
+
 [[requirement]]
 id = "AC-1.1"
 kind = "functional"
@@ -102,6 +106,36 @@ id = "AC-5.1"
 kind = "functional"
 story = "US-5"
 statement = "THE tool SHALL show functional and non-functional requirements, each commentable."
+
+[[requirement]]
+id = "AC-6.1"
+kind = "functional"
+story = "US-6"
+statement = "WHEN a feature model names a base system model, THE tool SHALL resolve each touched element id against it and reject an id that does not resolve."
+
+[[requirement]]
+id = "AC-6.2"
+kind = "functional"
+story = "US-6"
+statement = "WHEN a feature model defines an element its base already has, THE tool SHALL reject the redefinition and point to a touch instead."
+
+[[requirement]]
+id = "AC-6.3"
+kind = "functional"
+story = "US-6"
+statement = "THE tool SHALL show a Focus view of the elements a feature adds, modifies, or uses, with their direct neighbors faded for context."
+
+[[requirement]]
+id = "AC-6.4"
+kind = "functional"
+story = "US-6"
+statement = "WHEN the engineer switches to the System view, THE tool SHALL show the whole system model with the feature's elements marked by change."
+
+[[requirement]]
+id = "AC-6.5"
+kind = "functional"
+story = "US-6"
+statement = "WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id outside the feature's focus set."
 
 [[requirement]]
 id = "NFR-1"
@@ -176,7 +210,15 @@ summary = "system Graphviz binary (>= 2.42)"
 [[component]]
 name = "design-model.toml"
 kind = "store"
-summary = "the authored design model — the single source"
+summary = "the feature's design model: its delta on the system model, the single source for its spec"
+[[component.interaction]]
+to = "system-model"
+label = "base"
+
+[[component]]
+name = "system-model"
+kind = "store"
+summary = "knowledge/architecture/design-model.toml: the repo's current architecture and data model, kept current"
 
 [[component]]
 name = "design-comments.json"
@@ -193,6 +235,9 @@ label = "reads + replies"
 [[component.interaction]]
 to = "design-model.toml"
 label = "edits"
+[[component.interaction]]
+to = "system-model"
+label = "folds the delta in at merge"
 
 [[component]]
 name = "spec-generator"
@@ -250,6 +295,36 @@ status = "accepted"
 affects = ["renderer"]
 
 [[decision]]
+id = "link-by-id"
+title = "A feature links to the system by element id ([[touch]]); a dangling id fails the load"
+status = "accepted"
+affects = ["design-model.toml"]
+
+[[decision]]
+id = "system-model-location"
+title = "The system model lives at knowledge/architecture/design-model.toml"
+status = "accepted"
+affects = ["system-model"]
+
+[[decision]]
+id = "existing-element-edits"
+title = "How does a feature add a field or an edge to an existing element: a note only, or structured additions on its touch?"
+status = "open"
+affects = ["design-model.toml"]
+
+[[decision]]
+id = "fold-at-merge"
+title = "Who folds a merged feature's delta into the system model: the agent by hand, or foundry studio --fold?"
+status = "open"
+affects = ["system-model"]
+
+[[decision]]
+id = "rename-policy"
+title = "Ids are names, so a rename breaks feature links loudly; add renamed_from aliases?"
+status = "open"
+affects = ["system-model"]
+
+[[decision]]
 id = "layout-persistence"
 title = "Keep dragged positions per browser, or in a version-controlled file?"
 status = "open"
@@ -282,6 +357,8 @@ fields = [
   { name = "components", type = "list[Component]" },
   { name = "entities", type = "list[Entity]" },
   { name = "decisions", type = "list[Decision]" },
+  { name = "base", type = "str", optional = true },
+  { name = "touches", type = "list[Touch]" },
 ]
 [[entity.relationship]]
 to = "Story"
@@ -303,6 +380,20 @@ label = "entities"
 to = "Decision"
 kind = "has-many"
 label = "decisions"
+[[entity.relationship]]
+to = "Touch"
+kind = "has-many"
+label = "touches"
+
+[[entity]]
+name = "Touch"
+context = "Design model"
+summary = "an existing system element a feature modifies or uses, by element id"
+fields = [
+  { name = "id", type = "str" },
+  { name = "change", type = "modify | use" },
+  { name = "note", type = "str", optional = true },
+]
 
 [[entity]]
 name = "Story"
@@ -323,6 +414,7 @@ fields = [
   { name = "statement", type = "str" },
   { name = "story", type = "str", optional = true },
   { name = "category", type = "str", optional = true },
+  { name = "touches", type = "list[str]", optional = true },
 ]
 [[entity.relationship]]
 to = "Story"

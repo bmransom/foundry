@@ -105,7 +105,7 @@ def test_every_problem_is_reported_at_once(tmp_path):
 def test_the_dog_food_sample_loads():
     m = load_model(SAMPLE)
     assert m.feature == "spec-studio"
-    assert len(m.stories) == 5 and len(m.entities) >= 15
+    assert len(m.stories) >= 5 and len(m.entities) >= 15
     assert "field:DesignModel.entities" in anchor_ids(m)
 
 

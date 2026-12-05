@@ -48,6 +48,21 @@ The model (`design-model.toml`) carries these same statements; the two must not 
 ### US-5 Review both requirement kinds
 - AC-5.1 THE tool SHALL show functional and non-functional requirements, each commentable.
 
+### US-6 Focus on a feature
+A feature's model is a delta on the repo's system model
+(`knowledge/architecture/design-model.toml`), linked by element id, so the studio can show
+just what the feature touches.
+- AC-6.1 WHEN a feature model names a base system model, THE tool SHALL resolve each touched
+  element id against it and reject an id that does not resolve.
+- AC-6.2 WHEN a feature model defines an element its base already has, THE tool SHALL reject
+  the redefinition and point to a touch instead.
+- AC-6.3 THE tool SHALL show a Focus view of the elements a feature adds, modifies, or uses,
+  with their direct neighbors faded for context.
+- AC-6.4 WHEN the engineer switches to the System view, THE tool SHALL show the whole system
+  model with the feature's elements marked by change.
+- AC-6.5 WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id
+  outside the feature's focus set.
+
 ## Non-functional requirements
 
 - NFR-1 **Local & self-contained** (operability) — runs from one command

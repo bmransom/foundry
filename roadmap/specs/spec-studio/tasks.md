@@ -36,6 +36,17 @@ T5 retires the rest.
   `design-comments.json`. A feature Scenario drives select→comment→resolve through the
   real entrypoint. *Gate: `foundry gate`; Scenario green.*
 
+## Wave 2b — feature focus (US-6)
+- **T3a** Seed the system model `knowledge/architecture/design-model.toml`: foundry's own
+  architecture and data model, drafted from the code. *Gate: it loads; foundry gate.*
+- **T3b** `base` + `[[touch]]` + requirement `touches` in the loader, `focus_set`, and the
+  merge; one seeded defect per rule (dangling touch, redefinition, touches outside the
+  focus set). Make spec-studio's own model the first delta on the system model. *Gate:
+  pytest — every seeded defect fails; the dog-food delta loads.*
+- **T3c** `layout(..., scope=)` and a Focus / System toggle on the canvas: focus cards
+  badged New / Modify / Use, one hop of faded context, the rest hidden. *Gate: pytest on
+  the focus layout; a scripted browser check toggles both scopes.*
+
 ## Wave 3 — compile to spec
 - **T4** Settle open questions 1–2, then `generate_specs(model) -> SpecBundle`,
   `write_specs`, `vocabulary_flags`, and `foundry studio <feature> --generate`: emit

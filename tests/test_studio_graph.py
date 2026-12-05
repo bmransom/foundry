@@ -32,11 +32,14 @@ def test_data_model_graph_keeps_relationship_kind_and_source_row(tmp_path):
 
 
 def test_the_sample_architecture_builds_in_waves():
-    waves = build_order(to_graph(load_model(SAMPLE), "architecture"))
-    first, last = set(waves[0]), set(waves[-1])
-    assert {"component:design-model.toml", "component:dot", "component:spec-files"} <= first
-    assert last == {"component:engineer"}
-    assert sum(len(w) for w in waves) == 9
+    g = to_graph(load_model(SAMPLE), "architecture")
+    waves = build_order(g)
+    wave_of = {n: i for i, w in enumerate(waves) for n in w}
+    assert sum(len(w) for w in waves) == len(g.nodes)
+    for e in g.edges:  # every dependency lands in an earlier wave than its dependent
+        assert wave_of[e.target] < wave_of[e.source], e.id
+    assert {"component:dot", "component:spec-files"} <= set(waves[0]), "leaves build first"
+    assert waves[-1] == ["component:engineer"]
 
 
 def test_the_sample_data_model_cycles_through_references_only():
