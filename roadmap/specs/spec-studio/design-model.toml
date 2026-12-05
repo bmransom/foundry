@@ -217,6 +217,20 @@ story = "US-7"
 statement = "WHEN a name the feature defines contains an abbreviation or a short word with no vowel, THE tool SHALL list it on the punch list with a suggested spelling, unless the glossary defines it."
 
 [[requirement]]
+id = "AC-7.8"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer selects an open decision, THE tool SHALL show its question, context, options with their trade-offs, and the agent's recommendation."
+touches = ["component:foundry-studio", "entity:DecisionOption"]
+
+[[requirement]]
+id = "AC-7.9"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in the decision's thread and log a decision.chosen event that wakes a listening agent."
+touches = ["component:foundry-studio", "component:event-log", "component:design-comments.json"]
+
+[[requirement]]
 id = "AC-8.1"
 kind = "functional"
 story = "US-8"
@@ -527,9 +541,20 @@ affects = ["component:event-log"]
 
 [[decision]]
 id = "headless-agent"
-title = "foundry studio --agent answers comments through a harness with no session open (a follow-up)"
+title = "Unattended answers: foundry studio --agent"
 status = "open"
 affects = ["component:headless-agent"]
+question = "Should comments get answered when no agent session is open?"
+context = "Today an agent answers only while a session runs 'foundry studio <feature> --wait', as this one does. Answering unattended costs a harness run per comment and needs a rule on whether that agent may edit the model or only reply."
+recommended = "follow-up-card"
+[[decision.option]]
+name = "build-in-card"
+summary = "Build 'foundry studio <feature> --agent' in this card: it loops on --wait, asks a harness through the adapters 'foundry run' uses, and posts each reply."
+tradeoffs = "A harness run per comment; the edit-rights rule has to be settled now; widens this card."
+[[decision.option]]
+name = "follow-up-card"
+summary = "Make it a card of its own with its own spec; a listening session answers until then."
+tradeoffs = "Comments wait until someone opens a session."
 
 [[decision]]
 id = "layout-persistence"
@@ -545,9 +570,20 @@ affects = ["component:spec-generator"]
 
 [[decision]]
 id = "spec-feasibility"
-title = "Can a spec generated from the model alone pass the spec review (SPEC_REVIEW: CLEAN), or do people add sections by hand?"
+title = "What the model generates, and what people write"
 status = "open"
 affects = ["component:spec-generator"]
+question = "Can a spec generated from the model alone pass the spec review (SPEC_REVIEW: CLEAN), or do people write some sections by hand?"
+context = "Regenerate-in-place is accepted (generate-direction). The model has no invariants, interfaces, metrics or tasks today, so a design.md generated from it lacks sections the spec rubric requires."
+recommended = "hand-written-sections"
+[[decision.option]]
+name = "hand-written-sections"
+summary = "The model generates the requirements and the design's structure; people write invariants, interfaces, metrics and tasks in kept sections."
+tradeoffs = "One spec, two sources: a kept section can drift from the model unless the review catches it."
+[[decision.option]]
+name = "grow-the-model"
+summary = "Add tables for invariants, interfaces, metrics and tasks to the model, so the whole spec generates."
+tradeoffs = "A bigger schema to learn and author; rationale and other prose fit TOML poorly."
 
 # ── Touches: the existing system elements this feature modifies or uses ─────────
 
@@ -754,13 +790,31 @@ label = "to_entity"
 [[entity]]
 name = "Decision"
 context = "Design model"
-summary = "an architecture decision on the canvas"
+summary = "a design decision on the canvas; an open one carries its question and options so the engineer can choose"
 fields = [
   { name = "id", type = "str" },
   { name = "title", type = "str" },
   { name = "status", type = "open | accepted | superseded" },
   { name = "affects", type = "list[element id]" },
   { name = "adr_ref", type = "str", optional = true },
+  { name = "question", type = "str", optional = true },
+  { name = "context", type = "str", optional = true },
+  { name = "recommended", type = "option name", optional = true },
+  { name = "chosen", type = "option name", optional = true },
+]
+[[entity.relationship]]
+to = "DecisionOption"
+kind = "has-many"
+label = "options"
+
+[[entity]]
+name = "DecisionOption"
+context = "Design model"
+summary = "one way to settle a decision, with what it costs"
+fields = [
+  { name = "name", type = "str" },
+  { name = "summary", type = "str" },
+  { name = "tradeoffs", type = "str", optional = true },
 ]
 
 [[entity]]
@@ -811,7 +865,7 @@ summary = "one line of the event log; wide and append-only"
 fields = [
   { name = "occurred_at", type = "str" },
   { name = "feature", type = "str" },
-  { name = "event", type = "comment.posted | comment.replied | comment.resolved | comment.reopened | model.reloaded | problems.changed | selected" },
+  { name = "event", type = "comment.posted | comment.replied | comment.resolved | comment.reopened | decision.chosen | model.reloaded | problems.changed | selected" },
   { name = "actor", type = "engineer | agent | studio" },
   { name = "target", type = "element id", optional = true },
   { name = "comment", type = "str", optional = true },

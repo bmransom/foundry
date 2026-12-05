@@ -60,6 +60,12 @@ T5 retires the rest.
 - **T3f** The **Punch list** tab (grouped, counts, rows link to the canvas, `N` /
   `Shift+N`, Scenario stub to copy) and the outline's "N left" / "Ready" line. *Gate: a
   scripted browser check steps through every item with `N` and lands on "Ready".*
+- **T3j** *(from review c7, c9)* The name check (AC-7.7, `names.py`, a `rename` punch
+  item) and decisions you can settle (AC-7.8–7.9: `DecisionOption`, the Inspector's
+  options with **Choose**, `POST /api/decisions/<id>/choose`, `decision.chosen` wakes the
+  agent). *Gate: pytest — an abbreviation is flagged and a glossary word is not;
+  `recommended`/`chosen` must name an option; choosing posts in the thread and wakes the
+  agent.*
 
 ## Wave 2d — stay in the loop (US-9)
 - **T3g** `EventLog` + actors on the review loop + `model.reloaded` / `problems.changed` /

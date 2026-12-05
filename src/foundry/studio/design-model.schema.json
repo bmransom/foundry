@@ -226,7 +226,7 @@
     "decision": {
       "type": "array",
       "items": {
-        "description": "An architecture decision, shown in its first affected component's card.",
+        "description": "A design decision, shown on every card it affects; an open one carries its question\n    and options so the engineer can choose in the studio.",
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -253,6 +253,49 @@
           "adr_ref": {
             "type": "string",
             "description": "path of an ADR"
+          },
+          "question": {
+            "type": "string",
+            "description": "what needs deciding, as a question"
+          },
+          "context": {
+            "type": "string",
+            "description": "why it needs deciding now"
+          },
+          "option": {
+            "type": "array",
+            "items": {
+              "description": "One way to settle a decision.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^\\S+$",
+                  "description": "a short slug, e.g. follow-up-card"
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "what choosing it means, in a sentence"
+                },
+                "tradeoffs": {
+                  "type": "string",
+                  "description": "what it costs or risks"
+                }
+              },
+              "required": [
+                "name",
+                "summary"
+              ]
+            }
+          },
+          "recommended": {
+            "type": "string",
+            "description": "the agent's recommended option (its name)"
+          },
+          "chosen": {
+            "type": "string",
+            "description": "the option the engineer chose (its name)"
           }
         },
         "required": [

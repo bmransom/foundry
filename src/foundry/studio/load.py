@@ -75,6 +75,10 @@ def _check_references(m: DesignModel, problems: Problems) -> None:
                 problems.add(f"entity '{e.name}'", f"relationship '{r.label}' to unknown entity '{r.to_entity}'")
     anchors = set(element_ids(m))
     for d in m.decisions:
+        names = {o.name for o in d.options}
+        for key, value in (("recommended", d.recommended), ("chosen", d.chosen)):
+            if value is not None and value not in names:
+                problems.add(f"decision '{d.id}'", f"{key} '{value}' is not one of its options")
         for a in d.affects:
             kind, sep, _ = a.partition(":")
             if not sep:

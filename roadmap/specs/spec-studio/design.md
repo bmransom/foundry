@@ -17,7 +17,7 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 | Model source | `roadmap/specs/<feature>/design-model.toml`, read with stdlib `tomllib` | human- and agent-authorable, diffable, multi-line strings; zero dependencies; the tool never writes it |
 | Graphviz delivery | system `dot` (≥ 2.42) **lays out** each view (`dot -Tjson0`); the page draws it | fully local (NFR-1); drawing in the browser lets the engineer drag cards, pan, and zoom (AC-1.3) — a Graphviz SVG cannot re-route edges when a node moves; one `apt-get install graphviz` in CI |
 | Comment anchoring | click a drawn element; its `data-anchor` **is** the element id | cards, rows inside cards, and edges each carry their element id, so a click posts a resolvable target; requirements and stories anchor from the Spec view and the outline |
-| ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` needs options, a choice, and a rationale the studio `Decision` does not carry |
+| ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` also needs a rationale; the studio `Decision` carries the question, options, and choice (AC-7.8), not the rationale |
 | Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
 | Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is evergreen architecture knowledge (the OKF `architecture` type), each feature's delta is dated and folds in at merge |
@@ -86,8 +86,12 @@ non-empty, no whitespace). Enums are `Literal` types.
   entity).
 - **`Decision`** — a design decision on the canvas. `id` (unique), `title`, `status`
   (`open` | `accepted` | `superseded`), `affects` (element ids in either view — components,
-  entities, fields; each resolves), `adr_ref` (path of an ADR, optional; authored). It
-  shows on every card it affects; the copies are one element, so selecting any selects all.
+  entities, fields; each resolves), `adr_ref` (path of an ADR, optional; authored). An open
+  decision carries what the engineer needs to settle it (AC-7.8): `question`, `context`,
+  `options` (list of `DecisionOption`: `name`, `summary`, `tradeoffs`), and `recommended`
+  (the agent's pick); `chosen` records the engineer's. `recommended` and `chosen` each name
+  one of its options. It shows on every card it affects; the copies are one element, so
+  selecting any selects all.
 - **`TargetRef`** — what a comment anchors to. `kind` (`story` | `requirement` |
   `component` | `interaction` | `entity` | `field` | `relationship` | `decision`), `ref`.
   `str(target)` is `<kind>:<ref>` — the element id below; `TargetRef.parse(id)` splits on
@@ -114,7 +118,7 @@ non-empty, no whitespace). Enums are `Literal` types.
   gitignored like the run ledger: `occurred_at` (when the action happened, ISO-8601 UTC),
   `feature`, `event`
   (`comment.posted` | `comment.replied` | `comment.resolved` | `comment.reopened` |
-  `model.reloaded` | `problems.changed` | `selected`), `actor` (`engineer` | `agent` |
+  `decision.chosen` | `model.reloaded` | `problems.changed` | `selected`), `actor` (`engineer` | `agent` |
   `studio`), `target` (an element id), `comment` (its id), `detail` (the body, the error,
   the counts). `design-comments.json` stays the versioned record; the log is what happened.
 - **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `rename` | `check`), `target` (an
@@ -192,12 +196,16 @@ same string:
   Every review action appends through it — `post_comment`, `reply`, `resolve_comment`, and
   `reopen_comment` take the `actor` — so the UI, the CLI, and a script all log alike.
 - **Listening:** `foundry studio <feature> --wait [--since N]` beats every 15 s and returns
-  when the engineer comments after line `N` (a selection alone does not wake it, but rides
-  along as context), printing those events and the next offset:
+  when the engineer comments or chooses a decision's option after line `N` (a selection
+  alone does not wake it, but rides along as context), printing those events and the next
+  offset:
   the primitive any agent (a Claude Code session, a Codex run) loops on. `foundry studio
   <feature> --reply <comment> <text>` answers as the agent. `POST /api/events` takes the
   page's settled `selected` events; `GET /api/events?since=N` serves the log; `GET
-  /api/version` carries the presence.
+  /api/version` carries the presence. `POST /api/decisions/<id>/choose {"option": name}`
+  (AC-7.9) posts "Chose <name>: <summary>" in the decision's open thread (a new one if none)
+  and logs `decision.chosen`; the agent then records `chosen` and `status` in the model, so
+  the tool still never writes it.
 - **`punch_list(model, comments, scenarios_dir) -> list[PunchItem]`** — what is left, in
   order: open decisions (they unblock the design), open comments, then acceptance criteria
   no Scenario checks, in `build_order` of the elements they touch. A criterion is checked
@@ -239,7 +247,8 @@ unknown or missing required key is a `ModelError`. The parent table supplies
 | `[[entity]]` | `Entity` | `name`, `summary` | `fields` (inline tables), `relationship` (array), `context` |
 | `fields` item | `Field` | `name`, `type` | `optional` (default false) |
 | `[[entity.relationship]]` | `Relationship` | `to` → `to_entity`, `kind`, `label` | — |
-| `[[decision]]` | `Decision` | `id`, `title`, `status` | `affects` (default empty), `adr_ref` |
+| `[[decision]]` | `Decision` | `id`, `title`, `status` | `affects` (default empty), `adr_ref`, `question`, `context`, `recommended`, `chosen` |
+| `[[decision.option]]` | `DecisionOption` | `name`, `summary` | `tradeoffs` |
 
 ```toml
 feature = "spec-studio"

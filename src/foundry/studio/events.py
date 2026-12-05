@@ -18,7 +18,7 @@ from pathlib import Path
 LISTENING_S = 60  # a heartbeat younger than this means an agent is listening
 BEAT_EVERY_S = 15
 ACTORS = ("engineer", "agent", "studio")
-WAKES = ("comment.posted", "comment.replied", "comment.reopened")  # what an agent must answer
+WAKES = ("comment.posted", "comment.replied", "comment.reopened", "decision.chosen")  # what an agent must act on
 _LOCK = threading.Lock()
 
 

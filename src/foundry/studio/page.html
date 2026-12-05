@@ -290,6 +290,16 @@ body.no-panel .panel { border: 0; }
 .chain button { font: 12px var(--mono); color: var(--accent); }
 .chain .arr { color: var(--faint); }
 .insp .none { color: var(--faint); }
+.opt { border: 1px solid var(--card-line); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; background: var(--editor); }
+.opt.chosen { border-color: var(--added); box-shadow: inset 3px 0 0 var(--added); }
+.opt.muted { opacity: .6; }
+.opt .oh { display: flex; align-items: center; gap: 8px; }
+.opt .oh .mono { font-weight: 600; color: var(--ink); }
+.opt .rec { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: 9px; padding: 0 6px; }
+.opt .rec.done { color: var(--added); border-color: var(--added); }
+.opt .oh .btn { margin-left: auto; }
+.opt p { margin: 4px 0 0; }
+.opt .trade { color: var(--muted); font-size: 12px; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .keys kbd { font: 11px var(--mono); color: var(--ink); background: var(--editor); border: 1px solid var(--card-line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; justify-self: start; }
 
@@ -1113,7 +1123,8 @@ function renderSpec() {
     nfrs.length ? [el("h2", {}, "Non-functional requirements"),
       el("div", { class: "rows" }, nfrs.map(r => row(`requirement:${r.id}`, r.id, r.statement, r.category)))] : null,
     s.decisions.length ? [el("h2", {}, "Decisions"),
-      el("div", { class: "rows" }, s.decisions.map(d => row(`decision:${d.id}`, "", d.title, [el("i", { class: `glyph ${d.status}` }), d.status])))] : null,
+      el("div", { class: "rows" }, s.decisions.map(d => row(`decision:${d.id}`, "", d.question || d.title,
+        [el("i", { class: `glyph ${d.status}` }), d.chosen ? `${d.status}: ${d.chosen}` : d.status])))] : null,
   ].flat(Infinity).filter(Boolean));
 }
 
@@ -1220,7 +1231,7 @@ function renderInspector() {
   let desc = null;
   if (n) desc = n.tooltip;
   if (k === "requirement") { const r = s.requirements.find(x => x.id === refOf(id)); desc = r ? ears(r.statement) : null; }
-  if (k === "decision") { const d = s.decisions.find(x => x.id === refOf(id)); desc = d ? d.title : null; }
+  if (k === "decision") { const d = s.decisions.find(x => x.id === refOf(id)); desc = d ? (d.question || d.title) : null; }
   if (k === "story") { const st = s.stories.find(x => x.id === refOf(id)); desc = st ? st.title : null; }
   if (k === "field") { const owner = ix.nodes.get(ownerOf(id)); const row = owner && owner.rows.find(r => r.id === id); desc = row ? row.tooltip : null; }
   if (desc) parts.push(el("p", { class: "desc" }, desc));
@@ -1252,7 +1263,22 @@ function renderInspector() {
   }
   if (k === "decision") {
     const d = s.decisions.find(x => x.id === refOf(id));
-    if (d) parts.push(el("dl", { class: "kv" }, el("dt", {}, "Status"), el("dd", {}, d.status)), section("Affects", d.affects.map(a => link(a))));
+    if (d) {
+      parts.push(el("dl", { class: "kv" }, el("dt", {}, "Status"), el("dd", {}, d.status + (d.chosen ? ` (${d.chosen})` : ""))));
+      if (d.context) parts.push(el("h3", {}, "Context"), el("p", { class: "desc", style: "margin:0" }, d.context));
+      if (d.options.length) parts.push(el("h3", {}, el("span", {}, "Options"), el("span", {}, d.options.length)), d.options.map(o => {
+        const isChosen = d.chosen === o.name, decided = d.status !== "open";
+        return el("div", { class: `opt${isChosen ? " chosen" : decided && d.chosen ? " muted" : ""}` },
+          el("div", { class: "oh" }, el("span", { class: "mono" }, o.name),
+            d.recommended === o.name ? el("span", { class: "rec", title: "The agent's recommendation" }, "Recommended") : null,
+            isChosen ? el("span", { class: "rec done" }, "Chosen")
+              : el("button", { class: `btn${d.recommended === o.name && !decided ? " primary" : ""}`, onclick: () => choose(d.id, o.name),
+                  title: "Post this choice; the agent records it in the model" }, "Choose")),
+          el("p", {}, o.summary), o.tradeoffs ? el("p", { class: "trade" }, o.tradeoffs) : null);
+      }));
+      else if (d.status === "open") parts.push(el("p", { class: "none" }, "No options written down yet: ask the agent in a comment."));
+      parts.push(section("Affects", d.affects.map(a => link(a))));
+    }
   }
   const traced = s.requirements.filter(r => (r.touches || []).some(t => t === id || ownerOf(t) === id));
   parts.push(section("Traced by", traced.map(r => link(`requirement:${r.id}`, r.statement.slice(0, 40) + "…"))));
@@ -1572,6 +1598,14 @@ async function postComment() {
     await refresh();
   } catch (e) { toast(e.message); }
 }
+async function choose(decision, option) {
+  try {
+    await api(`/api/decisions/${encodeURIComponent(decision)}/choose`, { option });
+    toast(ui.agent && ui.agent.listening ? `Chose ${option}: the agent will record it` : `Chose ${option}: no agent is listening yet`);
+    await refresh();
+  } catch (e) { toast(e.message); }
+}
+
 async function act(id, action, body) {
   if (action === "reply" && !(body || "").trim()) return;
   try {

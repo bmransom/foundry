@@ -18,11 +18,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from foundry.studio.focus import focus_set, node_of
-from foundry.studio.load import element_ids
+from foundry.studio.graph import build_order, to_graph
+from foundry.studio.load import element_ids, load_model
 from foundry.studio.locate import definitions
 from foundry.studio.names import glossary_words, obscure_words, reason
-from foundry.studio.graph import build_order, to_graph
-from foundry.studio.load import load_model
 from foundry.studio.model import DesignModel, ModelError
 from foundry.studio.review import comments_path, load_comments, orphaned_ids
 
@@ -32,7 +31,7 @@ GROUPS = (("decide", "Decisions"), ("resolve", "Comments"), ("rename", "Names"),
 
 @dataclass(frozen=True)
 class PunchItem:
-    kind: str  # decide | resolve | check
+    kind: str  # decide | resolve | rename | check
     target: str  # the element id to act on
     reason: str  # one line
     location: str | None = None  # path:line of its source, relative to the repo root
@@ -99,7 +98,7 @@ def punch_list(model: DesignModel, model_path: Path | str, repo_root: Path | str
     for d in model.decisions:
         if d.id not in base_decisions and d.status == "open":
             line = _table_line(model_path, "decision", f'id = "{d.id}"')
-            items.append(PunchItem("decide", f"decision:{d.id}", d.title, _loc(model_path, line, repo_root)))
+            items.append(PunchItem("decide", f"decision:{d.id}", d.question or d.title, _loc(model_path, line, repo_root)))
     comments = load_comments(feature_dir)
     orphaned = orphaned_ids(comments, model)
     cpath = comments_path(feature_dir)

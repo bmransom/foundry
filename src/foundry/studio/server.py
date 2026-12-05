@@ -39,6 +39,7 @@ from foundry.studio.toc import toc
 MODEL_FILE = "design-model.toml"
 _PAGE = Path(__file__).with_name("page.html")
 _ACTION = re.compile(r"^/api/comments/(c\d+)/(resolve|reopen|reply)$")
+_CHOOSE = re.compile(r"^/api/decisions/([^/]+)/choose$")
 _LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 _BASE = re.compile(r'^base\s*=\s*"([^"]+)"', re.M)
 
@@ -257,6 +258,18 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
                         if target not in anchor_ids(load_model(studio.model_path)):
                             return self._json(400, {"error": f"'{target}' is not an element of this model"})
                         return self._json(201, studio.log.append("selected", "engineer", target=target))
+                    chose = _CHOOSE.match(path)
+                    if chose:  # the engineer picks an option; the agent records it in the model
+                        model = load_model(studio.model_path)
+                        decision = next((d for d in model.decisions if d.id == chose.group(1)), None)
+                        option = decision and next((o for o in decision.options if o.name == payload.get("option")), None)
+                        if not option:
+                            return self._json(400, {"error": f"no option '{payload.get('option')}' on decision '{chose.group(1)}'"})
+                        target, body = f"decision:{decision.id}", f"Chose {option.name}: {option.summary}"
+                        thread = next((c for c in load_comments(studio.dir) if str(c.target) == target and c.status == "open"), None)
+                        c = reply(studio.dir, thread.id, "engineer", body) if thread else post_comment(studio.dir, model, target, body)
+                        studio.log.append("decision.chosen", "engineer", target=target, comment=c.id, detail={"option": option.name})
+                        return self._json(201, _comment_json(c, False))
                     if path == "/api/comments":
                         model = load_model(studio.model_path)
                         c = post_comment(studio.dir, model, str(payload.get("target", "")), str(payload.get("body", "")))

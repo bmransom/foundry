@@ -74,3 +74,16 @@ Feature: spec-studio focuses on a feature and says what is left
     When the studio derives the punch list
     Then it lists "rpt" as not a word and "mgr" as abbreviating "manager", each at the name's path:line
     And a word the glossary defines is never flagged
+
+  @AC-7.8
+  Scenario: An open decision shows what needs deciding
+    Given a feature with an open decision that has a question, context, and two options
+    When the engineer selects the decision
+    Then the Inspector shows the question, the context, each option with its trade-offs, and which one the agent recommends
+
+  @AC-7.9
+  Scenario: Choosing an option posts it and wakes the agent
+    Given an agent listening with foundry studio --wait
+    When the engineer chooses an option on an open decision
+    Then the choice is posted in the decision's thread
+    And a decision.chosen event wakes the agent to record it in the model

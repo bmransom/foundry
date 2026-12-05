@@ -106,13 +106,27 @@ class Entity:
 
 
 @dataclass(frozen=True)
+class DecisionOption:
+    """One way to settle a decision."""
+    name: str = toml(name=True, doc="a short slug, e.g. follow-up-card")
+    summary: str = toml(doc="what choosing it means, in a sentence")
+    tradeoffs: str | None = toml(None, doc="what it costs or risks")
+
+
+@dataclass(frozen=True)
 class Decision:
-    """An architecture decision, shown in its first affected component's card."""
+    """A design decision, shown on every card it affects; an open one carries its question
+    and options so the engineer can choose in the studio."""
     id: str = toml(name=True)
     title: str = toml()
     status: DecisionStatus = toml()
     affects: tuple[str, ...] = toml((), doc="element ids of the cards it affects: components, entities, fields")
     adr_ref: str | None = toml(None, doc="path of an ADR")
+    question: str | None = toml(None, doc="what needs deciding, as a question")
+    context: str | None = toml(None, doc="why it needs deciding now")
+    options: tuple[DecisionOption, ...] = toml((), key="option")
+    recommended: str | None = toml(None, doc="the agent's recommended option (its name)")
+    chosen: str | None = toml(None, doc="the option the engineer chose (its name)")
 
 
 @dataclass(frozen=True)

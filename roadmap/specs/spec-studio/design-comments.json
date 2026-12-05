@@ -193,6 +193,11 @@
           "author": "agent",
           "body": "You can't today, and that's a gap. A decision in the model holds only a title (written as a question while it's open), a status, and what it affects. Its context, options and recommendation only exist in my chat replies. You decide by answering in a comment and I record it. Here are the two open decisions in full so you can decide now:\n• headless-agent: should comments be answered when no agent session is open? (A) Build 'foundry studio <feature> --agent' in this card: it loops on --wait, sends each new comment to a harness through the adapters 'foundry run' already uses, and posts the reply. That costs a harness run per comment, and we'd have to decide whether an unattended agent may edit the model or only reply. (B) Make it a follow-up card. A session like this one listens today. I recommend (B): this card stays about the review tool, and unattended answering deserves its own spec (cost limits, edit rights).\n• spec-feasibility: can a spec generated from the model alone pass the spec review? Since you chose regenerate-in-place: (A) the model generates requirements and the structure, and people write invariants, interfaces, metrics and tasks by hand in kept sections; (B) add tables for those to the model so the whole spec generates. I recommend (A) now, moving toward (B) wherever the hand-written sections start repeating the model.\nThe fix: give each decision a question, context, options (each with its trade-off) and a recommendation. The Inspector would show them with a 'Choose' button per option. Choosing posts your choice as a reply, I record it in the model, and the decision becomes accepted. Want me to spec and build that?",
           "created_at": "2026-12-05T19:46:18Z"
+        },
+        {
+          "author": "engineer",
+          "body": "Yes, let's build it into the tool as a prototype to demonstrate so we can align on the feature requirements.",
+          "created_at": "2026-12-05T19:51:24Z"
         }
       ]
     }

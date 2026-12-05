@@ -106,6 +106,10 @@ comments, and the Scenarios, never maintained by hand.
 - AC-7.7 WHEN a name the feature defines contains an abbreviation or a short word with no
   vowel, THE tool SHALL list it on the punch list with a suggested spelling, unless the
   glossary defines it.
+- AC-7.8 WHEN the engineer selects an open decision, THE tool SHALL show its question,
+  context, options with their trade-offs, and the agent's recommendation.
+- AC-7.9 WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in
+  the decision's thread and log a decision.chosen event that wakes a listening agent.
 
 ### US-8 Work in a design IDE
 The studio behaves like the IDE the engineer already uses: a workbench, keyboard-first,
