@@ -8,12 +8,11 @@ import shutil
 import threading
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
 
 import pytest
 
 from foundry.studio.load import load_model
-from foundry.studio.render import view_anchor_ids
+from foundry.studio.render import layout_anchor_ids, view_anchor_ids
 from foundry.studio.review import comments_path, post_comment
 from foundry.studio.server import make_server
 from studio_fixtures import MINIMAL, copy_sample, write_model
@@ -55,10 +54,6 @@ def _post(url, payload=None):
         return e.code, json.loads(e.read())
 
 
-def _svg_ids(svg):
-    return {el.get("id") for el in ET.fromstring(svg).iter() if el.get("id")}
-
-
 def _toc_anchors(sections):
     out = set()
     for s in sections:
@@ -77,7 +72,7 @@ def test_scenario_review_state_carries_both_views_and_every_anchor(tmp_path, stu
     assert state["error"] is None
     model = load_model(model_path)
     for kind in ("architecture", "data-model"):
-        assert view_anchor_ids(model, kind) <= _svg_ids(state["views"][kind])
+        assert view_anchor_ids(model, kind) <= layout_anchor_ids(state["views"][kind])
     wanted = {f"story:{s.id}" for s in model.stories} | {f"requirement:{r.id}" for r in model.requirements} \
         | {f"decision:{d.id}" for d in model.decisions}
     assert wanted <= _toc_anchors(state["toc"])
@@ -132,12 +127,3 @@ def test_version_changes_when_the_model_changes(tmp_path, studio):
     v2 = json.loads(_get(base + "/api/version")[1])["version"]
     assert v1 != v2
 
-
-def test_the_page_maps_every_diagram_color_to_a_theme_token():
-    from foundry.studio.render import DIAGRAM_PALETTE
-    from foundry.studio.server import page
-    html = page()
-    assert "/*DIAGRAM_PALETTE*/" not in html
-    for name, hex_ in DIAGRAM_PALETTE.items():
-        assert f'[fill="{hex_}"] {{ fill: var(--d-{name}); }}' in html
-        assert html.count(f"--d-{name}:") == 3, f"--d-{name} needs light, system-dark, and forced-dark values"

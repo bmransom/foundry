@@ -15,8 +15,8 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 |---|---|---|
 | Card name | **spec-studio** (was `decision-ui`); CLI `foundry studio` | names the output — a spec an agent builds from |
 | Model source | `roadmap/specs/<feature>/design-model.toml`, read with stdlib `tomllib` | human- and agent-authorable, diffable, multi-line strings; zero dependencies; the tool never writes it |
-| Graphviz delivery | system `dot` (≥ 2.42) via `dot -Tsvg` | fully local (NFR-1); the SVG exists server-side, so tests assert every anchor; one `apt-get install graphviz` in CI |
-| Comment anchoring | click an SVG element; its `id` **is** the element id | a probe on `dot` 15.0 emitted ids for nodes and edges verbatim, and for an HTML-label cell only when it carries a `TOOLTIP`, as `a_<id>` — `render_svg` strips that prefix |
+| Graphviz delivery | system `dot` (≥ 2.42) **lays out** each view (`dot -Tjson0`); the page draws it | fully local (NFR-1); drawing in the browser lets the engineer drag cards, pan, and zoom (AC-1.3) — a Graphviz SVG cannot re-route edges when a node moves; one `apt-get install graphviz` in CI |
+| Comment anchoring | click a drawn element; its `data-anchor` **is** the element id | cards, rows inside cards, and edges each carry their element id, so a click posts a resolvable target; requirements and stories anchor from the Spec view and the outline |
 | ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` needs options, a choice, and a rationale the studio `Decision` does not carry |
 
 ## Vocabulary and provenance
@@ -27,7 +27,7 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 |---|---|---|---|
 | **spec-studio** | The local tool that reviews a feature's design model and compiles it to the spec. | "Studio" as an authoring environment (Android Studio, Sanity Studio). | decision-ui |
 | **Design model** | The authored `design-model.toml`: stories, requirements, components, entities, decisions — the single source views and specs derive from. | C4/Structurizr model-as-code: one model, many derived views; UML's model-vs-diagram split. | — |
-| **Element id** | The one string naming a model element — its SVG `id`, its `TargetRef`, and its TOC anchor. | DOM/SVG `id`; W3C Web Annotation target. | — |
+| **Element id** | The one string naming a model element — its drawn element's id, its `TargetRef`, and its TOC anchor. | DOM/SVG `id`; W3C Web Annotation target. | — |
 | **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model.
@@ -84,7 +84,7 @@ component, entity, field, relationship label) is non-empty and contains no white
   `view:architecture` | `view:data-model` | `view:requirements`, or empty for a grouping
   heading), `children`
   (list of `Section`).
-- **`Diagram`** — `kind` (`architecture` | `data-model`), `dot`, `svg`. Derived; never
+- **`Diagram`** — `kind` (`architecture` | `data-model`), `dot`, `layout`. Derived; never
   authored.
 - **`VocabularyFlag`** — `term`, `where` (the element id whose text uses it). NFR-5.
 - **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
@@ -95,7 +95,7 @@ component, entity, field, relationship label) is non-empty and contains no white
   author.
 
 **Element ids** — one per model element; ids are unique across the model (`load_model`
-rejects a collision). The SVG `id`, the `TargetRef` string, and the TOC anchor are the
+rejects a collision). The drawn element's id, the `TargetRef` string, and the TOC anchor are the
 same string:
 
 | Element | Id | Clickable in |
@@ -114,18 +114,18 @@ same string:
 - **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`;
   a `feature` that differs from the file's directory name is a `ModelError`.
 - **`anchor_ids(model) -> set[str]`** — every element id; the comment-anchor universe.
-- **`to_dot(model, kind) -> str`** — the Graphviz source for one view; nodes sharing a
-  `context` sit in one labelled cluster. Architecture: a node per component (shape by
-  `kind`), a labelled edge per interaction, and per decision a small marker labelled with
-  its id, ranked beside its first affected component, with a dotted id-less edge to each
-  affected component. Data-model: an HTML-table node per entity — a header row, then one
-  `name | type` row per field (`?` marks optional), the name cell carrying `ID` +
-  `TOOLTIP`; the right-aligned type cell carries the port and the id `<field id>~type`,
-  which the page treats as the field — and a labelled edge per relationship (arrowhead by
-  `kind`). Colors come only from `DIAGRAM_PALETTE`, which the page re-maps to its theme
-  tokens; an open decision draws dashed, a superseded one struck through.
-- **`render_svg(dot) -> str`** — run `dot -Tsvg`; strip Graphviz's `a_` prefix from
-  element ids; raise `RendererError` when `dot` is missing, older than 2.42, or fails.
+- **`to_dot(model, kind) -> str`** — the layout graph for one view: a fixed-size box per
+  card (sized from its text by `GEOMETRY`), a labelled edge per interaction or relationship,
+  and one cluster per `context`. A component card lists its decisions as rows (a decision
+  rides in its first affected component); an entity card lists its fields as rows.
+- **`run_dot(dot, fmt="json0") -> str`** — run the system `dot`; raise `RendererError` when
+  it is missing, older than 2.42, or fails.
+- **`layout(model, kind) -> dict`** — `{kind, geometry, nodes, edges, groups}`: each node a
+  card (`id`, center `x`/`y`, `w`/`h`, `title`, `subtitle`, `style`, `rows`), each edge
+  (`id`, `from`, `to`, `label`, `kind`, `from_row`), each group a context with its members.
+  The page draws cards, routes edges as curves between card sides (a relationship leaves
+  its field's row), and lets the engineer drag cards, pan, and zoom; dragged positions
+  persist per browser until reset.
 - **`post_comment(feature_dir, model, target, body) -> Comment`**, **`reply(feature_dir,
   id, author, body) -> Comment`**, **`resolve_comment(feature_dir, id) -> Comment`**,
   **`reopen_comment(feature_dir, id) -> Comment`** — the review loop over
@@ -198,7 +198,7 @@ label = "owner"
 id = "graphviz-delivery"
 title = "System dot binary"
 status = "accepted"
-affects = ["render_svg"]
+affects = ["renderer"]
 ```
 
 `roadmap/specs/<feature>/design-comments.json` — tool-written: `{"comments": [Comment, …]}`
@@ -212,7 +212,7 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
   `Decision.affects`, `Requirement.story` — names are unique in their scope, and element
   ids are unique across the model; a violation is a `ModelError` naming the file and the
   element.
-- Each view's SVG carries, as element ids, every id of the kinds the element-id table
+- Each view's layout places, as a card, row, or edge, every id of the kinds the element-id table
   marks clickable in that view — a model element the engineer cannot click is a bug.
   `toc(model)` anchors every story, requirement, and decision.
 - `post_comment` rejects a target absent from `anchor_ids(model)`. A stored comment whose
@@ -239,9 +239,13 @@ guidance (restraint, one accent, a small type scale). Kept only what fits a dens
   slate neutrals; one deep-blue accent for selection and the primary action; amber only
   for open review state, always paired with a shape (a numbered pin, a dot); a focus ring
   in its own hue.
-- Diagrams carry no hue: `DIAGRAM_PALETTE` is neutral and re-mapped to `--d-*` tokens, so
-  they follow the theme. Decision state is form (dashed = open, solid = accepted, struck =
-  superseded). The page draws selection and amber open-comment pins on top.
+- The canvas is the workspace: white cards on a faint dot grid, smooth curved edges,
+  controls floating over it (view switcher top-left; zoom, fit, reset bottom-right). Drag a
+  card to move it, drag the background or scroll to pan, pinch or ⌘-scroll to zoom. Edge
+  labels take the first spot along the curve that clears cards and other labels; a
+  data-model label that repeats its field shows only on hover. Decision state is form
+  (dashed = open, filled = accepted, struck = superseded); amber numbered pins mark open
+  comments.
 - System sans 12 / 13 / 14 / 18 px, weights 400 / 600, sentence case; monospace only for
   real identifiers (element ids, field types, the model path); tabular numerals for
   counts and times. EARS keywords set apart in requirement statements.
@@ -261,8 +265,8 @@ would replay them).
 
 | Metric | Target | Measured by |
 |---|---|---|
-| Anchor coverage | 100% of each view's clickable ids present in its SVG | T2 test, per view |
-| Render latency | < 1 s per view for the dog-food model (NFR-4) | T2 tracer: time `render_svg` on the sample |
+| Anchor coverage | 100% of each view's clickable ids placed in its layout | T2 test, per view |
+| Layout latency | < 1 s per view for the dog-food model (NFR-4) | T2 tracer: time `layout` on the sample |
 | Comment round-trip | post → persisted → comments pane refreshed < 300 ms (NFR-4) | T3 Scenario timing |
 | Spec acceptance | the generated dog-food bundle meets the spec format and earns `SPEC_REVIEW: CLEAN` | T4 test + fresh-context spec-review |
 
@@ -271,8 +275,8 @@ would replay them).
 ```mermaid
 flowchart LR
   SRC["design-model.toml"] --> M["load_model"]
-  M --> AV["to_dot architecture → render_svg"]
-  M --> DV["to_dot data-model (+fields) → render_svg"]
+  M --> AV["to_dot architecture → layout"]
+  M --> DV["to_dot data-model (+fields) → layout"]
   M --> TOC["toc (left pane)"]
   DOT["dot (system binary)"] -.-> AV & DV
   AV & DV & TOC --> UI["foundry studio: TOC · canvas · comments"]
@@ -322,7 +326,6 @@ glossary rows, and the prototype ADR `knowledge/decisions/surface.md`.
 ```json
 {"open_questions": [
   {"topic": "invariant", "question": "generate_specs direction: one-shot compile (model → spec, read-only forever) or regenerate-in-place that preserves hand edits? One-shot matches the derived stance."},
-  {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."},
-  {"topic": "evidence", "question": "Does dot 2.42.x (CI's apt graphviz) emit a_-prefixed ids for TOOLTIP-carrying HTML-label cells as dot 15.0 does? T2's first CI run is the tracer; raise the floor if not."}
+  {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."}
 ]}
 ```

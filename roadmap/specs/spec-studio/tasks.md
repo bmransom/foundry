@@ -23,10 +23,11 @@ T5 retires the rest.
   fails on an edited statement.*
 - **T2** `studio/render.py`: `to_dot` for both views — architecture (components +
   interactions + decisions) and data-model (entities + **field names** + relationships),
-  per design.md §Interfaces — and `render_svg` (system `dot` ≥ 2.42, `a_` prefix stripped,
-  `RendererError` when missing or failing). CI installs graphviz; its first run is the
-  2.42 tracer (open question 3). *Gate: pytest — each view's clickable ids appear in its
-  DOT and SVG; a seeded missing id fails; render latency on the sample recorded (< 1 s).*
+  per design.md §Interfaces — `run_dot` (system `dot` ≥ 2.42, `RendererError` when missing
+  or failing), and `layout`; the page draws each view and lets the engineer drag cards,
+  pan, and zoom (AC-1.3). CI installs graphviz. *Gate: pytest — each view's clickable ids
+  are placed in its layout; a seeded missing row fails; cards never overlap; layout latency
+  on the sample recorded (< 1 s).*
 
 ## Wave 2 — the review UI + comments
 - **T3** `foundry studio <feature>`: serve the UI — left TOC pane (collapsible), center

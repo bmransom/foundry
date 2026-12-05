@@ -1,17 +1,22 @@
-"""spec-studio T2: to_dot + render_svg for both views (design.md §Interfaces, §Metrics)."""
+"""spec-studio T2: to_dot + layout for both views (design.md §Interfaces, §Metrics).
+
+`dot` lays the views out; the page draws them. These tests pin the layout contract: every
+clickable element has a place, geometry is sane, and a missing anchor is caught.
+"""
 
 from __future__ import annotations
 
 import os
 import shutil
 import time
-import xml.etree.ElementTree as ET
 
 import pytest
 
 from foundry.studio import render
 from foundry.studio.load import load_model
-from foundry.studio.render import RendererError, missing_anchors, render_svg, to_dot, view_anchor_ids
+from foundry.studio.render import (
+    RendererError, layout, layout_anchor_ids, missing_anchors, run_dot, to_dot, view_anchor_ids,
+)
 from studio_fixtures import SAMPLE, write_model
 
 # Local runs without Graphviz skip; CI (which installs it) must never skip.
@@ -21,20 +26,26 @@ needs_dot = pytest.mark.skipif(
 )
 
 
-def test_architecture_dot_carries_components_interactions_and_decisions(tmp_path):
+def test_architecture_dot_carries_components_and_interactions(tmp_path):
     dot = to_dot(load_model(write_model(tmp_path)), "architecture")
-    for element_id in ("component:api", "component:db", "interaction:api->db", "decision:d1"):
+    for element_id in ("component:api", "component:db", "interaction:api->db"):
         assert f'id="{element_id}"' in dot
-    assert "reads" in dot and "Pick a store" in dot
-    assert "cylinder" in dot, "a store renders as a cylinder"
+    assert 'label="reads"' in dot
+    assert "decision:" not in dot, "decisions ride inside their component's card"
 
 
-def test_data_model_dot_shows_field_names_with_ids_and_tooltips(tmp_path):
-    dot = to_dot(load_model(write_model(tmp_path)), "data-model")
-    for element_id in ("entity:User", "entity:Team", "relationship:User.team"):
-        assert f'id="{element_id}"' in dot
-    assert 'ID="field:User.email"' in dot and 'TOOLTIP="email: str"' in dot
-    assert "team?" in dot, "an optional field is marked"
+def test_data_model_dot_groups_entities_into_their_context(tmp_path):
+    text = write_model(tmp_path).read_text().replace(
+        '[[entity]]\nname = "User"\n', '[[entity]]\nname = "User"\ncontext = "Accounts"\n').replace(
+        '[[entity]]\nname = "Team"\n', '[[entity]]\nname = "Team"\ncontext = "Accounts"\n')
+    dot = to_dot(load_model(write_model(tmp_path, text)), "data-model")
+    assert dot.count("subgraph") == 1 and 'label="Accounts"' in dot
+    assert 'id="relationship:User.team"' in dot
+
+
+def test_edge_labels_are_escaped(tmp_path):
+    text = write_model(tmp_path).read_text().replace('label = "reads"', 'label = "reads \\"hot\\" rows"')
+    assert 'label="reads \\"hot\\" rows"' in to_dot(load_model(write_model(tmp_path, text)), "architecture")
 
 
 def test_view_anchor_ids_split_by_kind(tmp_path):
@@ -42,8 +53,7 @@ def test_view_anchor_ids_split_by_kind(tmp_path):
     assert view_anchor_ids(m, "architecture") == {
         "component:api", "component:db", "interaction:api->db", "decision:d1"}
     assert view_anchor_ids(m, "data-model") == {
-        "entity:User", "entity:Team", "field:User.email", "field:User.team",
-        "relationship:User.team"}
+        "entity:User", "entity:Team", "field:User.email", "field:User.team", "relationship:User.team"}
 
 
 def test_unknown_view_kind_is_rejected(tmp_path):
@@ -51,83 +61,69 @@ def test_unknown_view_kind_is_rejected(tmp_path):
         to_dot(load_model(write_model(tmp_path)), "sequence")
 
 
-def test_labels_and_tooltips_are_escaped(tmp_path):
-    text = write_model(tmp_path).read_text().replace(
-        '{ name = "email", type = "str" }', '{ name = "email", type = "Map<str, \\"x\\"> & y" }').replace(
-        'title = "Pick a store"', 'title = "Pick \\"a\\" store"')
-    model = load_model(write_model(tmp_path, text))
-    assert "Map&lt;str, &quot;x&quot;&gt; &amp; y" in to_dot(model, "data-model")
-    assert 'tooltip="open: Pick \\"a\\" store"' in to_dot(model, "architecture")
+@needs_dot
+def test_architecture_layout_places_cards_rows_and_edges(tmp_path):
+    lay = layout(load_model(write_model(tmp_path)), "architecture")
+    nodes = {n["id"]: n for n in lay["nodes"]}
+    assert set(nodes) == {"component:api", "component:db"}
+    api = nodes["component:api"]
+    assert api["title"] == "api" and api["subtitle"] == "service"
+    assert [r["id"] for r in api["rows"]] == ["decision:d1"], "a decision rides in its first affected card"
+    assert api["rows"][0]["status"] == "open"
+    assert all(n["w"] > 0 and n["h"] > 0 for n in nodes.values())
+    assert [(e["id"], e["from"], e["to"], e["label"]) for e in lay["edges"]] == [
+        ("interaction:api->db", "component:api", "component:db", "reads")]
+    assert nodes["component:db"]["x"] > api["x"], "rankdir=LR puts the callee to the right"
+
+
+@needs_dot
+def test_data_model_layout_lists_fields_as_rows_and_starts_edges_at_them(tmp_path):
+    lay = layout(load_model(write_model(tmp_path)), "data-model")
+    user = next(n for n in lay["nodes"] if n["id"] == "entity:User")
+    assert [(r["id"], r["label"], r["detail"]) for r in user["rows"]] == [
+        ("field:User.email", "email", "str"), ("field:User.team", "team?", "str")]
+    edge = lay["edges"][0]
+    assert (edge["id"], edge["from_row"], edge["kind"]) == ("relationship:User.team", "field:User.team", "references")
 
 
 @needs_dot
 @pytest.mark.parametrize("kind", ["architecture", "data-model"])
-def test_every_clickable_element_is_an_svg_id_in_the_sample(kind):
+def test_every_clickable_element_has_a_place_in_the_sample(kind):
     model = load_model(SAMPLE)
     start = time.perf_counter()
-    svg = render_svg(to_dot(model, kind))
+    lay = layout(model, kind)
     elapsed = time.perf_counter() - start
-    assert svg.lstrip().startswith("<svg"), "render_svg returns an embeddable <svg> element"
-    assert missing_anchors(model, kind, svg) == set()
-    assert 'id="a_field:' not in svg, "a field cell's a_ prefix is stripped"
-    ids = [el.get("id") for el in ET.fromstring(svg).iter() if el.get("id")]
-    assert len(ids) == len(set(ids)), "no SVG id repeats"
-    assert elapsed < 1.0, f"NFR-4: {kind} rendered in {elapsed:.2f}s"
+    assert missing_anchors(model, kind, lay) == set()
+    rects = [(n["x"] - n["w"] / 2, n["y"] - n["h"] / 2, n["x"] + n["w"] / 2, n["y"] + n["h"] / 2) for n in lay["nodes"]]
+    for i, a in enumerate(rects):
+        for b in rects[i + 1:]:
+            assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], "dot keeps cards apart"
+    assert elapsed < 1.0, f"NFR-4: {kind} laid out in {elapsed:.2f}s"
 
 
 @needs_dot
-def test_a_seeded_missing_field_id_is_caught(tmp_path):
+def test_a_seeded_missing_row_is_caught(tmp_path):
     model = load_model(write_model(tmp_path))
-    dot = to_dot(model, "data-model").replace('ID="field:User.email" ', "", 1)
-    assert missing_anchors(model, "data-model", render_svg(dot)) == {"field:User.email"}
+    lay = layout(model, "data-model")
+    next(n for n in lay["nodes"] if n["id"] == "entity:User")["rows"].pop(0)
+    assert missing_anchors(model, "data-model", lay) == {"field:User.email"}
+    assert "field:User.email" not in layout_anchor_ids(lay)
 
 
 def test_missing_dot_raises_with_the_install_command(monkeypatch):
     monkeypatch.setattr(render.shutil, "which", lambda name: None)
     with pytest.raises(RendererError, match="install"):
-        render_svg("digraph { a }")
+        run_dot("digraph { a }")
 
 
 def test_too_old_dot_is_rejected(monkeypatch):
     monkeypatch.setattr(render.shutil, "which", lambda name: "/usr/bin/dot")
     monkeypatch.setattr(render, "_dot_version", lambda binary: (2, 38, 0))
     with pytest.raises(RendererError, match="2.38.*2.42"):
-        render_svg("digraph { a }")
+        run_dot("digraph { a }")
 
 
 @needs_dot
-def test_a_failing_render_raises():
+def test_a_failing_run_raises():
     with pytest.raises(RendererError, match="dot failed"):
-        render_svg("digraph { a -> }")
-
-
-def test_entities_group_into_their_context(tmp_path):
-    text = write_model(tmp_path).read_text().replace(
-        '[[entity]]\nname = "User"\n', '[[entity]]\nname = "User"\ncontext = "Accounts"\n').replace(
-        '[[entity]]\nname = "Team"\n', '[[entity]]\nname = "Team"\ncontext = "Accounts"\n')
-    dot = to_dot(load_model(write_model(tmp_path, text)), "data-model")
-    assert dot.count("subgraph") == 1 and 'label="Accounts"' in dot
-    cluster = dot[dot.index("subgraph"):dot.index("}", dot.index("subgraph"))]
-    assert 'id="entity:User"' in cluster and 'id="entity:Team"' in cluster
-
-
-def test_a_decision_marker_shares_its_component_column(tmp_path):
-    dot = to_dot(load_model(write_model(tmp_path)), "architecture")
-    assert '{ rank=same; "decision:d1"; "api" }' in dot
-    assert 'label="d1"' in dot, "the marker is labelled with the decision id, not its title"
-
-
-def test_decision_state_is_carried_by_form(tmp_path):
-    base = write_model(tmp_path).read_text()
-    open_dot = to_dot(load_model(write_model(tmp_path, base)), "architecture")
-    assert 'style="rounded,dashed,filled"' in open_dot
-    gone = base.replace('status = "open"', 'status = "superseded"')
-    assert "<S>d1</S>" in to_dot(load_model(write_model(tmp_path, gone)), "architecture")
-
-
-@needs_dot
-def test_a_field_type_cell_maps_back_to_its_field(tmp_path):
-    from foundry.studio.render import TYPE_CELL
-    svg = render_svg(to_dot(load_model(write_model(tmp_path)), "data-model"))
-    ids = {el.get("id") for el in ET.fromstring(svg).iter() if el.get("id")}
-    assert {"field:User.email", f"field:User.email{TYPE_CELL}"} <= ids
+        run_dot("digraph { a -> }")

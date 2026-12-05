@@ -1,6 +1,7 @@
 """`foundry studio <feature>` — the local review UI (design.md §Interfaces, features/studio.feature).
 
-A stdlib `ThreadingHTTPServer` on localhost. `GET /` serves the page (`page.html`); the page
+A stdlib `ThreadingHTTPServer` on localhost. `GET /` serves the page (`page.html`), which
+draws each view from its layout and lets the engineer drag, pan, and zoom; the page
 polls `GET /api/version` and refetches `GET /api/state` when the model or comments change, so
 an agent's edit to `design-model.toml` shows up live. Views re-render only when the model
 file changes. POSTs mutate only `design-comments.json`; the model is never written.
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from foundry.studio.load import anchor_ids, load_model
 from foundry.studio.model import ModelError
-from foundry.studio.render import DIAGRAM_PALETTE, RendererError, VIEW_KINDS, render_svg, to_dot
+from foundry.studio.render import RendererError, VIEW_KINDS, layout
 from foundry.studio.review import (
     CommentError, comments_path, load_comments, orphaned_ids, post_comment, reopen_comment, reply,
     resolve_comment,
@@ -35,13 +36,7 @@ _LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 
 
 def page() -> str:
-    """page.html with the diagram palette mapped to its CSS tokens (`--d-<name>`), so the
-    Graphviz SVG follows the page theme; DIAGRAM_PALETTE stays the one source."""
-    rules = "\n".join(
-        f'.canvas svg [fill="{hex_}"] {{ fill: var(--d-{name}); }}\n'
-        f'.canvas svg [stroke="{hex_}"] {{ stroke: var(--d-{name}); }}'
-        for name, hex_ in DIAGRAM_PALETTE.items())
-    return _PAGE.read_text(encoding="utf-8").replace("/*DIAGRAM_PALETTE*/", rules, 1)
+    return _PAGE.read_text(encoding="utf-8")
 
 
 def feature_dir(repo_root: Path | str, feature: str) -> Path:
@@ -70,12 +65,12 @@ class Studio:
         return f"{self._stamp(self.model_path)}:{self._stamp(comments_path(self.dir))}"
 
     def model_and_views(self):
-        """(model, {kind: svg}); cached per model-file stamp. Raises ModelError / RendererError."""
+        """(model, {kind: layout}); cached per model-file stamp. Raises ModelError / RendererError."""
         key = self._stamp(self.model_path)
         with self.lock:
             if self._views_key != key:
                 model = load_model(self.model_path)
-                views = {kind: render_svg(to_dot(model, kind)) for kind in VIEW_KINDS}
+                views = {kind: layout(model, kind) for kind in VIEW_KINDS}
                 self._views_key, self._views = key, (model, views)
             return self._views
 

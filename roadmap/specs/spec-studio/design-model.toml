@@ -43,6 +43,12 @@ story = "US-1"
 statement = "THE tool SHALL regenerate both views from the model and never hand-edit a diagram."
 
 [[requirement]]
+id = "AC-1.3"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer drags a card, THE tool SHALL move it with its edges and keep the arrangement until reset."
+
+[[requirement]]
 id = "AC-2.1"
 kind = "functional"
 story = "US-2"
@@ -150,10 +156,10 @@ label = "--generate"
 [[component]]
 name = "renderer"
 kind = "module"
-summary = "to_dot + render_svg: the two styled Graphviz views"
+summary = "to_dot + layout: dot places the cards; the page draws them"
 [[component.interaction]]
 to = "dot"
-label = "dot -Tsvg"
+label = "dot -Tjson0"
 
 [[component]]
 name = "dot"
@@ -208,13 +214,13 @@ affects = ["design-model.toml"]
 
 [[decision]]
 id = "graphviz-delivery"
-title = "Render with the system dot binary (>= 2.42)"
+title = "Lay out with the system dot (>= 2.42); the page draws"
 status = "accepted"
 affects = ["dot"]
 
 [[decision]]
 id = "element-anchoring"
-title = "An SVG element id is its TargetRef string"
+title = "A drawn element's id is its TargetRef string"
 status = "accepted"
 affects = ["renderer"]
 
@@ -223,6 +229,12 @@ id = "adr-scope"
 title = "No ADR persistence; adr_ref is an authored pointer"
 status = "accepted"
 affects = ["design-model.toml"]
+
+[[decision]]
+id = "layout-persistence"
+title = "Keep dragged positions per browser, or in a version-controlled file?"
+status = "open"
+affects = ["foundry-studio"]
 
 [[decision]]
 id = "generate-direction"
@@ -450,7 +462,7 @@ summary = "a rendered view; derived, never authored"
 fields = [
   { name = "kind", type = "architecture | data-model" },
   { name = "dot", type = "str" },
-  { name = "svg", type = "str" },
+  { name = "layout", type = "dict" },
 ]
 
 [[entity]]

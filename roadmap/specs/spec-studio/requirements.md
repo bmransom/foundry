@@ -22,6 +22,8 @@ The model (`design-model.toml`) carries these same statements; the two must not 
   and a separate data-model view (entities with their field names), both derived from the
   design model.
 - AC-1.2 THE tool SHALL regenerate both views from the model and never hand-edit a diagram.
+- AC-1.3 WHEN the engineer drags a card, THE tool SHALL move it with its edges and keep the
+  arrangement until reset.
 
 ### US-2 Select and comment on any part
 - AC-2.1 WHEN the engineer selects a diagram element or a requirement, THE tool SHALL let
