@@ -113,6 +113,20 @@
           "created_at": "2026-12-05T19:34:10Z"
         }
       ]
+    },
+    {
+      "id": "c7",
+      "target": "field:StudioEvent.ts",
+      "body": "What is ts? We should have a mechanism for flagging obscure variable names like this?",
+      "status": "open",
+      "created_at": "2026-12-05T19:35:14Z",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "'ts' is the time the event happened (ISO-8601, UTC). I copied it from foundry's run ledger (RunEvent.ts in src/foundry/ledger.py) so the two logs share a shape. That's the reason, not a justification: it's an abbreviation and you had to ask.\nYes, it should be flagged automatically. My proposal is a name check on the model:\n- Split every name (components, entities, fields, relationship labels) into words, then flag a word that's a known abbreviation (ts→timestamp, cfg→config, ctx→context, msg→message, idx→index, mgr→manager, …) or is three letters or fewer with no vowel.\n- Don't flag a word the glossary defines, or one on a short allowlist (id, url, api, cli, ui, io, ok).\n- Flags appear as a fourth punch-list group, 'Names', with the suggested rename. They keep the feature from Ready until you rename the word or add it to the glossary with its source, which is foundry's existing naming rule.\n- It covers only this feature's own names. System names like RunEvent.ts still show in the System view; renaming those is a separate card.\nFor this field I'd rename StudioEvent.ts to 'time'. Shall I build the check (a new criterion under US-7) and do that rename?",
+          "created_at": "2026-12-05T19:35:42Z"
+        }
+      ]
     }
   ]
 }
