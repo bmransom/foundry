@@ -150,6 +150,11 @@
           "author": "engineer",
           "body": "yes",
           "created_at": "2026-12-05T19:42:32Z"
+        },
+        {
+          "author": "agent",
+          "body": "Done. (1) The field is now 'occurred_at' in the model, events.py and the Activity panel. Log lines written before the rename still read. (2) The name check is built (AC-7.7). It splits every name this feature defines into words and flags known abbreviations (ts, cfg, ctx, mgr, fmt, …) and short words with no vowel, unless the glossary defines them. Each flag shows in Problems under a new 'Names' group, with the suggested spelling and the name's path:line. Its first catch was a decision called 'fmt' in my own test fixture, now 'report-format'. This model has no flags now that ts is gone.",
+          "created_at": "2026-12-05T19:46:02Z"
         }
       ]
     },
