@@ -13,6 +13,22 @@ iterate the design, and once aligned **compiles the model to the foundry spec ma
 This supersedes the decision-card / "gut-check game" prototype (`foundry decide`); its
 glossary reader and stdlib server pattern carry forward.
 
+## Persona and journey
+
+The user is a **Principal Engineer designing a new feature** in a system they know well but
+not perfectly. They live in an IDE, think in dependencies and contracts, and need to hand an
+agent a spec it can build without guessing. Their journey, and what the studio owes them at
+each step:
+
+| Stage | Their question | The studio's answer |
+|---|---|---|
+| Orient | What exists around this area today, and who depends on what? | the system model in an explorer, quick open, find references |
+| Frame | What does this feature add, modify, and rely on? | a Changes view of the delta (A / M / U), decorations everywhere |
+| Shape | Is the design sound, and what does it put at risk? | diagram and source side by side, impact with its dependency path |
+| Decide and specify | Are the decisions made and every criterion traced? | an inspector per element: definition, relations, traces, decisions |
+| Review | What do reviewers want changed? | comment threads on elements, resolved in place |
+| Ready | What is left before an agent can build it? | a problems panel (F8) and a status bar with the count |
+
 ## Functional requirements
 
 The model (`design-model.toml`) carries these same statements; the two must not drift.
@@ -87,6 +103,22 @@ comments, and the Scenarios, never maintained by hand.
 - AC-7.5 WHEN the engineer runs foundry studio with --check, THE tool SHALL print the punch
   list and exit non-zero while it is not empty.
 - AC-7.6 WHEN the punch list is empty, THE tool SHALL show the feature as ready.
+
+### US-8 Work in a design IDE
+The studio behaves like the IDE the engineer already uses: a workbench, keyboard-first,
+with the model's source one keystroke from any element.
+- AC-8.1 THE tool SHALL lay out as a workbench: an activity bar, a side bar, tabbed editors
+  with breadcrumbs, an inspector, a bottom panel, and a status bar.
+- AC-8.2 WHEN the engineer presses Cmd+K, THE tool SHALL open a command palette that finds
+  any element or command by fuzzy name.
+- AC-8.3 WHEN the engineer selects an element, THE tool SHALL show its definition site,
+  relations, traced requirements, decisions, and comments in the inspector.
+- AC-8.4 WHEN the engineer goes to an element's definition, THE tool SHALL show the model
+  source at the element's line and offer to open it in their editor.
+- AC-8.5 WHEN an element is impacted, THE tool SHALL show the dependency path from it to the
+  change that impacts it.
+- AC-8.6 THE tool SHALL decorate every element in the explorer with its change (added,
+  modified, uses, impact), as a source-control view does.
 
 ## Non-functional requirements
 

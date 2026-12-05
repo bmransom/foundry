@@ -154,3 +154,31 @@ def test_editing_the_system_model_or_a_scenario_changes_the_version(tmp_path, st
     (tmp_path / "features" / "demo.feature").write_text("Feature: x\n  @AC-1.2\n  Scenario: y\n")
     v3 = json.loads(_get(base + "/api/version")[1])["version"]
     assert len({v1, v2, v3}) == 3
+
+
+@needs_dot
+def test_the_state_carries_definitions_and_impact_paths(tmp_path, studio):
+    from studio_delta_fixtures import write_delta
+    write_delta(tmp_path)
+    base = studio(tmp_path, "demo")
+    state = json.loads(_get(base + "/api/state")[1])
+    assert state["definitions"]["component:reporter"].startswith("roadmap/specs/demo/design-model.toml:")
+    assert state["definitions"]["component:core"].startswith("knowledge/architecture/design-model.toml:")
+    assert state["impact_paths"]["architecture"]["component:user"] == ["component:user", "component:cli", "component:core"]
+    assert state["files"] == {"model": "roadmap/specs/demo/design-model.toml",
+                              "base": "knowledge/architecture/design-model.toml"}
+
+
+def test_source_serves_only_the_model_and_its_base(tmp_path, studio):
+    from studio_delta_fixtures import DELTA, write_delta
+    write_delta(tmp_path)
+    (tmp_path / "secret.txt").write_text("no")
+    base = studio(tmp_path, "demo")
+    status, body = _get(base + "/api/source?path=roadmap/specs/demo/design-model.toml")
+    assert status == 200 and json.loads(body)["text"] == DELTA
+    for bad in ("secret.txt", "roadmap/specs/demo/../../../secret.txt", "/etc/hosts"):
+        try:
+            urllib.request.urlopen(base + "/api/source?path=" + bad, timeout=5)
+            raise AssertionError(f"served {bad}")
+        except urllib.error.HTTPError as e:
+            assert e.code == 404

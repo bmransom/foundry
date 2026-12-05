@@ -16,13 +16,17 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import threading
+from urllib.parse import parse_qs, urlsplit
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from foundry.studio.load import anchor_ids, load_model
 from foundry.studio.model import ModelError
+from foundry.studio.focus import impact_paths
+from foundry.studio.locate import definitions, model_files
 from foundry.studio.punch import evidence, punch_list
 from foundry.studio.render import RendererError, VIEW_KINDS, layout
 from foundry.studio.review import (
@@ -73,6 +77,27 @@ class Studio:
             return None
         return Path(os.path.normpath(self.dir / m.group(1))) if m else None
 
+    def _rel(self, path: Path) -> str:
+        return Path(os.path.relpath(path, self.repo_root)).as_posix()
+
+    def branch(self) -> str | None:
+        """The checked-out branch (a card is worked on `card/<id>`), for the status bar."""
+        try:
+            proc = subprocess.run(["git", "-C", str(self.repo_root), "rev-parse", "--abbrev-ref", "HEAD"],
+                                  capture_output=True, text=True, timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return proc.stdout.strip() or None if proc.returncode == 0 else None
+
+    def source(self, rel: str) -> str | None:
+        """The text of the feature's model or its base — nothing else is served."""
+        allowed = {self._rel(self.model_path): self.model_path}
+        base = self._base_path()
+        if base is not None:
+            allowed[self._rel(base)] = base
+        path = allowed.get(rel)
+        return path.read_text(encoding="utf-8") if path is not None and path.is_file() else None
+
     def _features_stamp(self) -> str:
         files = sorted((self.repo_root / "features").glob("*.feature"))
         return str(hash(tuple((f.name, self._stamp(f)) for f in files)))
@@ -103,6 +128,8 @@ class Studio:
             "title": self.feature, "summary": "", "views": {}, "toc": [], "anchors": [],
             "stories": [], "requirements": [], "decisions": [], "comments": [],
             "focus_views": {}, "has_focus": False, "punch": [], "evidence": {},
+            "definitions": {}, "impact_paths": {}, "files": {"model": self._rel(self.model_path), "base": None},
+            "branch": self.branch(), "repo_root": str(self.repo_root.resolve()),
         }
         try:
             comments = load_comments(self.dir)
@@ -121,6 +148,10 @@ class Studio:
             focus_views=views["focus"], has_focus=model.system is not None,
             punch=[asdict(i) for i in punch_list(model, self.model_path, self.repo_root)],
             evidence=evidence(model, self.repo_root),
+            definitions=definitions(model, self.model_path, self.repo_root),
+            impact_paths={kind: impact_paths(model, kind) for kind in VIEW_KINDS},
+            files={"model": self._rel(self.model_path),
+                   "base": self._rel(model_files(model, self.model_path)[1]) if model.base else None},
             toc=[asdict(s) for s in toc(model)], anchors=sorted(anchor_ids(model)),
             stories=[asdict(s) for s in model.stories],
             requirements=[asdict(r) for r in model.requirements],
@@ -168,6 +199,12 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
                 return self._json(200, {"version": studio.version()})
             if path == "/api/state":
                 return self._json(200, studio.state())
+            if path == "/api/source":
+                rel = parse_qs(urlsplit(self.path).query).get("path", [""])[0]
+                text = studio.source(rel)
+                if text is None:
+                    return self._json(404, {"error": f"not a model file of this feature: {rel}"})
+                return self._json(200, {"path": rel, "text": text})
             self._json(404, {"error": f"no route {path}"})
 
         def do_POST(self):

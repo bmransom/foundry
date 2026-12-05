@@ -40,6 +40,10 @@ title = "Focus on a feature"
 id = "US-7"
 title = "Know what's left"
 
+[[story]]
+id = "US-8"
+title = "Work in a design IDE"
+
 [[requirement]]
 id = "AC-1.1"
 kind = "functional"
@@ -201,6 +205,42 @@ id = "AC-7.6"
 kind = "functional"
 story = "US-7"
 statement = "WHEN the punch list is empty, THE tool SHALL show the feature as ready."
+
+[[requirement]]
+id = "AC-8.1"
+kind = "functional"
+story = "US-8"
+statement = "THE tool SHALL lay out as a workbench: an activity bar, a side bar, tabbed editors with breadcrumbs, an inspector, a bottom panel, and a status bar."
+
+[[requirement]]
+id = "AC-8.2"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer presses Cmd+K, THE tool SHALL open a command palette that finds any element or command by fuzzy name."
+
+[[requirement]]
+id = "AC-8.3"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer selects an element, THE tool SHALL show its definition site, relations, traced requirements, decisions, and comments in the inspector."
+
+[[requirement]]
+id = "AC-8.4"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer goes to an element's definition, THE tool SHALL show the model source at the element's line and offer to open it in their editor."
+
+[[requirement]]
+id = "AC-8.5"
+kind = "functional"
+story = "US-8"
+statement = "WHEN an element is impacted, THE tool SHALL show the dependency path from it to the change that impacts it."
+
+[[requirement]]
+id = "AC-8.6"
+kind = "functional"
+story = "US-8"
+statement = "THE tool SHALL decorate every element in the explorer with its change (added, modified, uses, impact), as a source-control view does."
 
 [[requirement]]
 id = "NFR-1"
