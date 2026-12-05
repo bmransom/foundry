@@ -77,6 +77,9 @@ def _save(feature_dir: Path | str, comments: list[Comment]) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".design-comments.", suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
+    umask = os.umask(0)
+    os.umask(umask)
+    os.chmod(tmp, 0o666 & ~umask)  # mkstemp makes it owner-only; a repo file is not
     os.replace(tmp, path)
 
 

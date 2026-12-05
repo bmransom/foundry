@@ -1,0 +1,46 @@
+{
+  "comments": [
+    {
+      "id": "c1",
+      "target": "component:gate-suite",
+      "body": "What is the gate-suite?",
+      "status": "open",
+      "created_at": "2026-12-05T05:48:01Z",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "foundry's quick check (`foundry gate`, src/foundry/gate/). Every push runs it, via the pre-push hook and CI. It checks the board table in roadmap/ROADMAP.md, lints prose, and checks the knowledge base, then runs the repo's gate commands: scripts/check-fast.sh, the shell tests plus pytest. Its last line is `gate: PASS` or `gate: FAIL`. It's marked Impact here because this feature changes the knowledge base, which the gate checks. I've expanded its summary in the system model.",
+          "created_at": "2026-12-05T05:49:44Z"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "target": "component:materializer",
+      "body": "What is the materializer?",
+      "status": "open",
+      "created_at": "2026-12-05T05:48:17Z",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "It writes foundry's setup into another repo (src/foundry/materializer/). `foundry bootstrap` runs an interview, then copies and fills the templates. `foundry update` re-syncs a bootstrapped repo, running numbered migrations (migrations/m002–m006) when a convention changes. This feature doesn't touch it; it's context, called by the cli. I've expanded its summary in the system model.",
+          "created_at": "2026-12-05T05:49:44Z"
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "target": "component:punch-list",
+      "body": "What does punch list mean?",
+      "status": "open",
+      "created_at": "2026-12-05T05:48:36Z",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "A builder's term: the list of what must be finished before handover. Here it's what's left before an agent can build this feature: open decisions, open comments, and acceptance criteria that no Scenario checks yet (a Scenario checks one by carrying its id as a tag, e.g. @AC-7.2). It's derived, never written by hand, and shows in the Problems panel (F8 steps through it) and in `foundry studio spec-studio --check`. I've put that in its summary.",
+          "created_at": "2026-12-05T05:49:44Z"
+        }
+      ]
+    }
+  ]
+}

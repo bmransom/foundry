@@ -84,3 +84,12 @@ def test_a_comment_whose_element_vanished_is_orphaned_not_dropped(tmp_path):
     comments = load_comments(path.parent)
     assert [c.id for c in comments] == ["c1"]
     assert orphaned_ids(comments, model) == {"c1"}
+
+
+def test_the_comments_file_is_readable_like_any_repo_file(feature):
+    import os
+    import stat
+    feature_dir, model = feature
+    post_comment(feature_dir, model, "entity:User", "?")
+    mode = stat.S_IMODE(os.stat(comments_path(feature_dir)).st_mode)
+    assert mode & 0o044, f"group/other cannot read it (mode {oct(mode)})"

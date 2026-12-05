@@ -328,7 +328,7 @@ summary = "anchored comment threads"
 [[component]]
 name = "punch-list"
 kind = "module"
-summary = "derives what is left: open decisions, open comments, unchecked criteria, in that order"
+summary = "the punch list (a builder's term: what must be finished before handover) — what is left before an agent can build the feature: open decisions, open comments, criteria no Scenario checks; shown as Problems and by foundry studio --check"
 [[component.interaction]]
 to = "design-comments.json"
 label = "open threads"
