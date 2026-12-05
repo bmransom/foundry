@@ -114,7 +114,7 @@
       "id": "c6",
       "target": "decision:spec-feasibility",
       "body": "How do you decide whether a spec is gate-passing? What does that mean?",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T19:33:54Z",
       "thread": [
         {
@@ -135,6 +135,16 @@
           "author": "agent",
           "body": "'ts' is the time the event happened (ISO-8601, UTC). I copied it from foundry's run ledger (RunEvent.ts in src/foundry/ledger.py) so the two logs share a shape. That's the reason, not a justification: it's an abbreviation and you had to ask.\nYes, it should be flagged automatically. My proposal is a name check on the model:\n- Split every name (components, entities, fields, relationship labels) into words, then flag a word that's a known abbreviation (ts→timestamp, cfg→config, ctx→context, msg→message, idx→index, mgr→manager, …) or is three letters or fewer with no vowel.\n- Don't flag a word the glossary defines, or one on a short allowlist (id, url, api, cli, ui, io, ok).\n- Flags appear as a fourth punch-list group, 'Names', with the suggested rename. They keep the feature from Ready until you rename the word or add it to the glossary with its source, which is foundry's existing naming rule.\n- It covers only this feature's own names. System names like RunEvent.ts still show in the System view; renaming those is a separate card.\nFor this field I'd rename StudioEvent.ts to 'time'. Shall I build the check (a new criterion under US-7) and do that rename?",
           "created_at": "2026-12-05T19:35:42Z"
+        },
+        {
+          "author": "engineer",
+          "body": "time is still vague. What does the time represent?",
+          "created_at": "2026-12-05T19:41:59Z"
+        },
+        {
+          "author": "agent",
+          "body": "It's the moment the action happened: when you posted, replied, resolved or reopened, when the model reloaded, or when your selection settled. The server writes the event in the same request that does the action, so 'happened' and 'written down' are the same instant (UTC, to the second).\nThe name I'd use is 'occurred_at': it says when, and what. It's the domain-event convention from DDD (Vaughn Vernon's 'occurredOn'). CloudEvents, the CNCF event standard, calls the same field 'time' but has to define it as 'when the occurrence happened', which is your point exactly.\nShall I rename StudioEvent.ts to occurred_at (model, events.py, the Activity panel, tests) and build the name check that would have caught 'ts'?",
+          "created_at": "2026-12-05T19:42:15Z"
         }
       ]
     },
@@ -142,7 +152,7 @@
       "id": "c8",
       "target": "entity:Graph",
       "body": "Is the graph really just for rendering, or is it for managing state on the backend as well for agent analysis?",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T19:35:56Z",
       "thread": [
         {
