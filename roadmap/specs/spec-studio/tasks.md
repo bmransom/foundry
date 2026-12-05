@@ -52,10 +52,14 @@ T5 retires the rest.
   the row on each card; a scripted browser check selects one copy and sees all highlighted.*
 
 ## Wave 2c — know what's left (US-7)
-- **T3e** `punch_list` + the "N left" line and **Next** walk-through; tag
-  `features/studio.feature` Scenarios with the criteria they check. *Gate: pytest — each
-  item kind appears in order and disappears when resolved; an untagged criterion is
-  listed; a scripted browser check walks Next to "Ready".*
+- **T3e** `punch_list` with `path:line` locations, and `foundry studio <feature> --check`
+  (`--json`, exit 1 while items remain); tag `features/studio.feature` Scenarios with the
+  criteria they check. *Gate: pytest — each item kind appears in order and disappears
+  when resolved; an untagged criterion is listed with its requirements.md line; `--check`
+  exits 1, then 0 once the list is empty.*
+- **T3f** The **Punch list** tab (grouped, counts, rows link to the canvas, `N` /
+  `Shift+N`, Scenario stub to copy) and the outline's "N left" / "Ready" line. *Gate: a
+  scripted browser check steps through every item with `N` and lands on "Ready".*
 
 ## Wave 3 — compile to spec
 - **T4** Settle open questions 1–2, then `generate_specs(model) -> SpecBundle`,

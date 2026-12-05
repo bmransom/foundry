@@ -70,16 +70,21 @@ just what the feature touches.
   tool SHALL reject it.
 
 ### US-7 Know what's left
-While building, the engineer asks one question: am I done, and if not, what's next? The
-**punch list** answers it: derived from the model, the comments, and the Scenarios, never
-maintained by hand, worked one item at a time.
+While building, the engineer needs everything still open in one place — decisions,
+comments, criteria nothing checks yet — and a fast way to step through it, in the studio
+and in the terminal. The **punch list** is that place: derived from the model, the
+comments, and the Scenarios, never maintained by hand.
 - AC-7.1 THE tool SHALL derive the feature's punch list from its open decisions, its open
   comments, and the acceptance criteria no Scenario checks.
 - AC-7.2 WHEN a Scenario in features/ is tagged with an acceptance criterion's id, THE tool
   SHALL count that criterion as checked.
-- AC-7.3 WHEN the engineer presses Next, THE tool SHALL focus the canvas on the next
-  punch-list item and show only the action it needs.
-- AC-7.4 WHEN the punch list is empty, THE tool SHALL show the feature as ready.
+- AC-7.3 THE tool SHALL list the punch list grouped by kind, each item linking to its
+  element and its source location.
+- AC-7.4 WHEN the engineer presses N, THE tool SHALL move the canvas to the next punch-list
+  item.
+- AC-7.5 WHEN the engineer runs foundry studio with --check, THE tool SHALL print the punch
+  list and exit non-zero while it is not empty.
+- AC-7.6 WHEN the punch list is empty, THE tool SHALL show the feature as ready.
 
 ## Non-functional requirements
 

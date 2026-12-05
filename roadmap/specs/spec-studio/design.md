@@ -107,7 +107,9 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
   aligned `DesignModel`.
 - **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `check`), `target` (an
-  element id), `reason` (one line). Derived, never authored.
+  element id), `reason` (one line), `location` (`path:line` of its source — the decision
+  in `design-model.toml`, the comment in `design-comments.json`, the criterion in
+  `requirements.md`). Derived, never authored.
 - **`ModelError`** — a `design-model.toml` violation, naming the file and the element.
   **`RendererError`** — `dot` missing, too old, or failing, naming the install command.
   **`CommentError`** — a rejected review action: unknown target or comment, empty body, bad
@@ -170,8 +172,11 @@ same string:
 - **`punch_list(model, comments, scenarios_dir) -> list[PunchItem]`** — what is left, in
   order: open decisions (they unblock the design), open comments, then acceptance criteria
   no Scenario checks, in `build_order` of the elements they touch. A criterion is checked
-  when a `features/*.feature` Scenario carries its id as a tag (`@AC-7.1`). Scoped to the
-  focus set for a feature delta.
+  when a `features/*.feature` Scenario carries its id as a tag (`@AC-7.1`); the checking
+  Scenario's `path:line` is its evidence. Scoped to the focus set for a feature delta.
+- **CLI:** `foundry studio <feature> --check` prints the punch list grouped by kind, one
+  `path:line  kind  target  reason` line per item, and exits 1 while it is not empty;
+  `--json` emits the same items for agents and CI.
 - **`vocabulary_flags(model, terms) -> list[VocabularyFlag]`** — a backticked term in a
   statement or summary absent from the glossary; `terms` from the prototype's
   `glossary_terms`, moved into the studio.
@@ -309,11 +314,13 @@ guidance (restraint, one accent, a small type scale). Kept only what fits a dens
   compact gutters.
 - Motion only on user action (120ms ease-out), off under `prefers-reduced-motion`; WCAG AA
   contrast in both themes; a collapsed pane keeps a 40px rail so nothing shifts.
-- **What's left** answers one question — am I done, and if not, what's next? — with one
-  number and one button: the top of the outline reads "4 left" and **Next** (`N`) moves the
-  canvas to the next punch-list item and shows only the action it needs (decide, resolve,
-  add a check). Nothing else asks for attention; when the list is empty the line reads
-  "Ready" and the canvas is quiet.
+- **What's left** is a Problems panel, because this is a builder's tool: the right pane's
+  **Punch list** tab shows every open item at once, grouped (Decisions, Comments,
+  Unchecked criteria) with counts, each row its element id, reason, and `path:line`;
+  clicking a row moves the canvas to it, and `N` / `Shift+N` step forward and back (the
+  editor's F8). A checked criterion links its Scenario; an unchecked one offers a copyable
+  Scenario stub carrying its `@AC` tag. The outline's top line carries the total ("7
+  left", or "Ready"), and the terminal gets the same list (`--check`).
 
 Rejected as fitting marketing pages, not a review tool: web fonts (a local tool must not
 fetch them), Anthropic's warm brand palette (cream + serif is a listed generated look, and
@@ -396,6 +403,7 @@ glossary rows, and the prototype ADR `knowledge/decisions/surface.md`.
   {"topic": "surface", "question": "Who folds a merged feature's delta into the system model: the agent by hand in the merging PR, or a `foundry studio --fold` command?"},
   {"topic": "invariant", "question": "Ids are names, so renaming a system element breaks every feature that touches it (loudly). Add renamed_from aliases, or accept the break?"},
   {"topic": "surface", "question": "A criterion is checked when a features/ Scenario carries its id as a tag; should a pytest that names the id count too?"},
+  {"topic": "invariant", "question": "Should a card's Done (or foundry gate) require an empty punch list — `foundry studio <feature> --check` as a gate?"},
   {"topic": "surface", "question": "Should the punch list also flag modified components the branch has not changed yet? It needs a source-path mapping per component (the conformance work)."}
 ]}
 ```

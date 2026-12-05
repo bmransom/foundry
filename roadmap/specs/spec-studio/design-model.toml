@@ -175,10 +175,22 @@ statement = "WHEN a Scenario in features/ is tagged with an acceptance criterion
 id = "AC-7.3"
 kind = "functional"
 story = "US-7"
-statement = "WHEN the engineer presses Next, THE tool SHALL focus the canvas on the next punch-list item and show only the action it needs."
+statement = "THE tool SHALL list the punch list grouped by kind, each item linking to its element and its source location."
 
 [[requirement]]
 id = "AC-7.4"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer presses N, THE tool SHALL move the canvas to the next punch-list item."
+
+[[requirement]]
+id = "AC-7.5"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer runs foundry studio with --check, THE tool SHALL print the punch list and exit non-zero while it is not empty."
+
+[[requirement]]
+id = "AC-7.6"
 kind = "functional"
 story = "US-7"
 statement = "WHEN the punch list is empty, THE tool SHALL show the feature as ready."
@@ -287,6 +299,9 @@ label = "edits"
 [[component.interaction]]
 to = "system-model"
 label = "folds the delta in at merge"
+[[component.interaction]]
+to = "punch-list"
+label = "--check --json"
 
 [[component]]
 name = "punch-list"
@@ -400,6 +415,18 @@ id = "affects-by-id"
 title = "A decision's affects names element ids in either view (components, entities, fields)"
 status = "accepted"
 affects = ["design-model.toml"]
+
+[[decision]]
+id = "punch-list-panel"
+title = "The punch list is a Problems-style panel: the whole list grouped with file:line, N / Shift+N to step, the same list from foundry studio --check"
+status = "accepted"
+affects = ["punch-list"]
+
+[[decision]]
+id = "gate-on-punch-list"
+title = "Should a card's Done (or foundry gate) require an empty punch list?"
+status = "open"
+affects = ["punch-list"]
 
 [[decision]]
 id = "ac-evidence"
@@ -635,6 +662,7 @@ fields = [
   { name = "kind", type = "decide | resolve | check" },
   { name = "target", type = "element id" },
   { name = "reason", type = "str" },
+  { name = "location", type = "file:line", optional = true },
 ]
 
 [[entity]]
