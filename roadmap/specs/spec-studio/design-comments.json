@@ -99,6 +99,20 @@
           "created_at": "2026-12-05T19:33:36Z"
         }
       ]
+    },
+    {
+      "id": "c6",
+      "target": "decision:spec-feasibility",
+      "body": "How do you decide whether a spec is gate-passing? What does that mean?",
+      "status": "open",
+      "created_at": "2026-12-05T19:33:54Z",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "It means passing the spec stage's gate in the foundry lifecycle. A reviewer, normally an agent with no prior context, reads requirements.md, design.md and tasks.md against the spec rubric ('foundry rubric spec') and ends with exactly one line: 'SPEC_REVIEW: CLEAN' or 'SPEC_REVIEW: FINDINGS'. A finding blocks when it breaks the contract: a missing Public surface or Invariants section, a criterion that isn't EARS, a name that isn't in the glossary or has no provenance, a broken path:line reference, or a contradiction. 'foundry run' won't move from spec to plan until the review is CLEAN, and the deterministic 'foundry gate' (prose lint and so on) has to pass as well.\nSo the question is: if we generate the three files from design-model.toml alone, would that review come back CLEAN? Today it wouldn't. The model has no invariants, interfaces, metrics or tasks, so the generated design.md would miss required sections. We either add those tables to the model, or keep hand-written sections, which is option (B) on c5. I've reworded this decision's title so it says that.",
+          "created_at": "2026-12-05T19:34:10Z"
+        }
+      ]
     }
   ]
 }

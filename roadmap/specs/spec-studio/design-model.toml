@@ -539,7 +539,7 @@ affects = ["component:spec-generator"]
 
 [[decision]]
 id = "spec-feasibility"
-title = "Can the model alone yield a gate-passing spec?"
+title = "Can a spec generated from the model alone pass the spec review (SPEC_REVIEW: CLEAN), or do people add sections by hand?"
 status = "open"
 affects = ["component:spec-generator"]
 
