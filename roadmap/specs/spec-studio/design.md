@@ -119,9 +119,11 @@ same string:
   `kind`), a labelled edge per interaction, and per decision a small marker labelled with
   its id, ranked beside its first affected component, with a dotted id-less edge to each
   affected component. Data-model: an HTML-table node per entity — a header row, then one
-  `name  type` row per field (`?` marks optional), each field cell carrying `ID` +
-  `TOOLTIP` — and a labelled edge per relationship (arrowhead by `kind`). Colors come only
-  from `DIAGRAM_PALETTE`, which the page re-maps to its theme tokens.
+  `name | type` row per field (`?` marks optional), the name cell carrying `ID` +
+  `TOOLTIP`; the right-aligned type cell carries the port and the id `<field id>~type`,
+  which the page treats as the field — and a labelled edge per relationship (arrowhead by
+  `kind`). Colors come only from `DIAGRAM_PALETTE`, which the page re-maps to its theme
+  tokens; an open decision draws dashed, a superseded one struck through.
 - **`render_svg(dot) -> str`** — run `dot -Tsvg`; strip Graphviz's `a_` prefix from
   element ids; raise `RendererError` when `dot` is missing, older than 2.42, or fails.
 - **`post_comment(feature_dir, model, target, body) -> Comment`**, **`reply(feature_dir,
@@ -227,25 +229,33 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
 
 ## UI style
 
-The studio is a quiet working tool: the diagram is the one bold element. Rules, from
-Anthropic's `frontend-design` skill and OpenAI's GPT-5.x frontend guidance (both read
-2026-12-04), keeping only what fits a dense tool:
+A drafting table: the diagram is the white sheet in the middle; the outline and the review
+thread are tinted side panes. Sources, read 2026-12-04: Anthropic's `artifact-design` and
+`frontend-design` skills and the `theme-factory` slate themes; Astro UXDS (status by color
+*and* shape, cool slate neutrals, a distinct focus color); OpenAI's GPT-5.x frontend
+guidance (restraint, one accent, a small type scale). Kept only what fits a dense tool:
 
-- Color tokens on `:root` with a dark override; one neutral base (zinc), one accent for
-  selection and the primary action, amber only for open state. Diagrams use
-  `DIAGRAM_PALETTE` re-mapped to `--d-*` tokens, so they follow the theme.
-- System font stack, monospace only for element ids; 12 / 13 / 14 px, weights 400 / 600;
-  sentence case, no all-caps labels, letter spacing 0.
-- A 4px spacing grid; panes separated by 1px rules, never cards; radius 6px.
-- Workspace (center), navigation (left), inspector (right); each pane scrolls on its own;
-  a collapsed pane keeps a 40px rail so nothing shifts.
-- Motion only on user action (150ms ease-out), off under `prefers-reduced-motion`; visible
-  `:focus-visible` rings; WCAG AA contrast in both themes.
-- At most two actions per thread (Reply, Resolve); the reply box opens on demand.
+- Tokens on `:root`, a system-dark block and a `?theme=` / `data-theme` override. Cool
+  slate neutrals; one deep-blue accent for selection and the primary action; amber only
+  for open review state, always paired with a shape (a numbered pin, a dot); a focus ring
+  in its own hue.
+- Diagrams carry no hue: `DIAGRAM_PALETTE` is neutral and re-mapped to `--d-*` tokens, so
+  they follow the theme. Decision state is form (dashed = open, solid = accepted, struck =
+  superseded). The page draws selection and amber open-comment pins on top.
+- System sans 12 / 13 / 14 / 18 px, weights 400 / 600, sentence case; monospace only for
+  real identifiers (element ids, field types, the model path); tabular numerals for
+  counts and times. EARS keywords set apart in requirement statements.
+- One 1px rule between panes and none inside them — spacing and tint separate content
+  (hairline rules everywhere is a listed tell of generated design). A segmented control
+  switches views; threads are tinted blocks, not cards; radius 6px; a 4px grid with 12px
+  compact gutters.
+- Motion only on user action (120ms ease-out), off under `prefers-reduced-motion`; WCAG AA
+  contrast in both themes; a collapsed pane keeps a 40px rail so nothing shifts.
 
-Rejected as fitting marketing pages, not a review tool: distinctive web fonts (a local
-tool must not fetch them), atmospheric backgrounds, and load animations (live reload would
-replay them).
+Rejected as fitting marketing pages, not a review tool: web fonts (a local tool must not
+fetch them), Anthropic's warm brand palette (cream + serif is a listed generated look, and
+the brand is not this tool's), atmospheric backgrounds, and load animations (live reload
+would replay them).
 
 ## Metrics
 

@@ -26,36 +26,37 @@ VIEW_KINDS = {
     "data-model": ("entity", "field", "relationship"),
 }
 
-# Neutral zinc palette: ink + gray lines; amber only where attention is owed (an open
-# decision); the UI owns the accent for selection. Kind is carried by shape, not color.
-# These exact values are the light theme; page.html re-maps each to a CSS token, so the
-# diagrams follow dark mode (DIAGRAM_PALETTE is that contract).
+# Slate palette (Astro UXDS-style cool neutrals): ink + gray-blue lines, no hue in the
+# diagram itself. State is carried by form (dashed = open decision); the page draws
+# selection and open-comment pins on top in its own tokens. These exact values are the
+# light theme; page.html re-maps each to a `--d-<name>` token, so the diagrams follow dark
+# mode (DIAGRAM_PALETTE is that contract).
 _FONT = "Helvetica,Arial,sans-serif"
-_INK = "#18181b"
-_MUTED = "#71717a"
-_LINE = "#a1a1aa"
-_BORDER = "#d4d4d8"
-_SOFT = "#f4f4f5"
+_MONO = "Menlo,Consolas,DejaVu Sans Mono,monospace"
+TYPE_CELL = "~type"  # suffix of a field's type-cell id; the page treats it as the field
+_INK = "#24272b"
+_MUTED = "#5a6069"
+_LINE = "#9aa4b1"
+_BORDER = "#c9d0d9"
+_SOFT = "#f3f5f8"
 _PAPER = "#ffffff"
-_CLUSTER_FILL = "#fafafa"
-_CLUSTER_LINE = "#e4e4e7"
-_AMBER_FILL, _AMBER, _AMBER_TEXT = "#fef3c7", "#d97706", "#92400e"
+_CLUSTER_FILL = "#f8f9fb"
+_CLUSTER_LINE = "#e1e6ec"
 DIAGRAM_PALETTE = {
     "ink": _INK, "muted": _MUTED, "line": _LINE, "border": _BORDER, "soft": _SOFT, "paper": _PAPER,
     "cluster-fill": _CLUSTER_FILL, "cluster-line": _CLUSTER_LINE,
-    "amber-fill": _AMBER_FILL, "amber": _AMBER, "amber-text": _AMBER_TEXT,
 }
 
 # component kind -> node attributes
 _COMPONENT_STYLE = {
-    "service": f'shape=box, style="rounded,filled", fillcolor="{_SOFT}", color="{_LINE}", penwidth=1.6',
+    "service": f'shape=box, style="rounded,filled", fillcolor="{_SOFT}", color="{_LINE}", penwidth=1.4',
     "module": f'shape=box, style="rounded,filled", fillcolor="{_PAPER}", color="{_LINE}"',
     "store": f'shape=cylinder, style="filled", fillcolor="{_PAPER}", color="{_LINE}"',
     "external": f'shape=box, style="rounded,dashed,filled", fillcolor="{_PAPER}", color="{_LINE}"',
 }
-# decision status -> (fill, border, text)
+# decision status -> (fill, border, text); open also draws dashed (see _decision_node)
 _DECISION_STYLE = {
-    "open": (_AMBER_FILL, _AMBER, _AMBER_TEXT),
+    "open": (_PAPER, _MUTED, _INK),
     "accepted": (_SOFT, _BORDER, _MUTED),
     "superseded": (_PAPER, _CLUSTER_LINE, _LINE),
 }
@@ -83,11 +84,11 @@ def _h(text: str) -> str:
 def _graph_header(name: str) -> list[str]:
     return [
         f"digraph {_q(name)} {{",
-        f'  graph [rankdir=LR, bgcolor="transparent", pad=0.3, nodesep=0.3, ranksep=0.55, '
+        f'  graph [rankdir=LR, bgcolor="transparent", pad=0.35, nodesep=0.4, ranksep=0.55, '
         f'fontname="{_FONT}", fontsize=11, fontcolor="{_MUTED}", labeljust=l]',
-        f'  node [fontname="{_FONT}", fontsize=11, fontcolor="{_INK}", penwidth=1.2, margin="0.16,0.07"]',
+        f'  node [fontname="{_FONT}", fontsize=11, fontcolor="{_INK}", penwidth=1.0, margin="0.16,0.08"]',
         f'  edge [fontname="{_FONT}", fontsize=9, fontcolor="{_MUTED}", color="{_LINE}", '
-        f"arrowsize=0.65, penwidth=1.0]",
+        f"arrowsize=0.6, penwidth=1.0]",
     ]
 
 
@@ -148,9 +149,13 @@ def _architecture(m: DesignModel) -> str:
 
 
 def _decision_node(d) -> str:
+    """State in form, not color: an open decision is dashed, an accepted one solid, a
+    superseded one struck through."""
     fill, border, text = _DECISION_STYLE.get(d.status, _DECISION_STYLE["open"])
     node = f"decision:{d.id}"
-    return (f"  {_q(node)} [id={_q(node)}, label={_q(d.id)}, shape=box, style=\"rounded,filled\", "
+    style = "rounded,dashed,filled" if d.status == "open" else "rounded,filled"
+    label = f"<<S>{_h(d.id)}</S>>" if d.status == "superseded" else _q(d.id)
+    return (f"  {_q(node)} [id={_q(node)}, label={label}, shape=box, style={_q(style)}, "
             f"fillcolor={_q(fill)}, color={_q(border)}, fontcolor={_q(text)}, fontsize=9, "
             f'height=0.22, margin="0.08,0.02", tooltip={_q(f"{d.status}: {d.title}")}]')
 
@@ -160,14 +165,15 @@ def _data_model(m: DesignModel) -> str:
     out.append("  node [shape=plain]")
 
     def entity_lines(e) -> list[str]:
-        rows = [f'<TR><TD BGCOLOR="{_SOFT}" ALIGN="LEFT" CELLPADDING="6"><B>{_h(e.name)}</B></TD></TR>']
+        rows = [f'<TR><TD COLSPAN="2" BGCOLOR="{_SOFT}" ALIGN="LEFT" CELLPADDING="6"><B>{_h(e.name)}</B></TD></TR>']
         for f in e.fields:
             mark = "?" if f.optional else ""
             fid = f"field:{e.name}.{f.name}"
+            tip = _h(f"{f.name}{mark}: {f.type}")
             rows.append(
-                f'<TR><TD ALIGN="LEFT" PORT="{_h(f.name)}" ID="{_h(fid)}" '
-                f'TOOLTIP="{_h(f"{f.name}{mark}: {f.type}")}">'
-                f'{_h(f.name + mark)}  <FONT COLOR="{_MUTED}" POINT-SIZE="10">{_h(f.type)}</FONT></TD></TR>')
+                f'<TR><TD ALIGN="LEFT" ID="{_h(fid)}" TOOLTIP="{tip}">{_h(f.name + mark)}</TD>'
+                f'<TD ALIGN="RIGHT" PORT="{_h(f.name)}" ID="{_h(fid)}{TYPE_CELL}" TOOLTIP="{tip}">'
+                f'<FONT FACE="{_MONO}" POINT-SIZE="9" COLOR="{_MUTED}">{_h(f.type)}</FONT></TD></TR>')
         table = ('<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" '
                  f'COLOR="{_BORDER}" BGCOLOR="{_PAPER}">{"".join(rows)}</TABLE>>')
         return [f"  {_q(e.name)} [id={_q(f'entity:{e.name}')}, label={table}, tooltip={_q(e.summary)}]"]

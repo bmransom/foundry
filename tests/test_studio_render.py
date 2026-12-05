@@ -115,3 +115,19 @@ def test_a_decision_marker_shares_its_component_column(tmp_path):
     dot = to_dot(load_model(write_model(tmp_path)), "architecture")
     assert '{ rank=same; "decision:d1"; "api" }' in dot
     assert 'label="d1"' in dot, "the marker is labelled with the decision id, not its title"
+
+
+def test_decision_state_is_carried_by_form(tmp_path):
+    base = write_model(tmp_path).read_text()
+    open_dot = to_dot(load_model(write_model(tmp_path, base)), "architecture")
+    assert 'style="rounded,dashed,filled"' in open_dot
+    gone = base.replace('status = "open"', 'status = "superseded"')
+    assert "<S>d1</S>" in to_dot(load_model(write_model(tmp_path, gone)), "architecture")
+
+
+@needs_dot
+def test_a_field_type_cell_maps_back_to_its_field(tmp_path):
+    from foundry.studio.render import TYPE_CELL
+    svg = render_svg(to_dot(load_model(write_model(tmp_path)), "data-model"))
+    ids = {el.get("id") for el in ET.fromstring(svg).iter() if el.get("id")}
+    assert {"field:User.email", f"field:User.email{TYPE_CELL}"} <= ids
