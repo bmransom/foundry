@@ -47,7 +47,7 @@ Structs first — the design model is the spine; views, comments, and the spec b
 from it. All structs are frozen dataclasses. A **name** (story/requirement/decision id,
 component, entity, field, relationship label) is non-empty and contains no whitespace.
 
-- **`DesignModel`** — `feature` (the spec directory name), `title`, `summary`, `stories`
+- **`DesignModel`** — `feature` (equals the spec directory name), `title`, `summary`, `stories`
   (list of `Story`), `requirements` (list of `Requirement`), `components` (list of
   `Component`), `entities` (list of `Entity`), `decisions` (list of `Decision`).
 - **`Story`** — `id` (`US-<n>`, unique), `title`.
@@ -107,7 +107,8 @@ same string:
 
 **Interfaces**
 
-- **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`.
+- **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`;
+  a `feature` that differs from the file's directory name is a `ModelError`.
 - **`anchor_ids(model) -> set[str]`** — every element id; the comment-anchor universe.
 - **`to_dot(model, kind) -> str`** — the Graphviz source for one view. Architecture: a box
   per component (shape by `kind`), a labelled edge per interaction, a `note` per decision

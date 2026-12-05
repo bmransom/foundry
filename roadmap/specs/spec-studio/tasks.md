@@ -3,8 +3,8 @@
 # spec-studio — tasks
 
 Waves ordered; each task is TDD (its test lands red first) and names its gate. New code
-lives in `src/foundry/studio/`; reuse the prototype's ADR/glossary pieces, retire its
-card/game surfaces.
+lives in `src/foundry/studio/`; reuse the prototype's `glossary_terms` and server pattern;
+T5 retires the rest.
 
 ## Wave 0 — settle the source + a sample
 - **T0** Record the source, renderer, anchoring, and name decisions (design.md
@@ -13,9 +13,14 @@ card/game surfaces.
 
 ## Wave 1 — model + the two views
 - **T1** `studio/model.py` (structs + `ModelError`) and `studio/load.py` (`load_model`,
-  `anchor_ids`): unknown keys, dangling references, duplicate names, bad enums, and
-  non-EARS functional requirements each raise `ModelError`. *Gate: pytest — loads the
-  sample; each seeded defect fails.*
+  `anchor_ids`). Each rule in design.md §Public surface and §Wire formats gets a seeded
+  defect that must raise `ModelError`: unknown key, missing required key, empty or
+  whitespace name, duplicate name in scope, element-id collision, dangling reference, bad
+  enum, story/category wrong for the kind, a story id off `US-<n>`, a non-EARS or
+  `SHALL be able to` functional statement, and a `feature` that differs from the directory
+  name. A drift test asserts each `AC-` line in `requirements.md` matches the model's
+  statement. *Gate: pytest — loads the sample; every seeded defect fails; the drift test
+  fails on an edited statement.*
 - **T2** `studio/render.py`: `to_dot` for both views — architecture (components +
   interactions + decisions) and data-model (entities + **field names** + relationships),
   per design.md §Interfaces — and `render_svg` (system `dot` ≥ 2.42, `a_` prefix stripped,
