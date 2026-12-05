@@ -291,49 +291,27 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
 
 ## UI style
 
-A drafting table: the diagram is the white sheet in the middle; the outline and the review
-thread are tinted side panes. Sources, read 2026-12-04: Anthropic's `artifact-design` and
-`frontend-design` skills and the `theme-factory` slate themes; Astro UXDS (status by color
-*and* shape, cool slate neutrals, a distinct focus color); OpenAI's GPT-5.x frontend
-guidance (restraint, one accent, a small type scale). Kept only what fits a dense tool:
+A **design IDE** for a Principal Engineer (requirements.md §Persona and journey). It borrows
+the workbench the engineer already lives in, so nothing needs learning:
 
-- Tokens on `:root`, a system-dark block and a `?theme=` / `data-theme` override. Cool
-  slate neutrals; one deep-blue accent for selection and the primary action; amber only
-  for open review state, always paired with a shape (a numbered pin, a dot); a focus ring
-  in its own hue.
-- The canvas is the workspace: white cards on a faint dot grid, smooth curved edges,
-  controls floating over it (view switcher top-left; zoom, fit, reset bottom-right). Drag a
-  card to move it, drag the background or scroll to pan, pinch or ⌘-scroll to zoom. Edge
-  labels take the first spot along the curve that clears cards and other labels; a
-  data-model label that repeats its field shows only on hover. Zooming out below 60% enters
-  an overview — a card shows only its name, sized to stay legible, and pins and group
-  labels scale with it. Double-click a card (it and its neighbors), a group, or its label
-  to zoom to it; navigating to an element brings it to 100%; keys `+` `−` `0` (fit) `1`
-  (100%) `F` (focus the selection) and `Enter`/`C` (comment) — selection never steals focus
-  from the canvas. Decision state is form
-  (dashed = open, filled = accepted, struck = superseded); amber numbered pins mark open
-  comments.
-- System sans 12 / 13 / 14 / 18 px, weights 400 / 600, sentence case; monospace only for
-  real identifiers (element ids, field types, the model path); tabular numerals for
-  counts and times. EARS keywords set apart in requirement statements.
-- One 1px rule between panes and none inside them — spacing and tint separate content
-  (hairline rules everywhere is a listed tell of generated design). A segmented control
-  switches views; threads are tinted blocks, not cards; radius 6px; a 4px grid with 12px
-  compact gutters.
-- Motion only on user action (120ms ease-out), off under `prefers-reduced-motion`; WCAG AA
-  contrast in both themes; a collapsed pane keeps a 40px rail so nothing shifts.
-- **What's left** is a Problems panel, because this is a builder's tool: the right pane's
-  **Punch list** tab shows every open item at once, grouped (Decisions, Comments,
-  Unchecked criteria) with counts, each row its element id, reason, and `path:line`;
-  clicking a row moves the canvas to it, and `N` / `Shift+N` step forward and back (the
-  editor's F8). A checked criterion links its Scenario; an unchecked one offers a copyable
-  Scenario stub carrying its `@AC` tag. The outline's top line carries the total ("7
-  left", or "Ready"), and the terminal gets the same list (`--check`).
+| Region | Holds | Keys |
+|---|---|---|
+| Activity bar + side bar | **Explorer** (the model as a tree, A / M / U / I decorations as in source control, ✓ / ○ per criterion), **Changes** (the delta: Added, Modified, Uses, Impacted with its path), **Comments** | ⌘B, ⌘⇧E |
+| Editor tabs + breadcrumbs | **Architecture** and **Data model** canvases, the **Spec**, and the model **source** (line numbers, TOML highlighting, the selection's line marked; feature or system file) | F12 go to definition |
+| Inspector | the selection: definition (`path:line`, open in the editor), why it is impacted, what the feature changes, depends on / used by, fields, traces, decisions, comments | Enter to comment, ⌘⌥B |
+| Bottom panel | **Problems** (the punch list and any model error, each with `path:line`), **Impact** (every impacted element and its path) | F8 / ⇧F8, ⌘J |
+| Status bar | branch, model health, problem counts, Focus / System, zoom, selection, live | |
+| Command palette | every element and command by fuzzy name | ⌘K / ⌘P |
 
-Rejected as fitting marketing pages, not a review tool: web fonts (a local tool must not
-fetch them), Anthropic's warm brand palette (cream + serif is a listed generated look, and
-the brand is not this tool's), atmospheric backgrounds, and load animations (live reload
-would replay them).
+- Canvases: white cards on a dot grid; drag cards, drag or scroll to pan, pinch or
+  ⌘-scroll to zoom, double-click to focus; below 60% an overview shows names only and the
+  border carries the tier. Focus (default for a delta) keeps the feature's changes, their
+  impact, and their context; System dims the rest.
+- Color: neutral chrome, one blue accent (selection, comments, the primary action), and
+  source-control decoration colors for change — Added green, Modified amber, Impact orange,
+  Uses grey. Tokens on `:root` with a system-dark block and a `?theme=` override.
+- Type: system sans 12 / 13 px for chrome, monospace for ids, paths, and source. Motion
+  only on user action (120 ms), off under `prefers-reduced-motion`.
 
 ## Metrics
 

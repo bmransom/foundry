@@ -127,7 +127,7 @@ class Studio:
             "feature": self.feature, "version": self.version(), "error": None,
             "title": self.feature, "summary": "", "views": {}, "toc": [], "anchors": [],
             "stories": [], "requirements": [], "decisions": [], "comments": [],
-            "focus_views": {}, "has_focus": False, "punch": [], "evidence": {},
+            "focus_views": {}, "has_focus": False, "punch": [], "evidence": {}, "touches": [],
             "definitions": {}, "impact_paths": {}, "files": {"model": self._rel(self.model_path), "base": None},
             "branch": self.branch(), "repo_root": str(self.repo_root.resolve()),
         }
@@ -156,6 +156,7 @@ class Studio:
             stories=[asdict(s) for s in model.stories],
             requirements=[asdict(r) for r in model.requirements],
             decisions=[asdict(d) for d in model.decisions],
+            touches=[asdict(x) for x in model.touches],
             comments=[_comment_json(c, c.id in orphaned) for c in comments],
         )
         return out
