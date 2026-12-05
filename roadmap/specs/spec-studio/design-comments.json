@@ -198,6 +198,11 @@
           "author": "engineer",
           "body": "Yes, let's build it into the tool as a prototype to demonstrate so we can align on the feature requirements.",
           "created_at": "2026-12-05T19:51:24Z"
+        },
+        {
+          "author": "agent",
+          "body": "Built, as a prototype you can use now (reload the page). I read your 'yes' as building the Choose flow I proposed. If you meant building the unattended agent in this card, that's now the 'build-in-card' option on this decision, so choose it.\nWhat changed: select an open decision and the Inspector shows its question, context, and each option with its trade-offs. The option I recommend is marked and has the primary button. Choose posts 'Chose <option>' in the decision's thread and logs a decision.chosen event, which wakes me. I then record the choice in the model (chosen + accepted), so the tool itself still never edits the model. Problems lists each open decision by its question now, not its title.\nBoth open decisions are filled in: headless-agent (build-in-card or follow-up-card; I recommend follow-up-card) and spec-feasibility (hand-written-sections or grow-the-model; I recommend hand-written-sections).\nCriteria AC-7.8 and AC-7.9 cover it. Tell me what's missing or wrong. That's what the prototype is for.",
+          "created_at": "2026-12-05T19:57:17Z"
         }
       ]
     }
