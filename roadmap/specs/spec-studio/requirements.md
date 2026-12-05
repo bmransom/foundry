@@ -120,6 +120,20 @@ with the model's source one keystroke from any element.
 - AC-8.6 THE tool SHALL decorate every element in the explorer with its change (added,
   modified, uses, impact), as a source-control view does.
 
+### US-9 Stay in the loop with the agent
+A comment is only useful if someone answers it. Every review action lands in an event log
+the agent listens to, and the engineer can see whether anyone is listening.
+- AC-9.1 WHEN the engineer or the agent posts, replies to, resolves, or reopens a comment, THE
+  tool SHALL append the event, with its actor, to the feature's event log.
+- AC-9.2 WHEN the model reloads or the punch list changes, THE tool SHALL append the event to the
+  feature's event log.
+- AC-9.3 WHEN the engineer's selection settles on an element, THE tool SHALL append a selected
+  event to the feature's event log.
+- AC-9.4 THE tool SHALL show whether an agent is listening, from the age of the agent's
+  heartbeat.
+- AC-9.5 WHEN an engineer's comment has no agent reply after it, THE tool SHALL mark the thread
+  as waiting for the agent.
+
 ## Non-functional requirements
 
 - NFR-1 **Local & self-contained** (operability) — runs from one command

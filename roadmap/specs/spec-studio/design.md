@@ -108,6 +108,12 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`VocabularyFlag`** — `term`, `where` (the element id whose text uses it). NFR-5.
 - **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
   aligned `DesignModel`.
+- **`StudioEvent`** — one line of `.foundry/studio/<feature>/events.jsonl`, append-only and
+  gitignored like the run ledger: `ts` (ISO-8601 UTC), `feature`, `event`
+  (`comment.posted` | `comment.replied` | `comment.resolved` | `comment.reopened` |
+  `model.reloaded` | `problems.changed` | `selected`), `actor` (`engineer` | `agent` |
+  `studio`), `target` (an element id), `comment` (its id), `detail` (the body, the error,
+  the counts). `design-comments.json` stays the versioned record; the log is what happened.
 - **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `check`), `target` (an
   element id), `reason` (one line), `location` (`path:line` of its source — the decision
   in `design-model.toml`, the comment in `design-comments.json`, the criterion in
@@ -177,6 +183,17 @@ same string:
   `anchor_ids(model)`.
 - **`toc(model) -> list[Section]`** — the left-pane navigation: requirements by story,
   then NFRs, the two views, the decisions.
+- **`EventLog(feature_dir)`** — `append(event, actor, **fields)`, `read(since=0)` (events
+  from a line offset), `beat()` (the listener's heartbeat: touch
+  `.foundry/studio/<feature>/agent.heartbeat`), `listening()` (a heartbeat under 60 s old).
+  Every review action appends through it — `post_comment`, `reply`, `resolve_comment`, and
+  `reopen_comment` take the `actor` — so the UI, the CLI, and a script all log alike.
+- **Listening:** `foundry studio <feature> --wait [--since N]` beats every 15 s and returns
+  when an engineer event arrives after line `N`, printing those events and the next offset:
+  the primitive any agent (a Claude Code session, a Codex run) loops on. `foundry studio
+  <feature> --reply <comment> <text>` answers as the agent. `POST /api/events` takes the
+  page's settled `selected` events; `GET /api/events?since=N` serves the log; `GET
+  /api/version` carries the presence.
 - **`punch_list(model, comments, scenarios_dir) -> list[PunchItem]`** — what is left, in
   order: open decisions (they unblock the design), open comments, then acceptance criteria
   no Scenario checks, in `build_order` of the elements they touch. A criterion is checked
@@ -279,6 +296,10 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
   redefines an element its base has (it touches it instead); a requirement's `touches`
   stay inside the focus set, and so do its decisions' `affects`. Each is a `ModelError`
   naming the id. The system model is itself a design model with no `base`.
+- Every review action appends one event with its actor; the log is append-only and never
+  read back into the model or the comments (US-9).
+- An agent is **listening** only while its heartbeat is under 60 s old; the UI says so, and
+  marks a thread whose last word is the engineer's as **waiting for the agent**.
 - The **punch list** is derived on every read (never stored, never authored); empty means
   ready (US-7).
 - The data-model view shows **field names** (US-1); the architecture view shows

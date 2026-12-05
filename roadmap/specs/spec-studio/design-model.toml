@@ -44,6 +44,10 @@ title = "Know what's left"
 id = "US-8"
 title = "Work in a design IDE"
 
+[[story]]
+id = "US-9"
+title = "Stay in the loop with the agent"
+
 [[requirement]]
 id = "AC-1.1"
 kind = "functional"
@@ -243,6 +247,36 @@ story = "US-8"
 statement = "THE tool SHALL decorate every element in the explorer with its change (added, modified, uses, impact), as a source-control view does."
 
 [[requirement]]
+id = "AC-9.1"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the engineer or the agent posts, replies to, resolves, or reopens a comment, THE tool SHALL append the event, with its actor, to the feature's event log."
+
+[[requirement]]
+id = "AC-9.2"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the model reloads or the punch list changes, THE tool SHALL append the event to the feature's event log."
+
+[[requirement]]
+id = "AC-9.3"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the engineer's selection settles on an element, THE tool SHALL append a selected event to the feature's event log."
+
+[[requirement]]
+id = "AC-9.4"
+kind = "functional"
+story = "US-9"
+statement = "THE tool SHALL show whether an agent is listening, from the age of the agent's heartbeat."
+
+[[requirement]]
+id = "AC-9.5"
+kind = "functional"
+story = "US-9"
+statement = "WHEN an engineer's comment has no agent reply after it, THE tool SHALL mark the thread as waiting for the agent."
+
+[[requirement]]
 id = "NFR-1"
 kind = "non-functional"
 category = "operability"
@@ -288,6 +322,9 @@ label = "DesignModel"
 to = "design-comments.json"
 label = "writes comments"
 [[component.interaction]]
+to = "event-log"
+label = "appends events"
+[[component.interaction]]
 to = "spec-generator"
 label = "--generate"
 [[component.interaction]]
@@ -319,6 +356,11 @@ label = "base"
 name = "system-model"
 kind = "store"
 summary = "knowledge/architecture/design-model.toml: the repo's current architecture and data model, kept current"
+
+[[component]]
+name = "event-log"
+kind = "store"
+summary = ".foundry/studio/<feature>/events.jsonl: append-only wide events (who did what, when), gitignored like the run ledger"
 
 [[component]]
 name = "design-comments.json"
@@ -458,6 +500,18 @@ status = "accepted"
 affects = ["component:punch-list"]
 
 [[decision]]
+id = "event-log-location"
+title = "The event log is .foundry/studio/<feature>/events.jsonl, gitignored; design-comments.json stays the versioned record"
+status = "accepted"
+affects = ["component:event-log"]
+
+[[decision]]
+id = "headless-agent"
+title = "foundry studio --agent answers comments through a harness with no session open (a follow-up)"
+status = "open"
+affects = ["component:event-log"]
+
+[[decision]]
 id = "layout-persistence"
 title = "Dragged positions stay per browser"
 status = "accepted"
@@ -509,6 +563,9 @@ label = "folds the delta in at merge"
 [[touch.interaction]]
 to = "punch-list"
 label = "--check --json"
+[[touch.interaction]]
+to = "event-log"
+label = "--wait (listens)"
 
 [[touch]]
 id = "component:scenarios"
@@ -725,6 +782,20 @@ fields = [
   { name = "target", type = "element id" },
   { name = "reason", type = "str" },
   { name = "location", type = "file:line", optional = true },
+]
+
+[[entity]]
+name = "StudioEvent"
+context = "Review"
+summary = "one line of the event log; wide and append-only"
+fields = [
+  { name = "ts", type = "str" },
+  { name = "feature", type = "str" },
+  { name = "event", type = "comment.posted | comment.replied | comment.resolved | comment.reopened | model.reloaded | problems.changed | selected" },
+  { name = "actor", type = "engineer | agent | studio" },
+  { name = "target", type = "element id", optional = true },
+  { name = "comment", type = "str", optional = true },
+  { name = "detail", type = "dict", optional = true },
 ]
 
 [[entity]]

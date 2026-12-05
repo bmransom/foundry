@@ -61,6 +61,17 @@ T5 retires the rest.
   `Shift+N`, Scenario stub to copy) and the outline's "N left" / "Ready" line. *Gate: a
   scripted browser check steps through every item with `N` and lands on "Ready".*
 
+## Wave 2d — stay in the loop (US-9)
+- **T3g** `EventLog` + actors on the review loop + `model.reloaded` / `problems.changed` /
+  `selected`; `--wait`, `--reply`, `/api/events`, presence on `/api/version`;
+  `.foundry/studio/` gitignored. *Gate: pytest — each action appends with its actor;
+  `--wait` returns on an engineer comment; presence follows the heartbeat's age.*
+- **T3h** The status bar's listening indicator, the thread's "waiting for the agent" mark,
+  and an Activity panel over the log; the session agent listens with `--wait`. *Gate: a
+  scripted browser check posts a comment and sees the agent's reply arrive.*
+- **T3i** *(follow-up)* `foundry studio <feature> --agent`: answer each new comment
+  through a harness with no session open (open decision `headless-agent`).
+
 ## Wave 3 — compile to spec
 - **T4** Settle open questions 1–2, then `generate_specs(model) -> SpecBundle`,
   `write_specs`, `vocabulary_flags`, and `foundry studio <feature> --generate`: emit
