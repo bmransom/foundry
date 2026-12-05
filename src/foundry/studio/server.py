@@ -21,7 +21,7 @@ from pathlib import Path
 
 from foundry.studio.load import anchor_ids, load_model
 from foundry.studio.model import ModelError
-from foundry.studio.render import RendererError, VIEW_KINDS, render_svg, to_dot
+from foundry.studio.render import DIAGRAM_PALETTE, RendererError, VIEW_KINDS, render_svg, to_dot
 from foundry.studio.review import (
     CommentError, comments_path, load_comments, orphaned_ids, post_comment, reopen_comment, reply,
     resolve_comment,
@@ -32,6 +32,16 @@ MODEL_FILE = "design-model.toml"
 _PAGE = Path(__file__).with_name("page.html")
 _ACTION = re.compile(r"^/api/comments/(c\d+)/(resolve|reopen|reply)$")
 _LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
+
+
+def page() -> str:
+    """page.html with the diagram palette mapped to its CSS tokens (`--d-<name>`), so the
+    Graphviz SVG follows the page theme; DIAGRAM_PALETTE stays the one source."""
+    rules = "\n".join(
+        f'.canvas svg [fill="{hex_}"] {{ fill: var(--d-{name}); }}\n'
+        f'.canvas svg [stroke="{hex_}"] {{ stroke: var(--d-{name}); }}'
+        for name, hex_ in DIAGRAM_PALETTE.items())
+    return _PAGE.read_text(encoding="utf-8").replace("/*DIAGRAM_PALETTE*/", rules, 1)
 
 
 def feature_dir(repo_root: Path | str, feature: str) -> Path:
@@ -131,7 +141,7 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
                 return self._json(403, {"error": "studio serves localhost only"})
             path = self.path.split("?", 1)[0]
             if path == "/":
-                return self._send(200, _PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
+                return self._send(200, page(), "text/html; charset=utf-8")
             if path == "/api/version":
                 return self._json(200, {"version": studio.version()})
             if path == "/api/state":

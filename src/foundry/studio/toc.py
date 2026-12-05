@@ -1,5 +1,5 @@
-"""The left-pane table of contents (design.md §Interfaces `toc`): requirements by story, then
-the non-functional requirements, the two views, and the decisions — every entry anchored
+"""The left-pane table of contents (design.md §Interfaces `toc`): the two views, the
+requirements by story then the non-functional ones, and the decisions — every entry anchored
 to an element id or a view id."""
 
 from __future__ import annotations
@@ -18,10 +18,10 @@ def toc(m: DesignModel) -> list[Section]:
         for r in m.requirements if r.kind == "non-functional"
     )
     return [
-        Section("Requirements", "view:requirements", stories + (
-            (Section("Non-functional", "", nfrs),) if nfrs else ())),
         Section("Architecture", "view:architecture"),
         Section("Data model", "view:data-model"),
+        Section("Requirements", "view:requirements", stories + (
+            (Section("Non-functional", "", nfrs),) if nfrs else ())),
         Section("Decisions", "", tuple(
-            Section(f"{d.title} [{d.status}]", f"decision:{d.id}") for d in m.decisions)),
+            Section(d.title, f"decision:{d.id}") for d in m.decisions)),
     ]

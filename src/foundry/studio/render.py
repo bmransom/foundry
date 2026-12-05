@@ -13,7 +13,6 @@ import html
 import re
 import shutil
 import subprocess
-import textwrap
 import xml.etree.ElementTree as ET
 
 from foundry.studio.load import element_ids
@@ -27,27 +26,43 @@ VIEW_KINDS = {
     "data-model": ("entity", "field", "relationship"),
 }
 
+# Neutral zinc palette: ink + gray lines; amber only where attention is owed (an open
+# decision); the UI owns the accent for selection. Kind is carried by shape, not color.
+# These exact values are the light theme; page.html re-maps each to a CSS token, so the
+# diagrams follow dark mode (DIAGRAM_PALETTE is that contract).
 _FONT = "Helvetica,Arial,sans-serif"
-_INK = "#1f2937"
-_MUTED = "#6b7280"
-_LINE = "#94a3b8"
+_INK = "#18181b"
+_MUTED = "#71717a"
+_LINE = "#a1a1aa"
+_BORDER = "#d4d4d8"
+_SOFT = "#f4f4f5"
+_PAPER = "#ffffff"
+_CLUSTER_FILL = "#fafafa"
+_CLUSTER_LINE = "#e4e4e7"
+_AMBER_FILL, _AMBER, _AMBER_TEXT = "#fef3c7", "#d97706", "#92400e"
+DIAGRAM_PALETTE = {
+    "ink": _INK, "muted": _MUTED, "line": _LINE, "border": _BORDER, "soft": _SOFT, "paper": _PAPER,
+    "cluster-fill": _CLUSTER_FILL, "cluster-line": _CLUSTER_LINE,
+    "amber-fill": _AMBER_FILL, "amber": _AMBER, "amber-text": _AMBER_TEXT,
+}
 
 # component kind -> node attributes
 _COMPONENT_STYLE = {
-    "service": 'shape=box, style="rounded,filled", fillcolor="#dbeafe", color="#3b82f6"',
-    "module": 'shape=box, style="rounded,filled", fillcolor="#f1f5f9", color="#64748b"',
-    "store": 'shape=cylinder, style="filled", fillcolor="#dcfce7", color="#16a34a"',
-    "external": 'shape=box, style="rounded,dashed,filled", fillcolor="#ffffff", color="#64748b"',
+    "service": f'shape=box, style="rounded,filled", fillcolor="{_SOFT}", color="{_LINE}", penwidth=1.6',
+    "module": f'shape=box, style="rounded,filled", fillcolor="{_PAPER}", color="{_LINE}"',
+    "store": f'shape=cylinder, style="filled", fillcolor="{_PAPER}", color="{_LINE}"',
+    "external": f'shape=box, style="rounded,dashed,filled", fillcolor="{_PAPER}", color="{_LINE}"',
 }
+# decision status -> (fill, border, text)
 _DECISION_STYLE = {
-    "open": ("#fef3c7", "#d97706"),
-    "accepted": ("#ecfccb", "#65a30d"),
-    "superseded": ("#f3f4f6", "#9ca3af"),
+    "open": (_AMBER_FILL, _AMBER, _AMBER_TEXT),
+    "accepted": (_SOFT, _BORDER, _MUTED),
+    "superseded": (_PAPER, _CLUSTER_LINE, _LINE),
 }
 _RELATIONSHIP_STYLE = {
-    "has-one": 'arrowhead=normal',
-    "has-many": 'arrowhead=crow',
-    "references": 'arrowhead=vee, style=dashed',
+    "has-one": "arrowhead=normal",
+    "has-many": "arrowhead=crow",
+    "references": "arrowhead=vee, style=dashed",
 }
 
 
@@ -65,63 +80,99 @@ def _h(text: str) -> str:
     return html.escape(text, quote=True)
 
 
-def _wrapped(text: str, width: int = 26) -> str:
-    """HTML-label text wrapped onto `<BR/>`-separated lines."""
-    return "<BR/>".join(_h(line) for line in textwrap.wrap(text, width) or [""])
-
-
 def _graph_header(name: str) -> list[str]:
     return [
         f"digraph {_q(name)} {{",
-        f'  graph [rankdir=LR, bgcolor="transparent", pad=0.3, nodesep=0.35, ranksep=0.6, '
-        f'fontname="{_FONT}"]',
-        f'  node [fontname="{_FONT}", fontsize=11, fontcolor="{_INK}", penwidth=1.3, margin="0.18,0.08"]',
+        f'  graph [rankdir=LR, bgcolor="transparent", pad=0.3, nodesep=0.3, ranksep=0.55, '
+        f'fontname="{_FONT}", fontsize=11, fontcolor="{_MUTED}", labeljust=l]',
+        f'  node [fontname="{_FONT}", fontsize=11, fontcolor="{_INK}", penwidth=1.2, margin="0.16,0.07"]',
         f'  edge [fontname="{_FONT}", fontsize=9, fontcolor="{_MUTED}", color="{_LINE}", '
-        f"arrowsize=0.7, penwidth=1.1]",
+        f"arrowsize=0.65, penwidth=1.0]",
     ]
+
+
+def _grouped(items, context_of, lines_of) -> list[str]:
+    """Node lines, each bounded context wrapped in a labelled cluster (first-seen order)."""
+    out: list[str] = []
+    groups: dict[str, list[str]] = {}
+    for item in items:
+        ctx = context_of(item)
+        if ctx:
+            groups.setdefault(ctx, []).extend(lines_of(item))
+        else:
+            out.extend(lines_of(item))
+    # rankdir=LR stacks disconnected clusters bottom-up; emit in reverse so the first-seen
+    # context reads first (top).
+    for n, (ctx, lines) in enumerate(reversed(groups.items())):
+        out.append(f'  subgraph "cluster_{n}" {{')
+        out.append(f'    label={_q(ctx)}; style="rounded,filled"; fillcolor="{_CLUSTER_FILL}"; '
+                   f'color="{_CLUSTER_LINE}"; margin=14')
+        out.extend("  " + line for line in lines)
+        out.append("  }")
+    return out
 
 
 def _architecture(m: DesignModel) -> str:
     out = _graph_header(f"{m.feature} architecture")
-    for c in m.components:
+    decisions_at: dict[str, list] = {}
+    for d in m.decisions:
+        if d.affects:
+            decisions_at.setdefault(d.affects[0], []).append(d)
+
+    def component_lines(c) -> list[str]:
         label = f'<<B>{_h(c.name)}</B><BR/><FONT POINT-SIZE="9" COLOR="{_MUTED}">{_h(c.kind)}</FONT>>'
-        out.append(f"  {_q(c.name)} [id={_q(f'component:{c.name}')}, label={label}, "
-                   f"tooltip={_q(c.summary)}, {_COMPONENT_STYLE.get(c.kind, _COMPONENT_STYLE['module'])}]")
+        lines = [f"  {_q(c.name)} [id={_q(f'component:{c.name}')}, label={label}, "
+                 f"tooltip={_q(c.summary)}, {_COMPONENT_STYLE.get(c.kind, _COMPONENT_STYLE['module'])}]"]
+        # A decision is a small marker in its first affected component's column (and cluster).
+        for d in decisions_at.get(c.name, []):
+            lines.append(_decision_node(d))
+            lines.append(f"  {{ rank=same; {_q(f'decision:{d.id}')}; {_q(c.name)} }}")
+        return lines
+
+    out.extend(_grouped(m.components, lambda c: c.context, component_lines))
+    for d in m.decisions:
+        if not d.affects:
+            out.append(_decision_node(d))
     for c in m.components:
         for i in c.interactions:
             out.append(f"  {_q(i.from_component)} -> {_q(i.to_component)} "
                        f"[id={_q(f'interaction:{i.from_component}->{i.to_component}')}, "
                        f"label={_q(i.label)}, tooltip={_q(f'{i.from_component} → {i.to_component}: {i.label}')}]")
     for d in m.decisions:
-        fill, border = _DECISION_STYLE.get(d.status, _DECISION_STYLE["open"])
-        label = (f'<<FONT POINT-SIZE="8" COLOR="{border}"><B>{_h(d.status.upper())}</B></FONT><BR/>'
-                 f'{_wrapped(d.title)}>')
-        node = f"decision:{d.id}"
-        out.append(f"  {_q(node)} [id={_q(node)}, shape=note, style=filled, fillcolor={_q(fill)}, "
-                   f"color={_q(border)}, fontsize=10, label={label}, tooltip={_q(d.title)}]")
-        for a in d.affects:
-            out.append(f"  {_q(node)} -> {_q(a)} [style=dashed, arrowhead=none, color={_q(border)}]")
+        _, border, _ = _DECISION_STYLE.get(d.status, _DECISION_STYLE["open"])
+        for n, a in enumerate(d.affects):
+            out.append(f"  {_q(f'decision:{d.id}')} -> {_q(a)} [style=dotted, arrowhead=none, "
+                       f"color={_q(border)}{', constraint=false' if n else ''}]")
     out.append("}")
     return "\n".join(out) + "\n"
+
+
+def _decision_node(d) -> str:
+    fill, border, text = _DECISION_STYLE.get(d.status, _DECISION_STYLE["open"])
+    node = f"decision:{d.id}"
+    return (f"  {_q(node)} [id={_q(node)}, label={_q(d.id)}, shape=box, style=\"rounded,filled\", "
+            f"fillcolor={_q(fill)}, color={_q(border)}, fontcolor={_q(text)}, fontsize=9, "
+            f'height=0.22, margin="0.08,0.02", tooltip={_q(f"{d.status}: {d.title}")}]')
 
 
 def _data_model(m: DesignModel) -> str:
     out = _graph_header(f"{m.feature} data model")
     out.append("  node [shape=plain]")
-    for e in m.entities:
-        rows = [f'<TR><TD BGCOLOR="#1e40af" ALIGN="CENTER"><FONT COLOR="#ffffff"><B>{_h(e.name)}</B></FONT></TD></TR>']
+
+    def entity_lines(e) -> list[str]:
+        rows = [f'<TR><TD BGCOLOR="{_SOFT}" ALIGN="LEFT" CELLPADDING="6"><B>{_h(e.name)}</B></TD></TR>']
         for f in e.fields:
             mark = "?" if f.optional else ""
             fid = f"field:{e.name}.{f.name}"
             rows.append(
                 f'<TR><TD ALIGN="LEFT" PORT="{_h(f.name)}" ID="{_h(fid)}" '
                 f'TOOLTIP="{_h(f"{f.name}{mark}: {f.type}")}">'
-                f'{_h(f.name + mark)}  <FONT COLOR="{_MUTED}">{_h(f.type)}</FONT></TD></TR>')
-        if not e.fields:
-            rows.append(f'<TR><TD ALIGN="LEFT"><FONT COLOR="{_MUTED}"><I>no fields</I></FONT></TD></TR>')
-        table = ('<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" '
-                 f'COLOR="#1e40af" BGCOLOR="#ffffff">{"".join(rows)}</TABLE>>')
-        out.append(f"  {_q(e.name)} [id={_q(f'entity:{e.name}')}, label={table}, tooltip={_q(e.summary)}]")
+                f'{_h(f.name + mark)}  <FONT COLOR="{_MUTED}" POINT-SIZE="10">{_h(f.type)}</FONT></TD></TR>')
+        table = ('<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" '
+                 f'COLOR="{_BORDER}" BGCOLOR="{_PAPER}">{"".join(rows)}</TABLE>>')
+        return [f"  {_q(e.name)} [id={_q(f'entity:{e.name}')}, label={table}, tooltip={_q(e.summary)}]"]
+
+    out.extend(_grouped(m.entities, lambda e: e.context, entity_lines))
     for e in m.entities:
         ports = {f.name for f in e.fields}
         for r in e.relationships:

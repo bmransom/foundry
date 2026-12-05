@@ -51,10 +51,13 @@ def test_unknown_view_kind_is_rejected(tmp_path):
         to_dot(load_model(write_model(tmp_path)), "sequence")
 
 
-def test_labels_are_escaped(tmp_path):
-    text = write_model(tmp_path).read_text().replace('title = "Pick a store"', 'title = "Pick <a> & \\"b\\""')
-    dot = to_dot(load_model(write_model(tmp_path, text)), "architecture")
-    assert "Pick &lt;a&gt; &amp; &quot;b&quot;" in dot
+def test_labels_and_tooltips_are_escaped(tmp_path):
+    text = write_model(tmp_path).read_text().replace(
+        '{ name = "email", type = "str" }', '{ name = "email", type = "Map<str, \\"x\\"> & y" }').replace(
+        'title = "Pick a store"', 'title = "Pick \\"a\\" store"')
+    model = load_model(write_model(tmp_path, text))
+    assert "Map&lt;str, &quot;x&quot;&gt; &amp; y" in to_dot(model, "data-model")
+    assert 'tooltip="open: Pick \\"a\\" store"' in to_dot(model, "architecture")
 
 
 @needs_dot
@@ -96,3 +99,19 @@ def test_too_old_dot_is_rejected(monkeypatch):
 def test_a_failing_render_raises():
     with pytest.raises(RendererError, match="dot failed"):
         render_svg("digraph { a -> }")
+
+
+def test_entities_group_into_their_context(tmp_path):
+    text = write_model(tmp_path).read_text().replace(
+        '[[entity]]\nname = "User"\n', '[[entity]]\nname = "User"\ncontext = "Accounts"\n').replace(
+        '[[entity]]\nname = "Team"\n', '[[entity]]\nname = "Team"\ncontext = "Accounts"\n')
+    dot = to_dot(load_model(write_model(tmp_path, text)), "data-model")
+    assert dot.count("subgraph") == 1 and 'label="Accounts"' in dot
+    cluster = dot[dot.index("subgraph"):dot.index("}", dot.index("subgraph"))]
+    assert 'id="entity:User"' in cluster and 'id="entity:Team"' in cluster
+
+
+def test_a_decision_marker_shares_its_component_column(tmp_path):
+    dot = to_dot(load_model(write_model(tmp_path)), "architecture")
+    assert '{ rank=same; "decision:d1"; "api" }' in dot
+    assert 'label="d1"' in dot, "the marker is labelled with the decision id, not its title"

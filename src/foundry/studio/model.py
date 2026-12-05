@@ -47,6 +47,7 @@ class Component:
     kind: str  # service | module | store | external
     summary: str
     interactions: tuple[Interaction, ...] = ()
+    context: str | None = None  # bounded context; groups the node in its view
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ class Entity:
     summary: str
     fields: tuple[Field, ...] = ()
     relationships: tuple[Relationship, ...] = ()
+    context: str | None = None  # bounded context; groups the node in its view
 
 
 @dataclass(frozen=True)

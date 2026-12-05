@@ -58,11 +58,12 @@ component, entity, field, relationship label) is non-empty and contains no white
   is EARS: it opens with `WHEN`, `WHILE`, `IF`, `WHERE`, or `THE`, contains `SHALL`, and
   never `SHALL be able to` (a user capability, not a system response).
 - **`Component`** — an architecture node. `name` (unique), `kind` (`service` | `module` |
-  `store` | `external`), `summary`, `interactions` (list of `Interaction`).
+  `store` | `external`), `summary`, `interactions` (list of `Interaction`), `context`
+  (optional bounded-context name; groups the node in its view).
 - **`Interaction`** — `from_component` (the owning component), `to_component` (resolves to
   a `Component`), `label`. The `(from_component, to_component)` pair is unique.
 - **`Entity`** — a data-model node. `name` (unique), `summary`, `fields` (list of `Field`),
-  `relationships` (list of `Relationship`).
+  `relationships` (list of `Relationship`), `context` (optional bounded-context name).
 - **`Field`** — `name` (unique within its entity), `type` (free text, e.g. `list[Story]`),
   `optional` (bool, default false).
 - **`Relationship`** — `from_entity` (the owning entity), `to_entity` (resolves to an
@@ -103,7 +104,7 @@ same string:
 | requirement | `requirement:AC-1.1` | TOC |
 | component | `component:<name>` | architecture |
 | interaction | `interaction:<from>-><to>` | architecture |
-| decision | `decision:<id>` | architecture + TOC |
+| decision | `decision:<id>` | architecture + TOC + Spec view |
 | entity | `entity:<name>` | data-model |
 | field | `field:<entity>.<name>` | data-model |
 | relationship | `relationship:<entity>.<label>` | data-model |
@@ -113,12 +114,14 @@ same string:
 - **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`;
   a `feature` that differs from the file's directory name is a `ModelError`.
 - **`anchor_ids(model) -> set[str]`** — every element id; the comment-anchor universe.
-- **`to_dot(model, kind) -> str`** — the Graphviz source for one view. Architecture: a box
-  per component (shape by `kind`), a labelled edge per interaction, a `note` per decision
-  with a dashed, id-less edge to each affected component. Data-model: an HTML-table node
-  per entity — a header row, then one `name: type` row per field (`?` marks optional), each
-  field cell carrying `ID` + `TOOLTIP` — and a labelled edge per relationship (arrowhead by
-  `kind`).
+- **`to_dot(model, kind) -> str`** — the Graphviz source for one view; nodes sharing a
+  `context` sit in one labelled cluster. Architecture: a node per component (shape by
+  `kind`), a labelled edge per interaction, and per decision a small marker labelled with
+  its id, ranked beside its first affected component, with a dotted id-less edge to each
+  affected component. Data-model: an HTML-table node per entity — a header row, then one
+  `name  type` row per field (`?` marks optional), each field cell carrying `ID` +
+  `TOOLTIP` — and a labelled edge per relationship (arrowhead by `kind`). Colors come only
+  from `DIAGRAM_PALETTE`, which the page re-maps to its theme tokens.
 - **`render_svg(dot) -> str`** — run `dot -Tsvg`; strip Graphviz's `a_` prefix from
   element ids; raise `RendererError` when `dot` is missing, older than 2.42, or fails.
 - **`post_comment(feature_dir, model, target, body) -> Comment`**, **`reply(feature_dir,
@@ -147,9 +150,9 @@ unknown or missing required key is a `ModelError`. The parent table supplies
 | top level | `DesignModel` | `feature`, `title`, `summary` | `story`, `requirement`, `component`, `entity`, `decision` (arrays) |
 | `[[story]]` | `Story` | `id`, `title` | — |
 | `[[requirement]]` | `Requirement` | `id`, `kind`, `statement` | `story`, `category` (required by `kind`) |
-| `[[component]]` | `Component` | `name`, `kind`, `summary` | `interaction` (array) |
+| `[[component]]` | `Component` | `name`, `kind`, `summary` | `interaction` (array), `context` |
 | `[[component.interaction]]` | `Interaction` | `to` → `to_component`, `label` | — |
-| `[[entity]]` | `Entity` | `name`, `summary` | `fields` (inline tables), `relationship` (array) |
+| `[[entity]]` | `Entity` | `name`, `summary` | `fields` (inline tables), `relationship` (array), `context` |
 | `fields` item | `Field` | `name`, `type` | `optional` (default false) |
 | `[[entity.relationship]]` | `Relationship` | `to` → `to_entity`, `kind`, `label` | — |
 | `[[decision]]` | `Decision` | `id`, `title`, `status` | `affects` (default empty), `adr_ref` |
@@ -221,6 +224,28 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
 - A missing, too-old, or failing `dot` raises `RendererError` with the install command —
   never a blank view.
 - A generated `SpecBundle` meets the spec format's deterministic obligations (AC-4.2).
+
+## UI style
+
+The studio is a quiet working tool: the diagram is the one bold element. Rules, from
+Anthropic's `frontend-design` skill and OpenAI's GPT-5.x frontend guidance (both read
+2026-12-04), keeping only what fits a dense tool:
+
+- Color tokens on `:root` with a dark override; one neutral base (zinc), one accent for
+  selection and the primary action, amber only for open state. Diagrams use
+  `DIAGRAM_PALETTE` re-mapped to `--d-*` tokens, so they follow the theme.
+- System font stack, monospace only for element ids; 12 / 13 / 14 px, weights 400 / 600;
+  sentence case, no all-caps labels, letter spacing 0.
+- A 4px spacing grid; panes separated by 1px rules, never cards; radius 6px.
+- Workspace (center), navigation (left), inspector (right); each pane scrolls on its own;
+  a collapsed pane keeps a 40px rail so nothing shifts.
+- Motion only on user action (150ms ease-out), off under `prefers-reduced-motion`; visible
+  `:focus-visible` rings; WCAG AA contrast in both themes.
+- At most two actions per thread (Reply, Resolve); the reply box opens on demand.
+
+Rejected as fitting marketing pages, not a review tool: distinctive web fonts (a local
+tool must not fetch them), atmospheric backgrounds, and load animations (live reload would
+replay them).
 
 ## Metrics
 

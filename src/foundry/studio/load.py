@@ -34,9 +34,9 @@ _SCHEMA: dict[str, tuple[dict[str, type], dict[str, type]]] = {
               {"story": list, "requirement": list, "component": list, "entity": list, "decision": list}),
     "story": ({"id": str, "title": str}, {}),
     "requirement": ({"id": str, "kind": str, "statement": str}, {"story": str, "category": str}),
-    "component": ({"name": str, "kind": str, "summary": str}, {"interaction": list}),
+    "component": ({"name": str, "kind": str, "summary": str}, {"interaction": list, "context": str}),
     "interaction": ({"to": str, "label": str}, {}),
-    "entity": ({"name": str, "summary": str}, {"fields": list, "relationship": list}),
+    "entity": ({"name": str, "summary": str}, {"fields": list, "relationship": list, "context": str}),
     "field": ({"name": str, "type": str}, {"optional": bool}),
     "relationship": ({"to": str, "kind": str, "label": str}, {}),
     "decision": ({"id": str, "title": str, "status": str}, {"affects": list, "adr_ref": str}),
@@ -151,7 +151,7 @@ def _parse(data: dict, problems: _Problems) -> DesignModel:
         for j, iraw in enumerate(_tables(t, "interaction")):
             it = _check_keys("interaction", f"{where} interaction[{j}]", iraw, problems)
             interactions.append(Interaction(name, it.get("to", ""), it.get("label", "")))
-        components.append(Component(name, kind, t.get("summary", ""), tuple(interactions)))
+        components.append(Component(name, kind, t.get("summary", ""), tuple(interactions), t.get("context")))
 
     entities = []
     for i, raw in enumerate(_tables(data, "entity")):
@@ -172,7 +172,7 @@ def _parse(data: dict, problems: _Problems) -> DesignModel:
             kind = _enum(f"{where} relationship '{label}'", "kind", rt.get("kind"), RELATIONSHIP_KINDS, problems)
             rels.append(Relationship(name, rt.get("to", ""), kind, label))
         _unique("relationship label", [r.label for r in rels], problems, where)
-        entities.append(Entity(name, t.get("summary", ""), tuple(fields), tuple(rels)))
+        entities.append(Entity(name, t.get("summary", ""), tuple(fields), tuple(rels), t.get("context")))
 
     decisions = []
     for i, raw in enumerate(_tables(data, "decision")):

@@ -123,74 +123,47 @@ statement = "Generated specs use the glossary's canonical vocabulary and flag a 
 # ── Architecture ──────────────────────────────────────────────────────────────
 
 [[component]]
-name = "design-model.toml"
-kind = "store"
-summary = "the authored design model"
-[[component.interaction]]
-to = "load_model"
-label = "parsed by"
-
-[[component]]
-name = "load_model"
-kind = "module"
-summary = "parse + validate the model; ModelError on a violation"
-[[component.interaction]]
-to = "to_dot"
-label = "DesignModel"
-[[component.interaction]]
-to = "toc"
-label = "DesignModel"
-[[component.interaction]]
-to = "generate_specs"
-label = "aligned DesignModel"
-
-[[component]]
-name = "to_dot"
-kind = "module"
-summary = "build the styled Graphviz source for one view"
-[[component.interaction]]
-to = "render_svg"
-label = "DOT"
-
-[[component]]
-name = "render_svg"
-kind = "module"
-summary = "run dot -Tsvg"
-[[component.interaction]]
-to = "dot"
-label = "dot -Tsvg"
-[[component.interaction]]
-to = "foundry-studio"
-label = "SVG"
-
-[[component]]
-name = "dot"
+name = "engineer"
 kind = "external"
-summary = "system Graphviz binary"
-
-[[component]]
-name = "toc"
-kind = "module"
-summary = "the left-pane table of contents"
+summary = "reviews the design and comments"
 [[component.interaction]]
 to = "foundry-studio"
-label = "sections"
+label = "reviews + comments"
 
 [[component]]
 name = "foundry-studio"
 kind = "service"
-summary = "the local review UI: TOC, canvas, comments"
+summary = "the local review UI: loads the model, serves the views, records comments"
 [[component.interaction]]
-to = "post_comment"
-label = "element id + body"
-
-[[component]]
-name = "post_comment"
-kind = "module"
-summary = "the review loop: post, reply, resolve, reopen"
+to = "design-model.toml"
+label = "reads"
+[[component.interaction]]
+to = "renderer"
+label = "DesignModel"
 [[component.interaction]]
 to = "design-comments.json"
-label = "writes"
+label = "writes comments"
+[[component.interaction]]
+to = "spec-generator"
+label = "--generate"
+
+[[component]]
+name = "renderer"
+kind = "module"
+summary = "to_dot + render_svg: the two styled Graphviz views"
+[[component.interaction]]
+to = "dot"
+label = "dot -Tsvg"
+
+[[component]]
+name = "dot"
+kind = "external"
+summary = "system Graphviz binary (>= 2.42)"
+
+[[component]]
+name = "design-model.toml"
+kind = "store"
+summary = "the authored design model — the single source"
 
 [[component]]
 name = "design-comments.json"
@@ -209,9 +182,9 @@ to = "design-model.toml"
 label = "edits"
 
 [[component]]
-name = "generate_specs"
+name = "spec-generator"
 kind = "module"
-summary = "compile the aligned model to spec markdown"
+summary = "generate_specs: compile the aligned model to spec markdown"
 [[component.interaction]]
 to = "spec-files"
 label = "writes"
@@ -231,19 +204,19 @@ affects = ["foundry-studio"]
 id = "model-source"
 title = "Author the model as design-model.toml (stdlib tomllib)"
 status = "accepted"
-affects = ["design-model.toml", "load_model"]
+affects = ["design-model.toml"]
 
 [[decision]]
 id = "graphviz-delivery"
 title = "Render with the system dot binary (>= 2.42)"
 status = "accepted"
-affects = ["render_svg", "dot"]
+affects = ["dot"]
 
 [[decision]]
 id = "element-anchoring"
 title = "An SVG element id is its TargetRef string"
 status = "accepted"
-affects = ["to_dot", "foundry-studio"]
+affects = ["renderer"]
 
 [[decision]]
 id = "adr-scope"
@@ -255,18 +228,19 @@ affects = ["design-model.toml"]
 id = "generate-direction"
 title = "One-shot compile or regenerate-in-place?"
 status = "open"
-affects = ["generate_specs"]
+affects = ["spec-generator"]
 
 [[decision]]
 id = "spec-feasibility"
 title = "Can the model alone yield a gate-passing spec?"
 status = "open"
-affects = ["generate_specs"]
+affects = ["spec-generator"]
 
 # ── Data model ────────────────────────────────────────────────────────────────
 
 [[entity]]
 name = "DesignModel"
+context = "Design model"
 summary = "the single source"
 fields = [
   { name = "feature", type = "str" },
@@ -301,6 +275,7 @@ label = "decisions"
 
 [[entity]]
 name = "Story"
+context = "Design model"
 summary = "a user story"
 fields = [
   { name = "id", type = "str" },
@@ -309,6 +284,7 @@ fields = [
 
 [[entity]]
 name = "Requirement"
+context = "Design model"
 summary = "a functional (EARS) or non-functional requirement"
 fields = [
   { name = "id", type = "str" },
@@ -324,12 +300,14 @@ label = "story"
 
 [[entity]]
 name = "Component"
+context = "Design model"
 summary = "an architecture node"
 fields = [
   { name = "name", type = "str" },
   { name = "kind", type = "service | module | store | external" },
   { name = "summary", type = "str" },
   { name = "interactions", type = "list[Interaction]" },
+  { name = "context", type = "str", optional = true },
 ]
 [[entity.relationship]]
 to = "Interaction"
@@ -338,6 +316,7 @@ label = "interactions"
 
 [[entity]]
 name = "Interaction"
+context = "Design model"
 summary = "a directed architecture edge"
 fields = [
   { name = "from_component", type = "str" },
@@ -351,12 +330,14 @@ label = "to_component"
 
 [[entity]]
 name = "Entity"
+context = "Design model"
 summary = "a data-model node"
 fields = [
   { name = "name", type = "str" },
   { name = "summary", type = "str" },
   { name = "fields", type = "list[Field]" },
   { name = "relationships", type = "list[Relationship]" },
+  { name = "context", type = "str", optional = true },
 ]
 [[entity.relationship]]
 to = "Field"
@@ -369,6 +350,7 @@ label = "relationships"
 
 [[entity]]
 name = "Field"
+context = "Design model"
 summary = "one entity field, shown in the data-model view"
 fields = [
   { name = "name", type = "str" },
@@ -378,6 +360,7 @@ fields = [
 
 [[entity]]
 name = "Relationship"
+context = "Design model"
 summary = "a directed data-model edge"
 fields = [
   { name = "from_entity", type = "str" },
@@ -392,6 +375,7 @@ label = "to_entity"
 
 [[entity]]
 name = "Decision"
+context = "Design model"
 summary = "an architecture decision on the canvas"
 fields = [
   { name = "id", type = "str" },
@@ -407,6 +391,7 @@ label = "affects"
 
 [[entity]]
 name = "TargetRef"
+context = "Review"
 summary = "what a comment anchors to; str() is the element id"
 fields = [
   { name = "kind", type = "str" },
@@ -415,6 +400,7 @@ fields = [
 
 [[entity]]
 name = "Comment"
+context = "Review"
 summary = "the root of an anchored thread"
 fields = [
   { name = "id", type = "str" },
@@ -435,6 +421,7 @@ label = "thread"
 
 [[entity]]
 name = "Reply"
+context = "Review"
 summary = "one reply in a thread"
 fields = [
   { name = "author", type = "engineer | agent" },
@@ -444,6 +431,7 @@ fields = [
 
 [[entity]]
 name = "Section"
+context = "Rendering"
 summary = "a table-of-contents entry"
 fields = [
   { name = "title", type = "str" },
@@ -457,6 +445,7 @@ label = "children"
 
 [[entity]]
 name = "Diagram"
+context = "Rendering"
 summary = "a rendered view; derived, never authored"
 fields = [
   { name = "kind", type = "architecture | data-model" },
@@ -466,6 +455,7 @@ fields = [
 
 [[entity]]
 name = "SpecBundle"
+context = "Emit"
 summary = "the generated spec markdown"
 fields = [
   { name = "feature", type = "str" },
@@ -476,6 +466,7 @@ fields = [
 
 [[entity]]
 name = "VocabularyFlag"
+context = "Emit"
 summary = "a backticked term the glossary lacks (NFR-5)"
 fields = [
   { name = "term", type = "str" },

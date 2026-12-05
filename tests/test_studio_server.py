@@ -131,3 +131,13 @@ def test_version_changes_when_the_model_changes(tmp_path, studio):
     os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
     v2 = json.loads(_get(base + "/api/version")[1])["version"]
     assert v1 != v2
+
+
+def test_the_page_maps_every_diagram_color_to_a_theme_token():
+    from foundry.studio.render import DIAGRAM_PALETTE
+    from foundry.studio.server import page
+    html = page()
+    assert "/*DIAGRAM_PALETTE*/" not in html
+    for name, hex_ in DIAGRAM_PALETTE.items():
+        assert f'[fill="{hex_}"] {{ fill: var(--d-{name}); }}' in html
+        assert html.count(f"--d-{name}:") == 3, f"--d-{name} needs light, system-dark, and forced-dark values"
