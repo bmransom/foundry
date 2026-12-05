@@ -1,17 +1,19 @@
 Feature: foundry studio reviews a design model
   `foundry studio <feature>` loads `roadmap/specs/<feature>/design-model.toml`, serves the
-  review UI on localhost — both Graphviz views, the TOC, the requirements — and persists
+  review UI on localhost — both views (laid out by Graphviz), the TOC, the requirements — and persists
   comments anchored to element ids in `design-comments.json` (spec-studio US-1..US-3, US-5).
   This is a process contract for the `foundry studio` entrypoint; `tests/test_studio_server.py`
   runs it over real HTTP.
 
+  @AC-1.1 @AC-3.2
   Scenario: The review state carries both views with every clickable element
     Given a repository with the spec-studio design model
     When I serve "foundry studio spec-studio" and fetch the review state
-    Then the architecture view's SVG carries every component, interaction, and decision id
-    And the data-model view's SVG carries every entity, field, and relationship id
+    Then the architecture layout places every component, interaction, and decision id
+    And the data-model layout places every entity, field, and relationship id
     And the TOC anchors every story, requirement, and decision
 
+  @AC-2.1 @AC-2.2 @AC-2.3
   Scenario: A comment on a clicked element persists, then resolves
     Given a repository with the spec-studio design model
     When I post a comment "why a store?" on "component:design-comments.json"

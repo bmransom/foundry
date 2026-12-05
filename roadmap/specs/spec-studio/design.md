@@ -21,7 +21,7 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 | Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
 | Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is evergreen architecture knowledge (the OKF `architecture` type), each feature's delta is dated and folds in at merge |
-| Open questions settled (2026-12-04) | edits to existing elements are a note on the touch; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
+| Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
 
 ## Vocabulary and provenance
 
@@ -59,7 +59,8 @@ non-empty, no whitespace). Enums are `Literal` types.
   `Component`), `entities` (list of `Entity`), `decisions` (list of `Decision`), `base`
   (optional path to the system model, relative to this file), `touches` (list of `Touch`).
 - **`Touch`** — an existing system element this feature changes or relies on: `id` (an
-  element id; resolves in the base), `change` (`modify` | `use`), `note` (optional).
+  element id; resolves in the base), `change` (`modify` | `use`), `note` (optional),
+  `interactions` (new outgoing edges from a touched component; the merge appends them).
 - **`Story`** — `id` (`US-<n>`, unique), `title`.
 - **`Requirement`** — `id` (unique), `kind` (`functional` | `non-functional`), `statement`,
   `story` (functional: required, resolves to a `Story`; NFR: absent), `category` (NFR:
@@ -167,7 +168,8 @@ same string:
   change depends on it, or the feature declares `use`).
 - **`tiers(model, kind) -> dict[str, str]`** — node id → `change` | `impact` | `context`,
   computed from the focus set over the view's graph: impact walks edges backwards from the
-  changes, context walks them forward one step.
+  changes (stopping at a declared `use`, which is unchanged), context walks them forward
+  one step.
 - **`post_comment(feature_dir, model, target, body) -> Comment`**, **`reply(feature_dir,
   id, author, body) -> Comment`**, **`resolve_comment(feature_dir, id) -> Comment`**,
   **`reopen_comment(feature_dir, id) -> Comment`** — the review loop over
@@ -201,7 +203,7 @@ unknown or missing required key is a `ModelError`. The parent table supplies
 | Table | Struct | Required keys | Optional keys |
 |---|---|---|---|
 | top level | `DesignModel` | `feature`, `title`, `summary` | `base`; `story`, `requirement`, `component`, `entity`, `decision`, `touch` (arrays) |
-| `[[touch]]` | `Touch` | `id`, `change` | `note` |
+| `[[touch]]` | `Touch` | `id`, `change` | `note`, `interaction` (array; component touches only) |
 | `[[story]]` | `Story` | `id`, `title` | — |
 | `[[requirement]]` | `Requirement` | `id`, `kind`, `statement` | `story`, `category` (required by `kind`), `touches` |
 | `[[component]]` | `Component` | `name`, `kind`, `summary` | `interaction` (array), `context` |
