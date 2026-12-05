@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 
+from foundry.studio.focus import focus_set, node_of, tiers
 from foundry.studio.graph import to_graph
 from foundry.studio.load import element_ids
 from foundry.studio.model import Component, DesignModel, Entity, TargetRef
@@ -47,50 +48,76 @@ def _text_w(text: str, kind: str) -> float:
     return len(text) * _CHAR[kind]
 
 
-def _decisions_by_card(m: DesignModel) -> dict[str, list]:
-    """Each decision rides in the card of its first affected component."""
-    out: dict[str, list] = {}
-    for d in m.decisions:
-        if d.affects:
-            out.setdefault(d.affects[0], []).append(d)
-    return out
+def _decisions_for(m: DesignModel, card_id: str) -> list:
+    """Every decision affecting this card or one of its fields: a decision shows on each card
+    it affects, and the copies are one element."""
+    return [d for d in m.decisions if any(a == card_id or node_of(a) == card_id for a in d.affects)]
 
 
-def _component_card(c: Component, decisions: list) -> dict:
+def _decision_rows(decisions: list) -> list[dict]:
+    return [{"id": f"decision:{d.id}", "label": d.id, "status": d.status, "tooltip": d.title} for d in decisions]
+
+
+BADGES = {"new": "New", "modify": "Modify", "use": "Uses", "impact": "Impact"}
+
+
+def _badge(tier: str | None, change: str | None) -> str | None:
+    if tier == "change":
+        return BADGES[change]
+    if tier == "impact":
+        return BADGES["impact"]
+    return BADGES["use"] if change == "use" else None
+
+
+def _finish(card: dict, tier: str | None, change: str | None, extra_w: float) -> dict:
+    badge = _badge(tier, change)
+    card.update(tier=tier, change=change if tier in ("change", "context") else None, badge=badge)
+    card["w"] = round(max(card["w"], extra_w + (_text_w(badge, "small") + 28 if badge else 0)))
+    return card
+
+
+def _component_card(c: Component, m: DesignModel, tier: str | None, change: str | None) -> dict:
     g = GEOMETRY
-    rows = [{"id": f"decision:{d.id}", "label": d.id, "status": d.status, "tooltip": d.title} for d in decisions]
-    w = max(g["min_w"], _text_w(c.name, "title") + 2 * g["pad"], _text_w(c.kind, "small") + 2 * g["pad"],
+    rows = _decision_rows(_decisions_for(m, f"component:{c.name}"))
+    title_w = _text_w(c.name, "title") + 2 * g["pad"]
+    w = max(g["min_w"], title_w, _text_w(c.kind, "small") + 2 * g["pad"],
             *(_text_w(r["label"], "small") + 2 * g["pad"] + 28 for r in rows))
     h = g["header"] + len(rows) * g["row"] + (g["foot"] if rows else 0)
-    return {"id": f"component:{c.name}", "title": c.name, "subtitle": c.kind, "style": c.kind,
-            "tooltip": c.summary, "context": c.context, "rows": rows, "w": round(w), "h": h}
+    card = {"id": f"component:{c.name}", "title": c.name, "subtitle": c.kind, "style": c.kind,
+            "tooltip": c.summary, "context": c.context, "rows": rows, "w": w, "h": h}
+    return _finish(card, tier, change, title_w)
 
 
-def _entity_card(e: Entity) -> dict:
+def _entity_card(e: Entity, m: DesignModel, tier: str | None, change: str | None) -> dict:
     g = GEOMETRY
     rows = [{"id": f"field:{e.name}.{f.name}", "label": f.name + ("?" if f.optional else ""), "detail": f.type,
              "tooltip": f"{f.name}{'?' if f.optional else ''}: {f.type}"} for f in e.fields]
-    w = max(g["min_w"], _text_w(e.name, "title") + 2 * g["pad"],
-            *(_text_w(r["label"], "body") + 24 + _text_w(r["detail"], "mono") + 2 * g["pad"] for r in rows))
+    rows += _decision_rows(_decisions_for(m, f"entity:{e.name}"))
+    title_w = _text_w(e.name, "title") + 2 * g["pad"]
+    w = max(g["min_w"], title_w,
+            *(_text_w(r["label"], "body") + 24 + _text_w(r.get("detail", ""), "mono") + 2 * g["pad"] for r in rows))
     h = g["entity_header"] + len(rows) * g["row"] + (g["foot"] if rows else 0)
-    return {"id": f"entity:{e.name}", "title": e.name, "subtitle": "", "style": "entity",
-            "tooltip": e.summary, "context": e.context, "rows": rows, "w": round(w), "h": h}
+    card = {"id": f"entity:{e.name}", "title": e.name, "subtitle": "", "style": "entity",
+            "tooltip": e.summary, "context": e.context, "rows": rows, "w": w, "h": h}
+    return _finish(card, tier, change, title_w)
 
 
 def _cards(m: DesignModel, kind: str) -> list[dict]:
+    t, fs = tiers(m, kind), focus_set(m)
     if kind == "architecture":
-        by_card = _decisions_by_card(m)
-        cards = [_component_card(c, by_card.get(c.name, [])) for c in m.components]
+        cards = [_component_card(c, m, t.get(f"component:{c.name}"), fs.get(f"component:{c.name}"))
+                 for c in m.components]
         # A decision that affects nothing gets a card of its own.
         for d in m.decisions:
             if not d.affects:
                 cards.append({"id": f"decision:{d.id}", "title": d.id, "subtitle": "decision", "style": "decision",
-                              "status": d.status, "tooltip": d.title, "context": None, "rows": [],
+                              "status": d.status, "tooltip": d.title, "context": None, "rows": [], "tier": None,
+                              "change": None, "badge": None,
                               "w": round(max(GEOMETRY["min_w"], _text_w(d.id, "title") + 2 * GEOMETRY["pad"])),
                               "h": GEOMETRY["header"]})
         return cards
     if kind == "data-model":
-        return [_entity_card(e) for e in m.entities]
+        return [_entity_card(e, m, t.get(f"entity:{e.name}"), fs.get(f"entity:{e.name}")) for e in m.entities]
     raise ValueError(f"unknown view kind '{kind}' (architecture | data-model)")
 
 
@@ -103,7 +130,10 @@ def _edges(m: DesignModel, kind: str) -> list[dict]:
 def to_dot(m: DesignModel, kind: str) -> str:
     """The layout graph for one view: a fixed-size box per card, labelled edges, and one
     cluster per bounded context."""
-    cards = _cards(m, kind)
+    return _dot(kind, _cards(m, kind), _edges(m, kind))
+
+
+def _dot(kind: str, cards: list[dict], edges: list[dict]) -> str:
     out = [
         f"digraph {_q(kind)} {{",
         '  graph [rankdir=LR, nodesep=0.45, ranksep=1.0, pad=0.25, fontname="Helvetica", fontsize=12]',
@@ -125,7 +155,7 @@ def to_dot(m: DesignModel, kind: str) -> str:
         out.append(f"    label={_q(ctx)}; margin=16")
         out.extend("  " + line for line in lines)
         out.append("  }")
-    for e in _edges(m, kind):
+    for e in edges:
         out.append(f"  {_q(e['from'])} -> {_q(e['to'])} [id={_q(e['id'])}, label={_q(e['label'])}]")
     out.append("}")
     return "\n".join(out) + "\n"
@@ -155,11 +185,18 @@ def run_dot(dot: str, fmt: str = "json0") -> str:
     return proc.stdout
 
 
-def layout(m: DesignModel, kind: str) -> dict:
-    """One view, laid out: cards (center x/y, w/h, title, rows), edges, and context groups.
-    Coordinates are px with y growing downward."""
-    cards = _cards(m, kind)
-    graph = json.loads(run_dot(to_dot(m, kind)))
+def layout(m: DesignModel, kind: str, scope: str = "system") -> dict:
+    """One view, laid out: cards (center x/y, w/h, title, rows, tier), edges, and context
+    groups; px with y growing downward. `scope="focus"` keeps only a feature's tiered cards
+    (change, impact, context) and lays out just those; without a base it equals "system"."""
+    if scope not in ("system", "focus"):
+        raise ValueError(f"unknown scope '{scope}' (system | focus)")
+    cards, edges = _cards(m, kind), _edges(m, kind)
+    if scope == "focus" and any(c["tier"] for c in cards):
+        cards = [c for c in cards if c["tier"]]
+        keep = {c["id"] for c in cards}
+        edges = [e for e in edges if e["from"] in keep and e["to"] in keep]
+    graph = json.loads(run_dot(_dot(kind, cards, edges)))
     height = float(graph["bb"].split(",")[3])
     centers = {}
     for obj in graph.get("objects", []):
@@ -173,7 +210,7 @@ def layout(m: DesignModel, kind: str) -> dict:
         if card["context"]:
             groups.setdefault(card["context"], []).append(card["id"])
     return {
-        "kind": kind, "geometry": GEOMETRY, "nodes": cards, "edges": _edges(m, kind),
+        "kind": kind, "scope": scope, "geometry": GEOMETRY, "nodes": cards, "edges": edges,
         "groups": [{"label": label, "members": members} for label, members in groups.items()],
     }
 

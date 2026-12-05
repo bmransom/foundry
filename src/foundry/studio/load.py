@@ -9,6 +9,8 @@ Read-only: the tool never writes the model.
 
 from __future__ import annotations
 
+import dataclasses
+import os
 import re
 import tomllib
 from pathlib import Path
@@ -71,10 +73,20 @@ def _check_references(m: DesignModel, problems: Problems) -> None:
         for r in e.relationships:
             if r.to_entity not in entities:
                 problems.add(f"entity '{e.name}'", f"relationship '{r.label}' to unknown entity '{r.to_entity}'")
+    anchors = set(element_ids(m))
     for d in m.decisions:
         for a in d.affects:
-            if a not in components:
-                problems.add(f"decision '{d.id}'", f"affects unknown component '{a}'")
+            kind, sep, _ = a.partition(":")
+            if not sep:
+                problems.add(f"decision '{d.id}'", f"affects '{a}' is not an element id (e.g. component:{a})")
+            elif kind not in ("component", "entity", "field"):
+                problems.add(f"decision '{d.id}'", f"affects must name a component, entity, or field, not '{a}'")
+            elif a not in anchors:
+                problems.add(f"decision '{d.id}'", f"affects unknown element '{a}'")
+    for r in m.requirements:
+        for t in r.touches:
+            if t not in anchors:
+                problems.add(f"requirement '{r.id}'", f"touches unknown element '{t}'")
 
 
 def _check_ownership(m: DesignModel, problems: Problems) -> None:
@@ -108,16 +120,61 @@ def anchor_ids(m: DesignModel) -> set[str]:
     return set(element_ids(m))
 
 
-def load_model(path: Path | str) -> DesignModel:
-    path = Path(path)
+def _check_delta(m: DesignModel, own_decisions: set[str], problems: Problems) -> None:
+    """A delta's links stay deterministic: touches resolve in the base; a feature's
+    requirement touches and decision affects stay inside its focus set (US-6)."""
+    from foundry.studio.focus import focus_set, in_focus
+    base_ids = set(element_ids(m.system))
+    for t in m.touches:
+        if t.id not in base_ids:
+            problems.add(f"touch '{t.id}'", f"touch '{t.id}' does not resolve in the system model")
+    fs = focus_set(m)
+    for r in m.requirements:
+        for t in r.touches:
+            if not in_focus(m, t, fs):
+                problems.add(f"requirement '{r.id}'", f"touch '{t}' is outside the feature's focus set")
+    for d in m.decisions:
+        if d.id in own_decisions:
+            for a in d.affects:
+                if not in_focus(m, a, fs):
+                    problems.add(f"decision '{d.id}'", f"affects '{a}' is outside the feature's focus set")
+
+
+def _parse(path: Path) -> dict:
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as e:
         raise ModelError(f"{path}: invalid TOML: {e}") from e
     except OSError as e:
         raise ModelError(f"{path}: cannot read: {e.strerror}") from e
+
+
+def load_model(path: Path | str, *, _as_base: bool = False) -> DesignModel:
+    """Load one design model. With a `base`, load the system model too and return the merge
+    — the base's elements plus the feature's — with the base kept as `system`."""
+    path = Path(path)
+    data = _parse(path)
     problems = Problems()
     model = read(DesignModel, data, "model", problems)
+    own_decisions = {d.id for d in model.decisions}
+    if model.base and _as_base:
+        raise ModelError(f"{path}: a base model may not have its own base ('{model.base}')")
+    if model.base:
+        base_path = Path(os.path.normpath(path.parent / model.base))
+        try:
+            system = load_model(base_path, _as_base=True)
+        except ModelError as e:
+            raise ModelError(f"{path}:\n  model: base {base_path}: {e}") from e
+        for kind, own, theirs in (("component", model.components, system.components),
+                                  ("entity", model.entities, system.entities)):
+            names = {x.name for x in theirs}
+            for x in own:
+                if x.name in names:
+                    problems.add("model", f"{kind} '{x.name}' is already in the system model; touch it instead "
+                                          f"([[touch]] id = \"{kind}:{x.name}\")")
+        model = dataclasses.replace(
+            model, components=system.components + model.components, entities=system.entities + model.entities,
+            decisions=system.decisions + model.decisions, system=system)
     _check_requirements(model, problems)
     _check_references(model, problems)
     seen: set[str] = set()
@@ -128,6 +185,8 @@ def load_model(path: Path | str) -> DesignModel:
     if model.feature and model.feature != path.parent.name:
         problems.add("model", f"feature '{model.feature}' differs from its directory '{path.parent.name}'")
     _check_ownership(model, problems)
+    if model.system is not None:
+        _check_delta(model, own_decisions, problems)
     if problems.items:
         raise ModelError(f"{path}:\n  " + "\n  ".join(problems.items))
     return model

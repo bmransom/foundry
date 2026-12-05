@@ -54,7 +54,7 @@ DEFECTS = {
     "duplicate name": ('name = "Team"', 'name = "User"', r"duplicate entity 'User'"),
     "dangling interaction": ('to = "db"', 'to = "nope"', r"unknown component 'nope'"),
     "dangling relationship": ('to = "Team"', 'to = "Nobody"', r"unknown entity 'Nobody'"),
-    "dangling affects": ('affects = ["api"]', 'affects = ["ghost"]', r"unknown component 'ghost'"),
+    "dangling affects": ('affects = ["component:api"]', 'affects = ["component:ghost"]', r"affects unknown element 'component:ghost'"),
     "dangling story": ('story = "US-1"', 'story = "US-9"', r"unknown story 'US-9'"),
     "bad enum": ('kind = "store"', 'kind = "database"', r"'database'.*service"),
     "functional with category": ('story = "US-1"\n', 'story = "US-1"\ncategory = "cost"\n', r"functional .*category"),

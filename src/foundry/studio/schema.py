@@ -35,7 +35,7 @@ def _key(f: dataclasses.Field) -> str:
 
 
 def _authored(cls) -> list[dataclasses.Field]:
-    return [f for f in dataclasses.fields(cls) if not f.metadata.get("owner")]
+    return [f for f in dataclasses.fields(cls) if not (f.metadata.get("owner") or f.metadata.get("derived"))]
 
 
 def _required(f: dataclasses.Field) -> bool:

@@ -72,6 +72,12 @@
               "usability"
             ],
             "description": "non-functional only"
+          },
+          "touches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -253,6 +259,39 @@
           "id",
           "title",
           "status"
+        ]
+      }
+    },
+    "base": {
+      "type": "string",
+      "description": "path of the system model this feature is a delta on, relative to this file"
+    },
+    "touch": {
+      "type": "array",
+      "items": {
+        "description": "An existing system element a feature modifies or relies on, named by element id.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "an element id in the base system model, e.g. component:cli"
+          },
+          "change": {
+            "enum": [
+              "modify",
+              "use"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "what changes, in a sentence"
+          }
+        },
+        "required": [
+          "id",
+          "change"
         ]
       }
     }

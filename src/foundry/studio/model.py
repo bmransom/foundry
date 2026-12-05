@@ -24,6 +24,7 @@ NfrCategory = Literal["performance", "security", "reliability", "operability", "
 ComponentKind = Literal["service", "module", "store", "external"]
 RelationshipKind = Literal["has-one", "has-many", "references"]
 DecisionStatus = Literal["open", "accepted", "superseded"]
+TouchChange = Literal["modify", "use"]
 
 
 class ModelError(ValueError):
@@ -31,11 +32,13 @@ class ModelError(ValueError):
 
 
 def toml(default=dataclasses.MISSING, *, key: str | None = None, owner: bool = False, name: bool = False,
-         pattern: str | None = None, hint: str | None = None, doc: str | None = None):
+         pattern: str | None = None, hint: str | None = None, doc: str | None = None, derived: bool = False):
     """A dataclass field with its schema: TOML `key` (default: the field name), `owner`
     (supplied by the parent table, never authored), `name` (non-empty, no whitespace),
-    `pattern` (a regex the value matches; `hint` names it in errors), `doc` (for editors)."""
-    meta = {"key": key, "owner": owner, "name": name, "pattern": pattern, "hint": hint, "doc": doc}
+    `pattern` (a regex the value matches; `hint` names it in errors), `doc` (for editors),
+    `derived` (filled by the loader, never authored)."""
+    meta = {"key": key, "owner": owner, "name": name, "pattern": pattern, "hint": hint, "doc": doc,
+            "derived": derived}
     return dataclasses.field(default=default, metadata=meta)
 
 
@@ -54,6 +57,7 @@ class Requirement:
     statement: str = toml(doc="EARS for a functional requirement: WHEN/WHILE/IF/WHERE/THE … SHALL …")
     story: str | None = toml(None, doc="functional only: the story id")
     category: NfrCategory | None = toml(None, doc="non-functional only")
+    touches: tuple[str, ...] = toml((), doc="element ids this criterion changes; in a feature, inside its focus set")
 
 
 @dataclass(frozen=True)
@@ -107,8 +111,16 @@ class Decision:
     id: str = toml(name=True)
     title: str = toml()
     status: DecisionStatus = toml()
-    affects: tuple[str, ...] = toml((), doc="component names")
+    affects: tuple[str, ...] = toml((), doc="element ids of the cards it affects: components, entities, fields")
     adr_ref: str | None = toml(None, doc="path of an ADR")
+
+
+@dataclass(frozen=True)
+class Touch:
+    """An existing system element a feature modifies or relies on, named by element id."""
+    id: str = toml(name=True, doc="an element id in the base system model, e.g. component:cli")
+    change: TouchChange = toml()
+    note: str | None = toml(None, doc="what changes, in a sentence")
 
 
 @dataclass(frozen=True)
@@ -122,6 +134,9 @@ class DesignModel:
     components: tuple[Component, ...] = toml((), key="component")
     entities: tuple[Entity, ...] = toml((), key="entity")
     decisions: tuple[Decision, ...] = toml((), key="decision")
+    base: str | None = toml(None, doc="path of the system model this feature is a delta on, relative to this file")
+    touches: tuple[Touch, ...] = toml((), key="touch")
+    system: DesignModel | None = toml(None, derived=True)  # the loaded base, for a delta
 
 
 @dataclass(frozen=True)

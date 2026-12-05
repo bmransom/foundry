@@ -65,6 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     studio.add_argument("feature", nargs="?", help="the spec directory name, e.g. spec-studio")
     studio.add_argument("--schema", action="store_true", help="print the design-model JSON Schema and exit")
+    studio.add_argument("--check", action="store_true", help="print the feature's punch list; exit 1 while items remain")
+    studio.add_argument("--json", action="store_true", help="with --check: emit the punch list as JSON")
     studio.add_argument("--port", type=int, default=8700, help="local port (default 8700)")
     subparsers.add_parser("doctor", help="verify the repo's foundry state (AC-6.1)")
 
@@ -304,6 +306,9 @@ def main(argv: list[str] | None = None) -> int:
         if not args.feature:
             print("foundry studio: name a feature (roadmap/specs/<feature>/design-model.toml)")
             return 2
+        if args.check:
+            from foundry.studio.punch import check_report
+            return check_report(Path.cwd(), args.feature, as_json=args.json)
         from foundry.studio.server import serve as serve_studio
         return serve_studio(Path.cwd(), args.feature, port=args.port)
     if args.command == "doctor":

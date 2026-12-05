@@ -342,127 +342,127 @@ summary = "roadmap/specs/<feature>/{requirements,design,tasks}.md"
 id = "card-name"
 title = "Name the card spec-studio; CLI foundry studio"
 status = "accepted"
-affects = ["foundry-studio"]
+affects = ["component:foundry-studio"]
 
 [[decision]]
 id = "model-source"
 title = "Author the model as design-model.toml (stdlib tomllib)"
 status = "accepted"
-affects = ["design-model.toml"]
+affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "graphviz-delivery"
 title = "Lay out with the system dot (>= 2.42); the page draws"
 status = "accepted"
-affects = ["dot"]
+affects = ["component:dot"]
 
 [[decision]]
 id = "element-anchoring"
 title = "A drawn element's id is its TargetRef string"
 status = "accepted"
-affects = ["renderer"]
+affects = ["component:renderer"]
 
 [[decision]]
 id = "adr-scope"
 title = "No ADR persistence; adr_ref is an authored pointer"
 status = "accepted"
-affects = ["design-model.toml"]
+affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "schema-source"
 title = "The dataclasses are the one schema; JSON Schema is generated (stdlib only)"
 status = "accepted"
-affects = ["design-model.toml"]
+affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "cycle-rules"
 title = "Ownership edges may not loop (self-containment aside); other cycles may"
 status = "accepted"
-affects = ["renderer"]
+affects = ["component:renderer"]
 
 [[decision]]
 id = "link-by-id"
 title = "A feature links to the system by element id ([[touch]]); a dangling id fails the load"
 status = "accepted"
-affects = ["design-model.toml"]
+affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "system-model-location"
 title = "The system model lives at knowledge/architecture/design-model.toml"
 status = "accepted"
-affects = ["system-model"]
+affects = ["component:system-model"]
 
 [[decision]]
 id = "existing-element-edits"
 title = "A feature describes edits to an existing element in its touch's note (no structured additions yet)"
 status = "accepted"
-affects = ["design-model.toml"]
+affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "fold-at-merge"
 title = "The agent folds a merged feature's delta into the system model by hand, in the merging PR"
 status = "accepted"
-affects = ["system-model"]
+affects = ["component:system-model"]
 
 [[decision]]
 id = "rename-policy"
 title = "Ids are names; a rename breaks feature links loudly, fixed in the same PR (no aliases)"
 status = "accepted"
-affects = ["system-model"]
+affects = ["component:system-model"]
 
 [[decision]]
 id = "decision-on-every-card"
 title = "A decision shows on every card it affects; selecting one copy selects all"
 status = "accepted"
-affects = ["renderer"]
+affects = ["component:renderer"]
 
 [[decision]]
 id = "affects-by-id"
 title = "A decision's affects names element ids in either view (components, entities, fields)"
 status = "accepted"
-affects = ["design-model.toml"]
+affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "punch-list-panel"
 title = "The punch list is a Problems-style panel: the whole list grouped with file:line, N / Shift+N to step, the same list from foundry studio --check"
 status = "accepted"
-affects = ["punch-list"]
+affects = ["component:punch-list"]
 
 [[decision]]
 id = "gate-on-punch-list"
 title = "Done is not gated on the punch list yet; foundry studio --check is there to script it"
 status = "accepted"
-affects = ["punch-list"]
+affects = ["component:punch-list"]
 
 [[decision]]
 id = "ac-evidence"
 title = "A criterion is checked only when a features/ Scenario carries its id as a tag"
 status = "accepted"
-affects = ["punch-list"]
+affects = ["component:punch-list"]
 
 [[decision]]
 id = "punch-list-scope"
 title = "The punch list ignores source paths for now (that is the conformance card)"
 status = "accepted"
-affects = ["punch-list"]
+affects = ["component:punch-list"]
 
 [[decision]]
 id = "layout-persistence"
 title = "Dragged positions stay per browser"
 status = "accepted"
-affects = ["foundry-studio"]
+affects = ["component:foundry-studio"]
 
 [[decision]]
 id = "generate-direction"
 title = "One-shot compile or regenerate-in-place?"
 status = "open"
-affects = ["spec-generator"]
+affects = ["component:spec-generator"]
 
 [[decision]]
 id = "spec-feasibility"
 title = "Can the model alone yield a gate-passing spec?"
 status = "open"
-affects = ["spec-generator"]
+affects = ["component:spec-generator"]
 
 # ── Data model ────────────────────────────────────────────────────────────────
 

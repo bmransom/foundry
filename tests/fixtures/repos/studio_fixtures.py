@@ -62,7 +62,7 @@ summary = "a team"
 id = "d1"
 title = "Pick a store"
 status = "open"
-affects = ["api"]
+affects = ["component:api"]
 '''
 
 

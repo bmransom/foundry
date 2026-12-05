@@ -127,3 +127,37 @@ def test_too_old_dot_is_rejected(monkeypatch):
 def test_a_failing_run_raises():
     with pytest.raises(RendererError, match="dot failed"):
         run_dot("digraph { a -> }")
+
+
+@needs_dot
+def test_a_decision_shows_on_every_card_it_affects(tmp_path):
+    from studio_delta_fixtures import write_delta
+    lay = layout(load_model(write_delta(tmp_path)), "architecture")
+    rows = {n["id"]: [r["id"] for r in n["rows"]] for n in lay["nodes"]}
+    assert "decision:fmt" in rows["component:reporter"] and "decision:fmt" in rows["component:core"]
+    assert rows["component:store"] == ["decision:storage"]
+
+
+@needs_dot
+def test_a_decision_on_a_field_shows_on_its_entity_card(tmp_path):
+    text = write_model(tmp_path).read_text().replace('affects = ["component:api"]', 'affects = ["field:User.email"]')
+    lay = layout(load_model(write_model(tmp_path, text)), "data-model")
+    user = next(n for n in lay["nodes"] if n["id"] == "entity:User")
+    assert [r["id"] for r in user["rows"]] == ["field:User.email", "field:User.team", "decision:d1"]
+
+
+@needs_dot
+def test_the_focus_scope_keeps_only_tiered_cards(tmp_path):
+    from studio_delta_fixtures import write_delta
+    model = load_model(write_delta(tmp_path))
+    focus = layout(model, "architecture", scope="focus")
+    tiers = {n["id"]: (n["tier"], n.get("change")) for n in focus["nodes"]}
+    assert tiers == {
+        "component:reporter": ("change", "new"), "component:core": ("change", "modify"),
+        "component:cli": ("impact", None), "component:user": ("impact", None),
+        "component:store": ("context", None),
+    }
+    assert all(e["from"] in tiers and e["to"] in tiers for e in focus["edges"])
+    system = layout(model, "architecture", scope="system")
+    other = next(n for n in system["nodes"] if n["id"] == "component:other")
+    assert other["tier"] is None, "the system scope keeps everything, untiered where unrelated"
