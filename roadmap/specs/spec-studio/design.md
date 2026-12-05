@@ -1,0 +1,238 @@
+> **Status:** In progress (2026-12-04) — tracked on the [board](../../ROADMAP.md).
+
+# spec-studio — design
+
+A design-review tool built on one **design model** — the single source for everything the
+UI shows and everything it emits. It renders two Graphviz views (architecture; data model
+with field names), carries the functional + non-functional requirements and decisions,
+collects anchored comments, and — once aligned — compiles to the foundry spec files. Derived
+read-only: the tool regenerates views and specs from the model and never edits the model;
+all state lives in version-controlled files; glossary vocabulary is enforced.
+
+## Decisions (2026-12-04)
+
+| Question | Decision | Why |
+|---|---|---|
+| Card name | **spec-studio** (was `decision-ui`); CLI `foundry studio` | names the output — a spec an agent builds from |
+| Model source | `roadmap/specs/<feature>/design-model.toml`, read with stdlib `tomllib` | human- and agent-authorable, diffable, multi-line strings; zero dependencies; the tool never writes it |
+| Graphviz delivery | system `dot` (≥ 2.42) via `dot -Tsvg` | fully local (NFR-1); the SVG exists server-side, so tests assert every anchor; one `apt-get install graphviz` in CI |
+| Comment anchoring | click an SVG element; its `id` **is** the `TargetRef` string | a probe on `dot` 15.0 emitted ids for entities, edges, and HTML-label field cells (`a_`-prefixed); requirements and stories anchor from the TOC pane |
+
+## Bounded contexts
+
+| Context | Owns | Boundary |
+|---|---|---|
+| Design model | stories, requirements, components, entities, decisions — the single source | the only authored state; the tool reads it |
+| Review | anchored comments and their resolve state | reads the model; writes `design-comments.json` |
+| Rendering | the two Graphviz views + the UI (TOC pane, canvas, comments pane) | derived from the model + comments; writes nothing |
+| Emit | the generated spec bundle (requirements/design/tasks) | derived from an aligned model |
+
+## Public surface
+
+Structs first — the design model is the spine; views, comments, and the spec bundle derive
+from it. All structs are frozen dataclasses; a violated invariant raises `ModelError` naming
+the file and the element.
+
+- **`DesignModel`** — `feature` (the spec directory name), `title`, `summary`, `stories`
+  (list of `Story`), `requirements` (list of `Requirement`), `components` (list of
+  `Component`), `entities` (list of `Entity`), `decisions` (list of `Decision`).
+- **`Story`** — `id` (`US-<n>`, unique), `title`.
+- **`Requirement`** — `id` (unique), `kind` (`functional` | `non-functional`), `statement`,
+  `story` (functional: required, resolves to a `Story`; NFR: absent), `category` (NFR:
+  required, one of `performance` | `security` | `reliability` | `operability` |
+  `maintainability` | `cost` | `usability`; functional: absent). A functional `statement`
+  is EARS: it contains `SHALL` and opens with `WHEN`, `WHILE`, `IF`, `WHERE`, or `THE`.
+- **`Component`** — an architecture node. `name` (unique), `kind` (`service` | `module` |
+  `store` | `external`), `summary`, `interactions` (list of `Interaction`).
+- **`Interaction`** — `from_component` (the owning component), `to_component` (resolves to
+  a `Component`), `label`. The `(from_component, to_component)` pair is unique.
+- **`Entity`** — a data-model node. `name` (unique), `summary`, `fields` (list of `Field`),
+  `relationships` (list of `Relationship`).
+- **`Field`** — `name` (unique within its entity), `type` (free text, e.g. `list[Story]`),
+  `optional` (bool, default false).
+- **`Relationship`** — `from_entity` (the owning entity), `to_entity` (resolves to an
+  `Entity`), `kind` (`has-one` | `has-many` | `references`), `label` (unique within its
+  entity).
+- **`Decision`** — an architecture decision on the canvas. `id` (unique), `title`, `status`
+  (`open` | `accepted` | `superseded`), `affects` (component names; each resolves),
+  `adr_ref` (path of the persisted ADR, optional).
+- **`TargetRef`** — what a comment anchors to. `kind` (`story` | `requirement` |
+  `component` | `interaction` | `entity` | `field` | `relationship` | `decision`), `ref`.
+  `str(target)` is `<kind>:<ref>` — the element id in the table below.
+- **`Comment`** — the root of a thread. `id` (`c<n>`, sequential), `target` (`TargetRef`),
+  `body`, `status` (`open` | `resolved`), `thread` (list of `Reply`), `created_at`
+  (ISO-8601 UTC).
+- **`Reply`** — `author` (`engineer` | `agent`), `body`, `created_at`.
+- **`Section`** — a TOC entry. `title`, `anchor` (an element id or a view id), `children`
+  (list of `Section`).
+- **`Diagram`** — `kind` (`architecture` | `data-model`), `dot`, `svg`. Derived; never
+  authored.
+- **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
+  aligned `DesignModel`.
+
+**Element ids** — one id per model element; the SVG `id`, the `TargetRef` string, and the
+TOC anchor are the same string:
+
+| Element | Id | Rendered in |
+|---|---|---|
+| story | `story:US-1` | TOC |
+| requirement | `requirement:AC-1.1` | TOC |
+| component | `component:<name>` | architecture |
+| interaction | `interaction:<from>-><to>` | architecture |
+| decision | `decision:<id>` | architecture |
+| entity | `entity:<name>` | data-model |
+| field | `field:<entity>.<name>` | data-model |
+| relationship | `relationship:<entity>.<label>` | data-model |
+
+**Interfaces**
+
+- **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`.
+- **`anchor_ids(model) -> set[str]`** — every element id; the comment-anchor universe.
+- **`to_dot(model, kind) -> str`** — the Graphviz source for one view, styled.
+- **`render_svg(dot) -> str`** — run `dot -Tsvg`; raise `RendererError` when `dot` is
+  missing or older than 2.42, naming the install command.
+- **`post_comment(path, target, body) -> Comment`**, **`reply(path, id, author, body)`**,
+  **`resolve_comment(path, id)`**, **`reopen_comment(path, id)`** — the review loop over
+  `design-comments.json`.
+- **`toc(model) -> list[Section]`** — the left-pane navigation.
+- **`generate_specs(model) -> SpecBundle`** — compile the aligned model to spec markdown
+  (US-4); `write_specs(bundle, repo_root)` writes `roadmap/specs/<feature>/`.
+- **CLI:** `foundry studio <feature> [--port 8700]` — serve the review UI for one feature.
+
+**Wire formats**
+
+`roadmap/specs/<feature>/design-model.toml` — authored; arrays of tables mirror the
+structs, the owner of an `Interaction` or `Relationship` is its parent table, and an
+unknown key is a `ModelError`:
+
+```toml
+feature = "spec-studio"
+title = "spec-studio"
+summary = "..."
+
+[[story]]
+id = "US-1"
+title = "See the design as two diagrams"
+
+[[requirement]]
+id = "AC-1.1"
+kind = "functional"
+story = "US-1"
+statement = "THE tool SHALL render ..."
+
+[[component]]
+name = "load_model"
+kind = "module"
+summary = "parse + validate the TOML"
+[[component.interaction]]
+to = "to_dot"
+label = "DesignModel"
+
+[[entity]]
+name = "Field"
+summary = "one entity field"
+fields = [
+  { name = "name", type = "str" },
+  { name = "optional", type = "bool" },
+]
+[[entity.relationship]]
+to = "Entity"
+kind = "references"
+label = "owner"
+
+[[decision]]
+id = "graphviz-delivery"
+title = "System dot binary"
+status = "accepted"
+affects = ["render_svg"]
+```
+
+`roadmap/specs/<feature>/design-comments.json` — tool-written: `{"comments": [Comment, …]}`
+sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
+
+## Invariants
+
+- **Single source**: every `Diagram` and the `SpecBundle` derive from the `DesignModel`;
+  the tool regenerates them and never writes `design-model.toml` (NFR-2).
+- Every cross-reference resolves — `Interaction.to_component`, `Relationship.to_entity`,
+  `Decision.affects`, `Requirement.story` — and names are unique in their scope; a
+  violation is a `ModelError` naming the file and the element.
+- Every id in `anchor_ids(model)` for a view's element kinds appears as an element id in
+  that view's SVG — a model element the engineer cannot click is a bug.
+- `post_comment` rejects a target absent from `anchor_ids(model)`. A stored comment whose
+  target stops resolving (the model changed) shows as **orphaned** — never dropped.
+- A functional `Requirement` is EARS; the review surfaces functional and non-functional
+  alike (US-5).
+- The data-model view shows **field names** (US-1); the architecture view shows
+  interactions and decisions.
+- Model, comments, and generated specs are **version-controlled files** (NFR-3) — no
+  hidden store.
+- A missing or too-old `dot` fails loudly with the install command — never a blank view.
+- A generated `SpecBundle` passes the repo's spec-stage gate (AC-4.2).
+
+## Metrics
+
+| Metric | Target | Measured by |
+|---|---|---|
+| Anchor coverage | 100% of diagram element ids clickable | T2 test: `anchor_ids` ⊆ SVG ids per view |
+| Render latency | < 1 s per view for the dog-food model (NFR-4) | T2 tracer: time `render_svg` on the sample |
+| Comment round-trip | post → persisted → re-rendered < 300 ms (NFR-4) | T3 Scenario timing |
+| Spec acceptance | the generated dog-food bundle passes the spec gate | T4 test |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  SRC["design-model.toml"] --> M["load_model"]
+  M --> AV["to_dot architecture → render_svg"]
+  M --> DV["to_dot data-model (+fields) → render_svg"]
+  M --> TOC["toc (left pane)"]
+  DOT["dot (system binary)"] -.-> AV & DV
+  AV & DV & TOC --> UI["foundry studio: TOC · canvas · comments"]
+  UI -->|click element id → TargetRef| CM["post_comment / reply / resolve"]
+  CM --> STORE["design-comments.json"]
+  STORE -. agent edits the model .-> SRC
+  M -->|aligned| GEN["generate_specs → roadmap/specs/<feature>/"]
+```
+
+## Class model
+
+```mermaid
+classDiagram
+  DesignModel "1" --> "*" Story
+  DesignModel "1" --> "*" Requirement
+  DesignModel "1" --> "*" Component
+  DesignModel "1" --> "*" Entity
+  DesignModel "1" --> "*" Decision
+  Requirement --> "0..1" Story : story
+  Component "1" --> "*" Interaction
+  Entity "1" --> "*" Field
+  Entity "1" --> "*" Relationship
+  Decision --> "*" Component : affects
+  Decision ..> "0..1" AdrRecord : accepted →
+  Comment --> TargetRef
+  Comment "1" --> "*" Reply
+  Section "1" --> "*" Section : children
+  DesignModel ..> Diagram : renders
+  DesignModel ..> Section : toc
+  DesignModel ..> SpecBundle : generates
+```
+
+## Reuse and retirement
+
+New package `src/foundry/studio/`. Reused from the prototype (`src/foundry/decision/`):
+`capture.persist_adr` (an accepted `Decision` → an ADR), `capture.check_vocabulary` +
+`glossary_terms` (NFR-5), and the stdlib `http.server` pattern. The unshipped gut-check game
+is parked on the local branch `attic/decision-game`. T5 retires the committed prototype
+surfaces: `foundry decide`, `render_surface`, `source.py`, `roadmap/decisions/`, the
+**Open decision** / **Decision outcome** / **Decision surface** glossary rows, and the
+prototype ADR `knowledge/decisions/surface.md`.
+
+## Open questions
+
+```json
+{"open_questions": [
+  {"topic": "invariant", "question": "generate_specs direction: one-shot compile (model → spec, read-only forever) or regenerate-in-place that preserves hand edits? One-shot matches the derived stance."},
+  {"topic": "feasibility", "question": "Does the model carry enough to generate a spec that passes the spec gate unaided (it lacks interfaces, invariants, metrics, tasks today), or does it seed a draft an agent completes? Settle before T4; the answer may add tables to design-model.toml."}
+]}
+```

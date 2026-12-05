@@ -1,6 +1,6 @@
 > **Status:** In progress (2026-12-04) — tracked on the [board](../../ROADMAP.md).
 
-# decision-ui — requirements
+# spec-studio — requirements
 
 A local, collaborative **design-review tool**: it renders a repo's design as two
 well-styled Graphviz views — an **architecture** diagram and a **data model** (with field
@@ -50,13 +50,14 @@ knowledge/ADR persistence, and glossary wiring.
 
 ## Non-functional requirements
 
-- NFR-1 **Local & self-contained** — runs from one command against the current repo, no
-  external service; stdlib + a pinned diagram renderer (Graphviz `dot`).
+- NFR-1 **Local & self-contained** — runs from one command (`foundry studio <feature>`)
+  against the current repo, no external service; stdlib + the system Graphviz `dot` (≥ 2.42).
 - NFR-2 **Derived / single-source** — every view and the generated spec come from one design
   model; the UI cannot desync from it (the correctness stance the 2026-12-02 research and
   foundry's docs-sync both favor).
-- NFR-3 **Durable, inspectable state** — comments and the design model persist as
-  version-controlled files in the repo (reviewable, diffable), not a hidden database.
+- NFR-3 **Durable, inspectable state** — the design model (`design-model.toml`) and its
+  comments (`design-comments.json`) persist as version-controlled files in the spec
+  directory (reviewable, diffable), not a hidden database.
 - NFR-4 **Responsive** — diagram render + comment round-trip feel immediate at a human-design
   scale (tens of entities/components), not enterprise scale.
 - NFR-5 **Honest provenance** — generated specs and decisions use the glossary's canonical

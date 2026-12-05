@@ -1,0 +1,469 @@
+# The spec-studio design model — the single source its views and spec derive from.
+# Authored by the engineer and the agent; `foundry studio` only reads it.
+
+feature = "spec-studio"
+title = "spec-studio"
+summary = """
+A local design-review tool: it renders a feature's design model as two Graphviz views
+(architecture; data model with field names), collects comments anchored to any element,
+and compiles the aligned model to the foundry spec markdown an agent builds from."""
+
+# ── Stories + requirements ────────────────────────────────────────────────────
+
+[[story]]
+id = "US-1"
+title = "See the design as two diagrams"
+
+[[story]]
+id = "US-2"
+title = "Select and comment on any part"
+
+[[story]]
+id = "US-3"
+title = "Two collapsible panes"
+
+[[story]]
+id = "US-4"
+title = "Align, then generate the spec"
+
+[[story]]
+id = "US-5"
+title = "Review both requirement kinds"
+
+[[requirement]]
+id = "AC-1.1"
+kind = "functional"
+story = "US-1"
+statement = "THE tool SHALL render an architecture view (components, interactions, decisions) and a separate data-model view (entities with their field names), both derived from the design model."
+
+[[requirement]]
+id = "AC-1.2"
+kind = "functional"
+story = "US-1"
+statement = "THE tool SHALL regenerate both views from the model and never hand-edit a diagram."
+
+[[requirement]]
+id = "AC-2.1"
+kind = "functional"
+story = "US-2"
+statement = "WHEN the engineer selects a diagram element or a requirement, THE tool SHALL let them attach a comment anchored to that element."
+
+[[requirement]]
+id = "AC-2.2"
+kind = "functional"
+story = "US-2"
+statement = "WHEN a comment is submitted, THE tool SHALL persist it where the agent reads it to iterate the design."
+
+[[requirement]]
+id = "AC-2.3"
+kind = "functional"
+story = "US-2"
+statement = "WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new status."
+
+[[requirement]]
+id = "AC-3.1"
+kind = "functional"
+story = "US-3"
+statement = "THE tool SHALL show a collapsible right pane listing every comment with its status."
+
+[[requirement]]
+id = "AC-3.2"
+kind = "functional"
+story = "US-3"
+statement = "THE tool SHALL show a collapsible left pane with a table of contents of the requirements, both views, and the decisions."
+
+[[requirement]]
+id = "AC-4.1"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer generates the spec, THE tool SHALL write requirements.md, design.md, and tasks.md from the model in the repo's spec format."
+
+[[requirement]]
+id = "AC-4.2"
+kind = "functional"
+story = "US-4"
+statement = "THE generated spec SHALL pass the repo's spec-stage gate."
+
+[[requirement]]
+id = "AC-5.1"
+kind = "functional"
+story = "US-5"
+statement = "THE tool SHALL show functional and non-functional requirements, each commentable."
+
+[[requirement]]
+id = "NFR-1"
+kind = "non-functional"
+category = "operability"
+statement = "Runs from one command against the current repo with no external service: stdlib plus the system Graphviz dot (>= 2.42)."
+
+[[requirement]]
+id = "NFR-2"
+kind = "non-functional"
+category = "reliability"
+statement = "Every view and the generated spec derive from one design model; the UI cannot desync from it."
+
+[[requirement]]
+id = "NFR-3"
+kind = "non-functional"
+category = "maintainability"
+statement = "The model and its comments persist as version-controlled files in the spec directory."
+
+[[requirement]]
+id = "NFR-4"
+kind = "non-functional"
+category = "performance"
+statement = "A view renders in under 1 s and a comment round-trips in under 300 ms at tens of elements."
+
+[[requirement]]
+id = "NFR-5"
+kind = "non-functional"
+category = "maintainability"
+statement = "Generated specs use the glossary's canonical vocabulary and flag a coined term."
+
+# ── Architecture ──────────────────────────────────────────────────────────────
+
+[[component]]
+name = "design-model.toml"
+kind = "store"
+summary = "the authored design model"
+[[component.interaction]]
+to = "load_model"
+label = "parsed by"
+
+[[component]]
+name = "load_model"
+kind = "module"
+summary = "parse + validate the model; ModelError on a violation"
+[[component.interaction]]
+to = "to_dot"
+label = "DesignModel"
+[[component.interaction]]
+to = "toc"
+label = "DesignModel"
+[[component.interaction]]
+to = "generate_specs"
+label = "aligned DesignModel"
+
+[[component]]
+name = "to_dot"
+kind = "module"
+summary = "build the styled Graphviz source for one view"
+[[component.interaction]]
+to = "render_svg"
+label = "DOT"
+
+[[component]]
+name = "render_svg"
+kind = "module"
+summary = "run dot -Tsvg"
+[[component.interaction]]
+to = "dot"
+label = "dot -Tsvg"
+[[component.interaction]]
+to = "foundry studio"
+label = "SVG"
+
+[[component]]
+name = "dot"
+kind = "external"
+summary = "system Graphviz binary"
+
+[[component]]
+name = "toc"
+kind = "module"
+summary = "the left-pane table of contents"
+[[component.interaction]]
+to = "foundry studio"
+label = "sections"
+
+[[component]]
+name = "foundry studio"
+kind = "service"
+summary = "the local review UI: TOC, canvas, comments"
+[[component.interaction]]
+to = "post_comment"
+label = "element id + body"
+
+[[component]]
+name = "post_comment"
+kind = "module"
+summary = "the review loop: post, reply, resolve, reopen"
+[[component.interaction]]
+to = "design-comments.json"
+label = "writes"
+
+[[component]]
+name = "design-comments.json"
+kind = "store"
+summary = "anchored comment threads"
+
+[[component]]
+name = "agent"
+kind = "external"
+summary = "the coding agent iterating the design"
+[[component.interaction]]
+to = "design-comments.json"
+label = "reads + replies"
+[[component.interaction]]
+to = "design-model.toml"
+label = "edits"
+
+[[component]]
+name = "generate_specs"
+kind = "module"
+summary = "compile the aligned model to spec markdown"
+[[component.interaction]]
+to = "spec files"
+label = "writes"
+
+[[component]]
+name = "spec files"
+kind = "store"
+summary = "roadmap/specs/<feature>/{requirements,design,tasks}.md"
+
+[[decision]]
+id = "card-name"
+title = "Name the card spec-studio; CLI foundry studio"
+status = "accepted"
+affects = ["foundry studio"]
+
+[[decision]]
+id = "model-source"
+title = "Author the model as design-model.toml (stdlib tomllib)"
+status = "accepted"
+affects = ["design-model.toml", "load_model"]
+
+[[decision]]
+id = "graphviz-delivery"
+title = "Render with the system dot binary (>= 2.42)"
+status = "accepted"
+affects = ["render_svg", "dot"]
+
+[[decision]]
+id = "element-anchoring"
+title = "An SVG element id is its TargetRef string"
+status = "accepted"
+affects = ["to_dot", "foundry studio"]
+
+[[decision]]
+id = "generate-direction"
+title = "One-shot compile or regenerate-in-place?"
+status = "open"
+affects = ["generate_specs"]
+
+[[decision]]
+id = "spec-feasibility"
+title = "Can the model alone yield a gate-passing spec?"
+status = "open"
+affects = ["generate_specs"]
+
+# ── Data model ────────────────────────────────────────────────────────────────
+
+[[entity]]
+name = "DesignModel"
+summary = "the single source"
+fields = [
+  { name = "feature", type = "str" },
+  { name = "title", type = "str" },
+  { name = "summary", type = "str" },
+  { name = "stories", type = "list[Story]" },
+  { name = "requirements", type = "list[Requirement]" },
+  { name = "components", type = "list[Component]" },
+  { name = "entities", type = "list[Entity]" },
+  { name = "decisions", type = "list[Decision]" },
+]
+[[entity.relationship]]
+to = "Story"
+kind = "has-many"
+label = "stories"
+[[entity.relationship]]
+to = "Requirement"
+kind = "has-many"
+label = "requirements"
+[[entity.relationship]]
+to = "Component"
+kind = "has-many"
+label = "components"
+[[entity.relationship]]
+to = "Entity"
+kind = "has-many"
+label = "entities"
+[[entity.relationship]]
+to = "Decision"
+kind = "has-many"
+label = "decisions"
+
+[[entity]]
+name = "Story"
+summary = "a user story"
+fields = [
+  { name = "id", type = "str" },
+  { name = "title", type = "str" },
+]
+
+[[entity]]
+name = "Requirement"
+summary = "a functional (EARS) or non-functional requirement"
+fields = [
+  { name = "id", type = "str" },
+  { name = "kind", type = "functional | non-functional" },
+  { name = "statement", type = "str" },
+  { name = "story", type = "str", optional = true },
+  { name = "category", type = "str", optional = true },
+]
+[[entity.relationship]]
+to = "Story"
+kind = "references"
+label = "story"
+
+[[entity]]
+name = "Component"
+summary = "an architecture node"
+fields = [
+  { name = "name", type = "str" },
+  { name = "kind", type = "service | module | store | external" },
+  { name = "summary", type = "str" },
+  { name = "interactions", type = "list[Interaction]" },
+]
+[[entity.relationship]]
+to = "Interaction"
+kind = "has-many"
+label = "interactions"
+
+[[entity]]
+name = "Interaction"
+summary = "a directed architecture edge"
+fields = [
+  { name = "from_component", type = "str" },
+  { name = "to_component", type = "str" },
+  { name = "label", type = "str" },
+]
+[[entity.relationship]]
+to = "Component"
+kind = "references"
+label = "to_component"
+
+[[entity]]
+name = "Entity"
+summary = "a data-model node"
+fields = [
+  { name = "name", type = "str" },
+  { name = "summary", type = "str" },
+  { name = "fields", type = "list[Field]" },
+  { name = "relationships", type = "list[Relationship]" },
+]
+[[entity.relationship]]
+to = "Field"
+kind = "has-many"
+label = "fields"
+[[entity.relationship]]
+to = "Relationship"
+kind = "has-many"
+label = "relationships"
+
+[[entity]]
+name = "Field"
+summary = "one entity field, shown in the data-model view"
+fields = [
+  { name = "name", type = "str" },
+  { name = "type", type = "str" },
+  { name = "optional", type = "bool" },
+]
+
+[[entity]]
+name = "Relationship"
+summary = "a directed data-model edge"
+fields = [
+  { name = "from_entity", type = "str" },
+  { name = "to_entity", type = "str" },
+  { name = "kind", type = "has-one | has-many | references" },
+  { name = "label", type = "str" },
+]
+[[entity.relationship]]
+to = "Entity"
+kind = "references"
+label = "to_entity"
+
+[[entity]]
+name = "Decision"
+summary = "an architecture decision on the canvas"
+fields = [
+  { name = "id", type = "str" },
+  { name = "title", type = "str" },
+  { name = "status", type = "open | accepted | superseded" },
+  { name = "affects", type = "list[str]" },
+  { name = "adr_ref", type = "str", optional = true },
+]
+[[entity.relationship]]
+to = "Component"
+kind = "references"
+label = "affects"
+
+[[entity]]
+name = "TargetRef"
+summary = "what a comment anchors to; str() is the element id"
+fields = [
+  { name = "kind", type = "str" },
+  { name = "ref", type = "str" },
+]
+
+[[entity]]
+name = "Comment"
+summary = "the root of an anchored thread"
+fields = [
+  { name = "id", type = "str" },
+  { name = "target", type = "TargetRef" },
+  { name = "body", type = "str" },
+  { name = "status", type = "open | resolved" },
+  { name = "thread", type = "list[Reply]" },
+  { name = "created_at", type = "str" },
+]
+[[entity.relationship]]
+to = "TargetRef"
+kind = "has-one"
+label = "target"
+[[entity.relationship]]
+to = "Reply"
+kind = "has-many"
+label = "thread"
+
+[[entity]]
+name = "Reply"
+summary = "one reply in a thread"
+fields = [
+  { name = "author", type = "engineer | agent" },
+  { name = "body", type = "str" },
+  { name = "created_at", type = "str" },
+]
+
+[[entity]]
+name = "Section"
+summary = "a table-of-contents entry"
+fields = [
+  { name = "title", type = "str" },
+  { name = "anchor", type = "str" },
+  { name = "children", type = "list[Section]" },
+]
+[[entity.relationship]]
+to = "Section"
+kind = "has-many"
+label = "children"
+
+[[entity]]
+name = "Diagram"
+summary = "a rendered view; derived, never authored"
+fields = [
+  { name = "kind", type = "architecture | data-model" },
+  { name = "dot", type = "str" },
+  { name = "svg", type = "str" },
+]
+
+[[entity]]
+name = "SpecBundle"
+summary = "the generated spec markdown"
+fields = [
+  { name = "feature", type = "str" },
+  { name = "requirements_md", type = "str" },
+  { name = "design_md", type = "str" },
+  { name = "tasks_md", type = "str" },
+]
