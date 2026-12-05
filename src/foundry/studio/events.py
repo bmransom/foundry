@@ -18,6 +18,7 @@ from pathlib import Path
 LISTENING_S = 60  # a heartbeat younger than this means an agent is listening
 BEAT_EVERY_S = 15
 ACTORS = ("engineer", "agent", "studio")
+WAKES = ("comment.posted", "comment.replied", "comment.reopened")  # what an agent must answer
 _LOCK = threading.Lock()
 
 
@@ -78,10 +79,15 @@ class EventLog:
         return {"listening": self.listening(), "last_seen": seen}
 
 
+def wakes(e: dict) -> bool:
+    return e.get("actor") == "engineer" and e.get("event") in WAKES
+
+
 def wait_for(feature_dir: Path | str, since: int | None = None, timeout: float = 0, poll: float = 0.5,
              beat_every: float = BEAT_EVERY_S) -> tuple[list[dict], int]:
-    """Block until an engineer event arrives after line `since` (default: now), beating the
-    heartbeat meanwhile; return every event after `since` and the next offset. `timeout` 0
+    """Block until the engineer comments (posts, replies, or reopens) after line `since`
+    (default: now), beating the heartbeat meanwhile; return every event after `since` — the
+    selections that led up to it ride along as context — and the next offset. `timeout` 0
     waits forever; on timeout, return what arrived (possibly nothing)."""
     log = EventLog(feature_dir)
     since = log.size() if since is None else since
@@ -89,7 +95,7 @@ def wait_for(feature_dir: Path | str, since: int | None = None, timeout: float =
     log.beat()
     while True:
         events, nxt = log.read(since)
-        if any(e.get("actor") == "engineer" for e in events):
+        if any(wakes(e) for e in events):
             return events, nxt
         now = time.monotonic()
         if timeout and now - start >= timeout:

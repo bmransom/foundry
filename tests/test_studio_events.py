@@ -96,3 +96,18 @@ def test_the_cli_answers_as_the_agent_and_waits(feature, monkeypatch, capsys):
     assert [json.loads(x)["event"] for x in lines[:-1]] == ["comment.posted", "comment.replied"]
     assert lines[-1] == "next 2"
     assert main(["studio", "demo", "--wait", "--timeout", "0.3"]) == 124, "nothing new: times out"
+
+
+def test_a_selection_does_not_wake_the_listener_but_rides_along(feature):
+    feature_dir, model = feature
+    log = EventLog(feature_dir)
+    out = {}
+    t = threading.Thread(target=lambda: out.update(r=wait_for(feature_dir, since=0, timeout=10, poll=0.05)))
+    t.start()
+    time.sleep(0.2)
+    log.append("selected", "engineer", target="entity:User")
+    time.sleep(0.2)
+    assert t.is_alive(), "a selection alone is not something to answer"
+    post_comment(feature_dir, model, "entity:User", "why is this here?")
+    t.join(5)
+    assert [e["event"] for e in out["r"][0]] == ["selected", "comment.posted"], "the selection is the comment's context"

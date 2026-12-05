@@ -68,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     studio.add_argument("--check", action="store_true", help="print the feature's punch list; exit 1 while items remain")
     studio.add_argument("--json", action="store_true", help="with --check: emit the punch list as JSON")
     studio.add_argument("--wait", action="store_true",
-                        help="listen: return when the engineer acts after --since, printing the events (exit 124 on --timeout)")
+                        help="listen: return when the engineer comments after --since, printing the events (exit 124 on --timeout)")
     studio.add_argument("--since", type=int, default=None, help="with --wait: the event-log line to start after (default: now)")
     studio.add_argument("--timeout", type=float, default=0, help="with --wait: seconds to wait (0 waits forever)")
     studio.add_argument("--reply", nargs=2, metavar=("COMMENT", "TEXT"), help="answer a comment thread as the agent")
@@ -308,7 +308,8 @@ def _studio_agent(args) -> int:
     for e in events:
         print(json.dumps(e, ensure_ascii=False))
     print(f"next {nxt}")
-    return 0 if any(e.get("actor") == "engineer" for e in events) else 124
+    from foundry.studio.events import wakes
+    return 0 if any(wakes(e) for e in events) else 124
 
 
 def main(argv: list[str] | None = None) -> int:

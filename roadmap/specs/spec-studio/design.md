@@ -189,7 +189,8 @@ same string:
   Every review action appends through it — `post_comment`, `reply`, `resolve_comment`, and
   `reopen_comment` take the `actor` — so the UI, the CLI, and a script all log alike.
 - **Listening:** `foundry studio <feature> --wait [--since N]` beats every 15 s and returns
-  when an engineer event arrives after line `N`, printing those events and the next offset:
+  when the engineer comments after line `N` (a selection alone does not wake it, but rides
+  along as context), printing those events and the next offset:
   the primitive any agent (a Claude Code session, a Codex run) loops on. `foundry studio
   <feature> --reply <comment> <text>` answers as the agent. `POST /api/events` takes the
   page's settled `selected` events; `GET /api/events?since=N` serves the log; `GET
