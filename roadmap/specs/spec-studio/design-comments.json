@@ -11,6 +11,16 @@
           "author": "agent",
           "body": "foundry's quick check (`foundry gate`, src/foundry/gate/). Every push runs it, via the pre-push hook and CI. It checks the board table in roadmap/ROADMAP.md, lints prose, and checks the knowledge base, then runs the repo's gate commands: scripts/check-fast.sh, the shell tests plus pytest. Its last line is `gate: PASS` or `gate: FAIL`. It's marked Impact here because this feature changes the knowledge base, which the gate checks. I've expanded its summary in the system model.",
           "created_at": "2026-12-05T05:49:44Z"
+        },
+        {
+          "author": "engineer",
+          "body": "Why is it checking the knowledge base if it is a gate?",
+          "created_at": "2026-12-05T19:03:45Z"
+        },
+        {
+          "author": "agent",
+          "body": "Because foundry counts the knowledge base as part of the product, not as side docs. A card isn't Done while a concept or the index is stale (that's the knowledge stage). The knowledge check (src/foundry/gate/knowledge.py) checks four things: frontmatter is valid, type and lifecycle values are allowed, every skill reference resolves, and knowledge/index.md is up to date. So a change that renames a skill or forgets to regenerate the index fails the push, instead of silently drifting. It's local and fast, so it runs on every push. If 'gate' reads as code-only to you, the name may be what's misleading: is the question what it checks, or whether docs belong in the same gate as tests?",
+          "created_at": "2026-12-05T19:05:44Z"
         }
       ]
     },
@@ -25,6 +35,16 @@
           "author": "agent",
           "body": "It writes foundry's setup into another repo (src/foundry/materializer/). `foundry bootstrap` runs an interview, then copies and fills the templates. `foundry update` re-syncs a bootstrapped repo, running numbered migrations (migrations/m002–m006) when a convention changes. This feature doesn't touch it; it's context, called by the cli. I've expanded its summary in the system model.",
           "created_at": "2026-12-05T05:49:44Z"
+        },
+        {
+          "author": "engineer",
+          "body": "Can we name this better?",
+          "created_at": "2026-12-05T19:04:13Z"
+        },
+        {
+          "author": "agent",
+          "body": "Yes. Two options: (1) Within this card: split the system model's 'materializer' into 'bootstrap' and 'update', named after the commands you run, the way run-command and eval-command already are. They map one-to-one to materializer/bootstrap.py and update.py. The code keeps its package name. (2) A separate card: rename the code too. 'materializer' is a recorded glossary term in 12 files, so that's a glossary change (the old name becomes debt) plus a module rename. 'installer' is my pick for the new name: bootstrap installs the setup, update upgrades it. Should I do (1) now, (2) as a card, or both?",
+          "created_at": "2026-12-05T19:05:44Z"
         }
       ]
     },
@@ -32,7 +52,7 @@
       "id": "c3",
       "target": "component:punch-list",
       "body": "What does punch list mean?",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T05:48:36Z",
       "thread": [
         {
