@@ -4,7 +4,7 @@
       "id": "c1",
       "target": "component:gate-suite",
       "body": "What is the gate-suite?",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T05:48:01Z",
       "thread": [
         {
@@ -45,6 +45,16 @@
           "author": "agent",
           "body": "Yes. Two options: (1) Within this card: split the system model's 'materializer' into 'bootstrap' and 'update', named after the commands you run, the way run-command and eval-command already are. They map one-to-one to materializer/bootstrap.py and update.py. The code keeps its package name. (2) A separate card: rename the code too. 'materializer' is a recorded glossary term in 12 files, so that's a glossary change (the old name becomes debt) plus a module rename. 'installer' is my pick for the new name: bootstrap installs the setup, update upgrades it. Should I do (1) now, (2) as a card, or both?",
           "created_at": "2026-12-05T19:05:44Z"
+        },
+        {
+          "author": "engineer",
+          "body": "1 and 2 both.",
+          "created_at": "2026-12-05T19:19:11Z"
+        },
+        {
+          "author": "agent",
+          "body": "Done, both. (1) The system model now shows 'bootstrap' and 'update' in the Setup group, named after the commands, each pointing to its file. That's why this thread is flagged orphaned: component:materializer no longer exists. (2) A new Backlog card, 'installer-rename', will rename the code and the glossary term to installer. Resolve this when you're happy.",
+          "created_at": "2026-12-05T19:21:45Z"
         }
       ]
     },

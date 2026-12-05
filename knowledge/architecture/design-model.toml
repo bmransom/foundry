@@ -37,8 +37,11 @@ label = "gate"
 to = "doctor"
 label = "doctor"
 [[component.interaction]]
-to = "materializer"
-label = "bootstrap / update"
+to = "bootstrap"
+label = "bootstrap"
+[[component.interaction]]
+to = "update"
+label = "update"
 [[component.interaction]]
 to = "eval-command"
 label = "eval"
@@ -191,13 +194,22 @@ to = "adapters"
 label = "review stage"
 
 [[component]]
-name = "materializer"
+name = "bootstrap"
 kind = "module"
 context = "Setup"
-summary = "writes foundry's setup into a consumer repo: foundry bootstrap interviews, then copies and fills the templates; foundry update re-syncs them and runs numbered migrations when a convention changes"
+summary = "foundry bootstrap: interviews, then copies and fills the templates into a consumer repo (src/foundry/materializer/bootstrap.py)"
 [[component.interaction]]
 to = "consumer-repo"
-label = "writes the setup"
+label = "installs the setup"
+
+[[component]]
+name = "update"
+kind = "module"
+context = "Setup"
+summary = "foundry update: re-syncs a bootstrapped repo with the templates, running numbered migrations when a convention changes (src/foundry/materializer/update.py)"
+[[component.interaction]]
+to = "consumer-repo"
+label = "upgrades the setup"
 
 [[component]]
 name = "harness"
