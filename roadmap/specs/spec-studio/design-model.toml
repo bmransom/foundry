@@ -160,7 +160,7 @@ summary = "run dot -Tsvg"
 to = "dot"
 label = "dot -Tsvg"
 [[component.interaction]]
-to = "foundry studio"
+to = "foundry-studio"
 label = "SVG"
 
 [[component]]
@@ -173,11 +173,11 @@ name = "toc"
 kind = "module"
 summary = "the left-pane table of contents"
 [[component.interaction]]
-to = "foundry studio"
+to = "foundry-studio"
 label = "sections"
 
 [[component]]
-name = "foundry studio"
+name = "foundry-studio"
 kind = "service"
 summary = "the local review UI: TOC, canvas, comments"
 [[component.interaction]]
@@ -213,11 +213,11 @@ name = "generate_specs"
 kind = "module"
 summary = "compile the aligned model to spec markdown"
 [[component.interaction]]
-to = "spec files"
+to = "spec-files"
 label = "writes"
 
 [[component]]
-name = "spec files"
+name = "spec-files"
 kind = "store"
 summary = "roadmap/specs/<feature>/{requirements,design,tasks}.md"
 
@@ -225,7 +225,7 @@ summary = "roadmap/specs/<feature>/{requirements,design,tasks}.md"
 id = "card-name"
 title = "Name the card spec-studio; CLI foundry studio"
 status = "accepted"
-affects = ["foundry studio"]
+affects = ["foundry-studio"]
 
 [[decision]]
 id = "model-source"
@@ -243,7 +243,13 @@ affects = ["render_svg", "dot"]
 id = "element-anchoring"
 title = "An SVG element id is its TargetRef string"
 status = "accepted"
-affects = ["to_dot", "foundry studio"]
+affects = ["to_dot", "foundry-studio"]
+
+[[decision]]
+id = "adr-scope"
+title = "No ADR persistence; adr_ref is an authored pointer"
+status = "accepted"
+affects = ["design-model.toml"]
 
 [[decision]]
 id = "generate-direction"
@@ -466,4 +472,12 @@ fields = [
   { name = "requirements_md", type = "str" },
   { name = "design_md", type = "str" },
   { name = "tasks_md", type = "str" },
+]
+
+[[entity]]
+name = "VocabularyFlag"
+summary = "a backticked term the glossary lacks (NFR-5)"
+fields = [
+  { name = "term", type = "str" },
+  { name = "where", type = "str" },
 ]

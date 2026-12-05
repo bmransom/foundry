@@ -2,68 +2,65 @@
 
 # spec-studio — requirements
 
-A local, collaborative **design-review tool**: it renders a repo's design as two
-well-styled Graphviz views — an **architecture** diagram and a **data model** (with field
-names) — lets the engineer select and comment on any part, feeds those comments back to the
-backend to iterate the design, and once aligned **compiles the design to the foundry spec
-markdown** (`requirements.md`/`design.md`/`tasks.md`) an agent then builds from. Reviewed
-against both **functional and non-functional** requirements. Dog-fooded: foundry's own
-design is the first thing it reviews.
+A local, collaborative **design-review tool**: it renders a feature's design model as two
+Graphviz views — an **architecture** diagram and a **data model** (with field names) — lets
+the engineer comment on any element, persists those comments where the agent reads them to
+iterate the design, and once aligned **compiles the model to the foundry spec markdown**
+(`requirements.md`/`design.md`/`tasks.md`) an agent then builds from. It reviews both
+**functional and non-functional** requirements. Dog-fooded: its own design
+(`design-model.toml` beside this file) is the first thing it reviews.
 
-This supersedes the earlier decision-card / "gut-check game" explorations (kept in git
-history as throwaway prototypes). What carries forward: the derived-from-source backbone,
-knowledge/ADR persistence, and glossary wiring.
+This supersedes the decision-card / "gut-check game" prototype (`foundry decide`); its
+glossary reader and stdlib server pattern carry forward.
 
 ## Functional requirements
 
+The model (`design-model.toml`) carries these same statements; the two must not drift.
+
 ### US-1 See the design as two diagrams
-- AC-1.1 THE tool SHALL render an **architecture** Graphviz view (components/services and
-  their interactions, plus architecture decisions) and a **separate data-model** Graphviz
-  view showing entities and their **field names**, both derived from the design source.
-- AC-1.2 THE diagrams SHALL be well-styled (readable typography, clear edges, grouping) and
-  derived read-only — the tool never hand-edits a diagram, it regenerates from the model.
+- AC-1.1 THE tool SHALL render an architecture view (components, interactions, decisions)
+  and a separate data-model view (entities with their field names), both derived from the
+  design model.
+- AC-1.2 THE tool SHALL regenerate both views from the model and never hand-edit a diagram.
 
 ### US-2 Select and comment on any part
-- AC-2.1 WHEN the engineer selects a node, edge, or region of either diagram (or a
-  requirement/section), THE tool SHALL let them attach a comment anchored to that target.
-- AC-2.2 WHEN a comment is submitted, THE tool SHALL send it to the backend so the agent can
-  act on it to iterate the design and the views.
-- AC-2.3 THE engineer SHALL be able to **resolve** (and reopen) a comment.
+- AC-2.1 WHEN the engineer selects a diagram element or a requirement, THE tool SHALL let
+  them attach a comment anchored to that element.
+- AC-2.2 WHEN a comment is submitted, THE tool SHALL persist it where the agent reads it to
+  iterate the design.
+- AC-2.3 WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new
+  status.
 
 ### US-3 Two collapsible panes
-- AC-3.1 THE right pane SHALL list all conversations/comments with their resolve state and
-  be collapsible.
-- AC-3.2 THE left pane SHALL show a table of contents of the design (requirements, both
-  diagrams, decisions) for quick navigation, and be collapsible.
+- AC-3.1 THE tool SHALL show a collapsible right pane listing every comment with its status.
+- AC-3.2 THE tool SHALL show a collapsible left pane with a table of contents of the
+  requirements, both views, and the decisions.
 
 ### US-4 Align, then generate the spec
-- AC-4.1 WHEN the design is aligned (comments resolved to the engineer's satisfaction), THE
-  tool SHALL generate the foundry spec files (`requirements.md`, `design.md`, `tasks.md`)
-  from the design model, in the repo's spec format.
-- AC-4.2 THE generated spec SHALL be what an agent picks up to build — i.e. it passes the
-  repo's spec-stage gate (Public surface + Invariants present, glossary vocabulary).
+- AC-4.1 WHEN the engineer generates the spec, THE tool SHALL write `requirements.md`,
+  `design.md`, and `tasks.md` from the model in the repo's spec format.
+- AC-4.2 THE generated spec SHALL pass the repo's spec-stage gate.
 
 ### US-5 Review both requirement kinds
-- AC-5.1 THE review SHALL cover **functional** requirements (behavior, EARS) and
-  **non-functional** requirements (performance, security, reliability, operability, cost),
-  each visible and commentable.
+- AC-5.1 THE tool SHALL show functional and non-functional requirements, each commentable.
 
 ## Non-functional requirements
 
-- NFR-1 **Local & self-contained** — runs from one command (`foundry studio <feature>`)
-  against the current repo, no external service; stdlib + the system Graphviz `dot` (≥ 2.42).
-- NFR-2 **Derived / single-source** — every view and the generated spec come from one design
-  model; the UI cannot desync from it (the correctness stance the 2026-12-02 research and
-  foundry's docs-sync both favor).
-- NFR-3 **Durable, inspectable state** — the design model (`design-model.toml`) and its
-  comments (`design-comments.json`) persist as version-controlled files in the spec
-  directory (reviewable, diffable), not a hidden database.
-- NFR-4 **Responsive** — diagram render + comment round-trip feel immediate at a human-design
-  scale (tens of entities/components), not enterprise scale.
-- NFR-5 **Honest provenance** — generated specs and decisions use the glossary's canonical
-  vocabulary; a coined term is flagged to register (carries from the prototype).
+- NFR-1 **Local & self-contained** (operability) — runs from one command
+  (`foundry studio <feature>`) against the current repo with no external service: stdlib
+  plus the system Graphviz `dot` (≥ 2.42).
+- NFR-2 **Derived / single-source** (reliability) — every view and the generated spec
+  derive from one design model; the UI cannot desync from it.
+- NFR-3 **Durable, inspectable state** (maintainability) — the model
+  (`design-model.toml`) and its comments (`design-comments.json`) persist as
+  version-controlled files in the spec directory.
+- NFR-4 **Responsive** (performance) — a view renders in under 1 s and a comment
+  round-trips in under 300 ms at tens of elements.
+- NFR-5 **Honest provenance** (maintainability) — generated specs use the glossary's
+  canonical vocabulary and flag a coined term.
 
 ## Out of scope (first build)
-Real-time multi-user collaboration; two-way editing of code from the UI; auto-layout beyond
-Graphviz; rendering a live codebase's actual architecture (that's the conformance/drift
+Real-time multi-user collaboration; anchoring to diagram regions (clusters) or prose
+sections; persisting ADRs from the UI; two-way editing of code from the UI; auto-layout
+beyond Graphviz; rendering a live codebase's actual architecture (the conformance/drift
 problem — a later card). The first build reviews the *design*, not the running system.

@@ -18,9 +18,10 @@ card/game surfaces.
   sample; each seeded defect fails.*
 - **T2** `studio/render.py`: `to_dot` for both views — architecture (components +
   interactions + decisions) and data-model (entities + **field names** + relationships),
-  styled — and `render_svg` (system `dot` ≥ 2.42, `RendererError` when missing). CI installs
-  graphviz. *Gate: pytest — every view element id appears in the DOT and the SVG; render
-  latency on the sample recorded (< 1 s).*
+  per design.md §Interfaces — and `render_svg` (system `dot` ≥ 2.42, `a_` prefix stripped,
+  `RendererError` when missing or failing). CI installs graphviz; its first run is the
+  2.42 tracer (open question 3). *Gate: pytest — each view's clickable ids appear in its
+  DOT and SVG; a seeded missing id fails; render latency on the sample recorded (< 1 s).*
 
 ## Wave 2 — the review UI + comments
 - **T3** `foundry studio <feature>`: serve the UI — left TOC pane (collapsible), center
@@ -30,15 +31,17 @@ card/game surfaces.
   real entrypoint. *Gate: `foundry gate`; Scenario green.*
 
 ## Wave 3 — compile to spec
-- **T4** Settle the two open questions, then `generate_specs(model) -> SpecBundle` +
-  `write_specs`: emit `roadmap/specs/<feature>/{requirements,design,tasks}.md` from the
-  aligned model, functional + non-functional requirements, in the repo's spec format.
-  *Gate: pytest — the generated spec passes the spec-stage checks (Public surface +
-  Invariants present; `foundry rubric spec` obligations).*
+- **T4** Settle open questions 1–2, then `generate_specs(model) -> SpecBundle`,
+  `write_specs`, `vocabulary_flags`, and `foundry studio <feature> --generate`: emit
+  `roadmap/specs/<feature>/{requirements,design,tasks}.md` from the aligned model,
+  functional + non-functional requirements, in the repo's spec format. *Gate: pytest — the
+  generated bundle carries the status header, EARS criteria, Public surface, Invariants,
+  Metrics, and both diagrams, and passes the prose linter; a fresh-context spec-review of
+  the dog-food bundle returns `SPEC_REVIEW: CLEAN`.*
 
 ## Wave 4 — close
-- **T5** Knowledge: glossary terms (spec-studio, design model, element id) with
-  provenance; board row. Retire the prototype surfaces listed in design.md §Reuse and
-  retirement. Dog-food: review this tool's own design in the tool and generate its next
-  spec. *Gate: `foundry gate`.*
+- **T5** Knowledge: the design.md §Vocabulary and provenance rows into
+  `knowledge/glossary.md`; board row. Retire the prototype surfaces listed in design.md
+  §Reuse and retirement. Dog-food: review this tool's own design in the tool and generate
+  its next spec. *Gate: `foundry gate`.*
 - **T6** Fresh-context `code-review`; apply findings. *Gate: `CODE_REVIEW: PASS`.*
