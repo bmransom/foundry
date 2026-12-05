@@ -287,6 +287,27 @@
           "note": {
             "type": "string",
             "description": "what changes, in a sentence"
+          },
+          "interaction": {
+            "type": "array",
+            "items": {
+              "description": "A directed architecture edge from its parent component.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "the component this one calls or writes"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "label"
+              ]
+            }
           }
         },
         "required": [

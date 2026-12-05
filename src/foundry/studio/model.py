@@ -121,6 +121,8 @@ class Touch:
     id: str = toml(name=True, doc="an element id in the base system model, e.g. component:cli")
     change: TouchChange = toml()
     note: str | None = toml(None, doc="what changes, in a sentence")
+    interactions: tuple[Interaction, ...] = toml((), key="interaction",
+                                                doc="new edges from the touched component (components only)")
 
 
 @dataclass(frozen=True)

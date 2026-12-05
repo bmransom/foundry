@@ -2,6 +2,7 @@
 # The spec-studio design model — the single source its views and spec derive from.
 # Authored by the engineer and the agent; `foundry studio` only reads it.
 
+base = "../../../knowledge/architecture/design-model.toml"
 feature = "spec-studio"
 title = "spec-studio"
 summary = """
@@ -234,14 +235,6 @@ statement = "Generated specs use the glossary's canonical vocabulary and flag a 
 # ── Architecture ──────────────────────────────────────────────────────────────
 
 [[component]]
-name = "engineer"
-kind = "external"
-summary = "reviews the design and comments"
-[[component.interaction]]
-to = "foundry-studio"
-label = "reviews + comments"
-
-[[component]]
 name = "foundry-studio"
 kind = "service"
 summary = "the local review UI: loads the model, serves the views, records comments"
@@ -293,23 +286,6 @@ kind = "store"
 summary = "anchored comment threads"
 
 [[component]]
-name = "agent"
-kind = "external"
-summary = "the coding agent iterating the design"
-[[component.interaction]]
-to = "design-comments.json"
-label = "reads + replies"
-[[component.interaction]]
-to = "design-model.toml"
-label = "edits"
-[[component.interaction]]
-to = "system-model"
-label = "folds the delta in at merge"
-[[component.interaction]]
-to = "punch-list"
-label = "--check --json"
-
-[[component]]
 name = "punch-list"
 kind = "module"
 summary = "derives what is left: open decisions, open comments, unchecked criteria, in that order"
@@ -319,11 +295,6 @@ label = "open threads"
 [[component.interaction]]
 to = "scenarios"
 label = "AC tags"
-
-[[component]]
-name = "scenarios"
-kind = "store"
-summary = "features/*.feature: Scenarios tagged with the criteria they check (@AC-7.1)"
 
 [[component]]
 name = "spec-generator"
@@ -394,7 +365,7 @@ affects = ["component:system-model"]
 
 [[decision]]
 id = "existing-element-edits"
-title = "A feature describes edits to an existing element in its touch's note (no structured additions yet)"
+title = "A component touch may add outgoing interactions; other edits to an existing element are a note"
 status = "accepted"
 affects = ["component:design-model.toml"]
 
@@ -463,6 +434,51 @@ id = "spec-feasibility"
 title = "Can the model alone yield a gate-passing spec?"
 status = "open"
 affects = ["component:spec-generator"]
+
+# ── Touches: the existing system elements this feature modifies or uses ─────────
+
+[[touch]]
+id = "component:cli"
+change = "modify"
+note = "adds the foundry studio subcommand"
+[[touch.interaction]]
+to = "foundry-studio"
+label = "studio"
+
+[[touch]]
+id = "component:engineer"
+change = "use"
+note = "reviews the design in the studio"
+[[touch.interaction]]
+to = "foundry-studio"
+label = "reviews + comments"
+
+[[touch]]
+id = "component:harness"
+change = "use"
+note = "the coding agent: reads comments, edits the model, folds deltas, runs --check"
+[[touch.interaction]]
+to = "design-comments.json"
+label = "reads + replies"
+[[touch.interaction]]
+to = "design-model.toml"
+label = "edits"
+[[touch.interaction]]
+to = "system-model"
+label = "folds the delta in at merge"
+[[touch.interaction]]
+to = "punch-list"
+label = "--check --json"
+
+[[touch]]
+id = "component:scenarios"
+change = "use"
+note = "Scenarios tagged with the criteria they check"
+
+[[touch]]
+id = "component:knowledge-base"
+change = "modify"
+note = "adds the system model (knowledge/architecture/) and the glossary terms"
 
 # ── Data model ────────────────────────────────────────────────────────────────
 

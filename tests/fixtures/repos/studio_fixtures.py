@@ -7,6 +7,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 SAMPLE = REPO / "roadmap" / "specs" / "spec-studio" / "design-model.toml"
+SYSTEM = REPO / "knowledge" / "architecture" / "design-model.toml"
 
 MINIMAL = '''\
 feature = "demo"
@@ -74,7 +75,11 @@ def write_model(root: Path, text: str = MINIMAL, feature: str = "demo") -> Path:
 
 
 def copy_sample(root: Path) -> Path:
+    """The dog-food model and the system model it is a delta on."""
     path = root / "roadmap" / "specs" / "spec-studio" / "design-model.toml"
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(SAMPLE, path)
+    system = root / "knowledge" / "architecture" / "design-model.toml"
+    system.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(SYSTEM, system)
     return path

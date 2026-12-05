@@ -1,0 +1,416 @@
+#:schema ../../src/foundry/studio/design-model.schema.json
+# foundry's system model: its current architecture and data model, kept current (evergreen).
+# A feature's design model is a delta on this file (`base`), linked by element id; when the
+# feature's card merges, its delta folds in here (spec-studio US-6).
+
+feature = "architecture"
+title = "foundry"
+summary = """
+A self-hosted Claude Code plugin and Python CLI that bootstraps a spec-driven engineering
+setup into a repo and drives each board card through a gated lifecycle — spec, plan, build,
+verify, knowledge, review, finish — in a headless harness, recording every run."""
+
+# ── Architecture ──────────────────────────────────────────────────────────────
+
+[[component]]
+name = "engineer"
+kind = "external"
+summary = "runs foundry commands and reviews the work"
+[[component.interaction]]
+to = "cli"
+label = "foundry <command>"
+
+[[component]]
+name = "cli"
+kind = "module"
+summary = "foundry's entry point (argparse); dispatches each subcommand"
+[[component.interaction]]
+to = "run-command"
+label = "run"
+[[component.interaction]]
+to = "runs-command"
+label = "runs"
+[[component.interaction]]
+to = "gate-suite"
+label = "gate"
+[[component.interaction]]
+to = "doctor"
+label = "doctor"
+[[component.interaction]]
+to = "materializer"
+label = "bootstrap / update"
+[[component.interaction]]
+to = "eval-command"
+label = "eval"
+[[component.interaction]]
+to = "review-command"
+label = "review"
+[[component.interaction]]
+to = "rubrics"
+label = "rubric <stage>"
+
+[[component]]
+name = "run-command"
+kind = "module"
+context = "Lifecycle"
+summary = "foundry run <card>: resolve the card, make its worktree, drive it, record the run"
+[[component.interaction]]
+to = "board"
+label = "resolve card"
+[[component.interaction]]
+to = "config"
+label = "route stages"
+[[component.interaction]]
+to = "git"
+label = "worktree"
+[[component.interaction]]
+to = "driver"
+label = "run"
+
+[[component]]
+name = "driver"
+kind = "module"
+context = "Lifecycle"
+summary = "the lifecycle state machine: stages behind code-evaluated gates, retry caps"
+[[component.interaction]]
+to = "adapters"
+label = "run a stage"
+[[component.interaction]]
+to = "rubrics"
+label = "stage prompts"
+[[component.interaction]]
+to = "ledger"
+label = "events"
+
+[[component]]
+name = "rubrics"
+kind = "store"
+context = "Lifecycle"
+summary = "src/foundry/rubrics/*.md: each judgment stage's contract, shared by the driver and the skills"
+
+[[component]]
+name = "adapters"
+kind = "module"
+context = "Lifecycle"
+summary = "harness adapters: argv templates, availability probe, output parsers"
+[[component.interaction]]
+to = "harness"
+label = "headless prompt"
+
+[[component]]
+name = "config"
+kind = "module"
+context = "Lifecycle"
+summary = "config.toml + manifest.json; stage routing by precedence"
+
+[[component]]
+name = "ledger"
+kind = "store"
+context = "Lifecycle"
+summary = ".foundry/runs/<run-id>/events.jsonl: append-only run events"
+
+[[component]]
+name = "runs-command"
+kind = "module"
+context = "Lifecycle"
+summary = "foundry runs list / show: read-only views over the ledger"
+[[component.interaction]]
+to = "ledger"
+label = "reads"
+
+[[component]]
+name = "board"
+kind = "module"
+context = "Repo state"
+summary = "parses roadmap/ROADMAP.md card tables; resolves a card by id"
+[[component.interaction]]
+to = "roadmap"
+label = "reads"
+
+[[component]]
+name = "roadmap"
+kind = "store"
+context = "Repo state"
+summary = "roadmap/ROADMAP.md (the board) and roadmap/specs/<feature>/"
+
+[[component]]
+name = "knowledge-base"
+kind = "store"
+context = "Repo state"
+summary = "knowledge/: glossary, concepts, decisions, log"
+
+[[component]]
+name = "scenarios"
+kind = "store"
+context = "Repo state"
+summary = "features/*.feature: Scenarios that specify behavior before its code"
+
+[[component]]
+name = "gate-suite"
+kind = "module"
+context = "Checks"
+summary = "foundry gate: board, prose, and knowledge checks plus check-fast.sh"
+[[component.interaction]]
+to = "roadmap"
+label = "board + prose"
+[[component.interaction]]
+to = "knowledge-base"
+label = "knowledge checks"
+
+[[component]]
+name = "doctor"
+kind = "module"
+context = "Checks"
+summary = "foundry doctor: config, manifest, adapters, hooks, board"
+[[component.interaction]]
+to = "config"
+label = "checks"
+[[component.interaction]]
+to = "adapters"
+label = "probes"
+
+[[component]]
+name = "eval-command"
+kind = "module"
+context = "Checks"
+summary = "foundry eval: grades a gate by discrimination over seeded and clean fixtures"
+[[component.interaction]]
+to = "adapters"
+label = "runs cells"
+
+[[component]]
+name = "review-command"
+kind = "module"
+context = "Checks"
+summary = "foundry review <pr>: the PR review transport"
+[[component.interaction]]
+to = "gh"
+label = "PR diff + comments"
+[[component.interaction]]
+to = "adapters"
+label = "review stage"
+
+[[component]]
+name = "materializer"
+kind = "module"
+context = "Setup"
+summary = "bootstrap's copy-and-fill and update's migrations into a consumer repo"
+[[component.interaction]]
+to = "consumer-repo"
+label = "writes the setup"
+
+[[component]]
+name = "harness"
+kind = "external"
+summary = "Claude Code or Codex, running a stage headlessly or a skill interactively"
+
+[[component]]
+name = "git"
+kind = "external"
+summary = "branches and worktrees"
+
+[[component]]
+name = "gh"
+kind = "external"
+summary = "the GitHub CLI"
+
+[[component]]
+name = "consumer-repo"
+kind = "external"
+summary = "a repo that received the setup via bootstrap"
+
+[[decision]]
+id = "stdlib-only"
+title = "Runtime dependencies are stdlib only (foundry-v2 NF-2)"
+status = "accepted"
+affects = ["component:cli"]
+
+[[decision]]
+id = "code-evaluated-gates"
+title = "Gates are preconditions evaluated by code; a stage enters only when the last gate passed"
+status = "accepted"
+affects = ["component:driver"]
+
+[[decision]]
+id = "append-only-ledger"
+title = "The run ledger is append-only wide events, gitignored"
+status = "accepted"
+affects = ["component:ledger"]
+
+[[decision]]
+id = "one-rubric-set"
+title = "The headless driver and the interactive skills grade by the same rubrics"
+status = "accepted"
+affects = ["component:rubrics"]
+
+# ── Data model ────────────────────────────────────────────────────────────────
+
+[[entity]]
+name = "Card"
+context = "Board"
+summary = "one board row"
+fields = [
+  { name = "id", type = "str" },
+  { name = "work", type = "str" },
+  { name = "status", type = "str" },
+  { name = "spec", type = "str" },
+  { name = "depends_on", type = "str" },
+]
+
+[[entity]]
+name = "Config"
+context = "Config"
+summary = "config.toml + manifest.json, resolved"
+fields = [
+  { name = "pin", type = "str", optional = true },
+  { name = "repo_url", type = "str", optional = true },
+  { name = "gate_test", type = "str", optional = true },
+  { name = "gate_commands", type = "list[str]" },
+  { name = "autonomy", type = "Autonomy" },
+  { name = "harnesses", type = "set[str]" },
+]
+[[entity.relationship]]
+to = "Autonomy"
+kind = "has-one"
+label = "autonomy"
+
+[[entity]]
+name = "Autonomy"
+context = "Config"
+summary = "how far a run goes on its own"
+fields = [
+  { name = "level", type = "str" },
+  { name = "stop_point", type = "str" },
+]
+
+[[entity]]
+name = "Route"
+context = "Config"
+summary = "where a stage runs"
+fields = [
+  { name = "harness", type = "str", optional = true },
+  { name = "model", type = "str", optional = true },
+  { name = "effort", type = "str", optional = true },
+]
+[[entity.relationship]]
+to = "Adapter"
+kind = "references"
+label = "harness"
+
+[[entity]]
+name = "Stage"
+context = "Lifecycle"
+summary = "one lifecycle stage as data"
+fields = [
+  { name = "name", type = "str" },
+  { name = "kind", type = "mechanical | judgment | mixed" },
+  { name = "gate_name", type = "str" },
+  { name = "rubrics", type = "tuple[str]" },
+  { name = "output_contract", type = "OutputContract", optional = true },
+]
+[[entity.relationship]]
+to = "OutputContract"
+kind = "has-one"
+label = "output_contract"
+
+[[entity]]
+name = "OutputContract"
+context = "Lifecycle"
+summary = "the marker a judgment stage must emit"
+fields = [
+  { name = "marker", type = "str" },
+  { name = "pass_value", type = "str" },
+]
+
+[[entity]]
+name = "EntryPath"
+context = "Lifecycle"
+summary = "where a kind of work enters the lifecycle"
+fields = [
+  { name = "name", type = "str" },
+  { name = "start", type = "str" },
+  { name = "light_spec", type = "bool" },
+  { name = "feature_file_check", type = "bool" },
+]
+
+[[entity]]
+name = "GateOutcome"
+context = "Lifecycle"
+summary = "one gate's verdict"
+fields = [
+  { name = "name", type = "str" },
+  { name = "outcome", type = "str" },
+  { name = "detail", type = "str" },
+]
+
+[[entity]]
+name = "RunResult"
+context = "Lifecycle"
+summary = "how a run ended"
+fields = [
+  { name = "run_id", type = "str" },
+  { name = "outcome", type = "str" },
+  { name = "halted_gate", type = "str", optional = true },
+  { name = "stages_started", type = "list[str]" },
+]
+
+[[entity]]
+name = "RunEvent"
+context = "Ledger"
+summary = "one wide event in the ledger"
+fields = [
+  { name = "run_id", type = "str" },
+  { name = "card_id", type = "str" },
+  { name = "stage", type = "str", optional = true },
+  { name = "event", type = "str" },
+  { name = "ts", type = "str" },
+  { name = "harness", type = "str", optional = true },
+  { name = "model", type = "str", optional = true },
+  { name = "input_tokens", type = "int", optional = true },
+  { name = "output_tokens", type = "int", optional = true },
+  { name = "cost_usd", type = "float", optional = true },
+  { name = "duration_s", type = "float", optional = true },
+  { name = "gate", type = "dict", optional = true },
+]
+[[entity.relationship]]
+to = "Card"
+kind = "references"
+label = "card_id"
+[[entity.relationship]]
+to = "Stage"
+kind = "references"
+label = "stage"
+
+[[entity]]
+name = "RunSummary"
+context = "Ledger"
+summary = "a past run, as foundry runs lists it"
+fields = [
+  { name = "run_id", type = "str" },
+  { name = "outcome", type = "str" },
+  { name = "total_cost_usd", type = "float" },
+]
+
+[[entity]]
+name = "Adapter"
+context = "Harness"
+summary = "one harness, from its adapter TOML"
+fields = [
+  { name = "name", type = "str" },
+  { name = "instruction_file", type = "str" },
+  { name = "headless_command", type = "tuple[str]" },
+  { name = "effort_args", type = "tuple[str]" },
+  { name = "parser_name", type = "str" },
+  { name = "interactive_command", type = "tuple[str]" },
+]
+
+[[entity]]
+name = "StageResult"
+context = "Harness"
+summary = "a harness run, normalized by its parser"
+fields = [
+  { name = "text", type = "str" },
+  { name = "input_tokens", type = "int" },
+  { name = "output_tokens", type = "int" },
+  { name = "exit_status", type = "int" },
+]

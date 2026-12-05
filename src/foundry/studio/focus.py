@@ -4,7 +4,8 @@ A feature model with a `base` is a delta on the system model. Its **focus set** 
 element it defines (`new`) plus every element it touches by id (`modify` / `use`). Over a
 view's graph that set splits the system into tiers: the **changes** (new or modified
 nodes), their **impact** (everything that depends on a change, directly or transitively —
-re-check it), and their **context** (what a change depends on, one step out, plus what the
+re-check it; the walk stops at an element the feature declares it uses, since that element
+is unchanged), and their **context** (what a change depends on, one step out, plus what the
 feature declares it uses). Everything else is outside the feature.
 """
 
@@ -53,7 +54,8 @@ def tiers(m: DesignModel, kind: str) -> dict[str, str]:
         for e in g.edges:
             if e.target == n and e.source not in changes and e.source not in impact:
                 impact.add(e.source)
-                todo.append(e.source)
+                if e.source not in uses:  # a declared use is unchanged: its callers are not at risk
+                    todo.append(e.source)
     context = {e.target for e in g.edges if e.source in changes} | uses
     out = {n: "change" for n in changes}
     out.update({n: "impact" for n in impact})

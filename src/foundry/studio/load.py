@@ -172,8 +172,20 @@ def load_model(path: Path | str, *, _as_base: bool = False) -> DesignModel:
                 if x.name in names:
                     problems.add("model", f"{kind} '{x.name}' is already in the system model; touch it instead "
                                           f"([[touch]] id = \"{kind}:{x.name}\")")
+        # A component touch may add outgoing interactions to the component it names.
+        added: dict[str, tuple] = {}
+        for t in model.touches:
+            if t.interactions:
+                kind, _, name = t.id.partition(":")
+                if kind != "component":
+                    problems.add(f"touch '{t.id}'", "only a component touch may add interactions")
+                    continue
+                added[name] = added.get(name, ()) + tuple(
+                    dataclasses.replace(i, from_component=name) for i in t.interactions)
+        base_components = tuple(dataclasses.replace(c, interactions=c.interactions + added.get(c.name, ()))
+                                for c in system.components)
         model = dataclasses.replace(
-            model, components=system.components + model.components, entities=system.entities + model.entities,
+            model, components=base_components + model.components, entities=system.entities + model.entities,
             decisions=system.decisions + model.decisions, system=system)
     _check_requirements(model, problems)
     _check_references(model, problems)

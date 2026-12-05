@@ -78,3 +78,36 @@ def test_affects_names_element_ids_of_cards(tmp_path):
     edge = DELTA.replace('affects = ["component:reporter", "component:core"]', 'affects = ["interaction:reporter->store"]')
     with pytest.raises(ModelError, match=r"affects must name a component, entity, or field"):
         load_model(write_delta(tmp_path, edge))
+
+
+def test_a_component_touch_may_add_outgoing_interactions(tmp_path):
+    delta = DELTA.replace('note = "calls the reporter"\n',
+                          'note = "calls the reporter"\n[[touch.interaction]]\nto = "reporter"\nlabel = "asks for a report"\n')
+    m = load_model(write_delta(tmp_path, delta))
+    core = next(c for c in m.components if c.name == "core")
+    assert [(i.from_component, i.to_component) for i in core.interactions] == [("core", "store"), ("core", "reporter")]
+    assert focus_set(m)["interaction:core->reporter"] == "new"
+
+
+def test_only_a_component_touch_adds_interactions(tmp_path):
+    delta = DELTA + '\n[[touch]]\nid = "entity:Record"\nchange = "use"\n[[touch.interaction]]\nto = "reporter"\nlabel = "x"\n'
+    with pytest.raises(ModelError, match=r"only a component touch may add interactions"):
+        load_model(write_delta(tmp_path, delta))
+
+
+def test_a_declared_use_stops_the_impact_walk(tmp_path):
+    # reporter now writes to a new log the cli reads; cli is declared `use`, so user
+    # (who only reaches the log through cli) is not impacted through it
+    delta = DELTA.replace('[[touch]]\nid = "component:core"\nchange = "modify"\nnote = "calls the reporter"\n', '') \
+        .replace('affects = ["component:reporter", "component:core"]', 'affects = ["component:reporter"]') \
+        .replace('touches = ["component:reporter", "component:core"]', 'touches = ["component:reporter"]') + '''
+[[touch]]
+id = "component:cli"
+change = "use"
+[[touch.interaction]]
+to = "reporter"
+label = "shows reports"
+'''
+    t = tiers(load_model(write_delta(tmp_path, delta)), "architecture")
+    assert t["component:cli"] == "impact", "a used element that depends on a change is still impacted"
+    assert "component:user" not in t, "the walk stops at a declared use"
