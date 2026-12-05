@@ -80,7 +80,8 @@ component, entity, field, relationship label) is non-empty and contains no white
   (ISO-8601 UTC).
 - **`Reply`** — `author` (`engineer` | `agent`), `body`, `created_at`.
 - **`Section`** — a TOC entry. `title`, `anchor` (an element id, a view id
-  `view:architecture` | `view:data-model`, or empty for a grouping heading), `children`
+  `view:architecture` | `view:data-model` | `view:requirements`, or empty for a grouping
+  heading), `children`
   (list of `Section`).
 - **`Diagram`** — `kind` (`architecture` | `data-model`), `dot`, `svg`. Derived; never
   authored.
@@ -89,6 +90,8 @@ component, entity, field, relationship label) is non-empty and contains no white
   aligned `DesignModel`.
 - **`ModelError`** — a `design-model.toml` violation, naming the file and the element.
   **`RendererError`** — `dot` missing, too old, or failing, naming the install command.
+  **`CommentError`** — a rejected review action: unknown target or comment, empty body, bad
+  author.
 
 **Element ids** — one per model element; ids are unique across the model (`load_model`
 rejects a collision). The SVG `id`, the `TargetRef` string, and the TOC anchor are the
@@ -267,6 +270,7 @@ classDiagram
   DesignModel ..> SpecBundle : generates
   DesignModel ..> ModelError : invalid source
   Diagram ..> RendererError : dot unavailable
+  Comment ..> CommentError : rejected action
 ```
 
 ## Reuse and retirement
