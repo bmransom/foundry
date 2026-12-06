@@ -30,7 +30,7 @@ def focus_set(m: DesignModel) -> dict[str, str]:
 
 
 def node_of(element_id: str) -> str:
-    """The card an element sits on: a field on its entity, anything else on itself."""
+    """The design card an element sits on: a field on its entity, anything else on itself."""
     kind, _, ref = element_id.partition(":")
     return f"entity:{ref.split('.', 1)[0]}" if kind == "field" else element_id
 

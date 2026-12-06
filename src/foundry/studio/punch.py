@@ -25,7 +25,7 @@ from foundry.studio.load import element_ids, load_model
 from foundry.studio.locate import definitions
 from foundry.studio.names import glossary_words, obscure_words, reason
 from foundry.studio.model import DesignModel, ModelError
-from foundry.studio.review import comments_path, load_comments, orphaned_ids
+from foundry.studio.review import CommentError, comments_path, load_comments, orphaned_ids
 
 _TAG = re.compile(r"@(AC-\d+\.\d+)\b")
 GROUPS = (("decide", "Decisions"), ("resolve", "Comments"), ("rename", "Names"), ("regenerate", "Out of date"),
@@ -181,6 +181,9 @@ def check_report(repo_root: Path | str, feature: str, as_json: bool = False) -> 
         items = punch_list(load_model(model_path), model_path, repo_root)
     except ModelError as e:
         print(f"{feature}: the design model does not load\n{e}")
+        return 2
+    except CommentError as e:
+        print(f"{feature}: {e}")
         return 2
     if as_json:
         print(json.dumps({"feature": feature, "ready": not items, "items": [asdict(i) for i in items]}, indent=2))

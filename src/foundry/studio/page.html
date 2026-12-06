@@ -998,7 +998,8 @@ function itemRow(it, depth, counts) {
     : it.checked === false ? el("span", { class: "todo", title: "No Scenario checks it" }, "○") : null;
   return treeRow(it.id, depth, {
     anchor: element ? it.id : null, label: it.label, meta: it.description, section: depth === 0 && !element,
-    icon: element ? iconKind(it.id) : depth > 0 ? "context" : null,  // a folder below the top level count: element ? counts[it.id] : null,
+    icon: element ? iconKind(it.id) : depth > 0 ? "context" : null,  // a folder below the top level
+    count: element ? counts[it.id] : null,
     labelDeco: k === "component" || k === "entity" ? it.decoration : null, extra: check,
     kids: it.children.length ? () => it.children.map(c => itemRow(c, depth + 1, counts)) : null });
 }
@@ -1236,6 +1237,7 @@ function renderInspector() {
           el("p", {}, o.summary), o.tradeoffs ? el("p", { class: "trade" }, o.tradeoffs) : null);
       }));
       else if (d.status === "open") parts.push(el("p", { class: "none" }, "No options written down yet: ask the agent in a comment."));
+      if (d.options.length && d.status === "open" && !d.recommended) parts.push(el("p", { class: "none" }, "No recommendation yet: ask the agent in a comment."));
       parts.push(section("Affects", d.affects.map(a => link(a))));
     }
   }

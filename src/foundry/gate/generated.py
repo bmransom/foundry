@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def check(repo_root: Path | str) -> tuple[bool, list[str]]:
-    from foundry.studio.generate import drift, generate_specs
+    from foundry.studio.generate import drift, generate_specs, marker_line
     from foundry.studio.load import load_model
     from foundry.studio.model import ModelError
 
@@ -27,6 +27,10 @@ def check(repo_root: Path | str) -> tuple[bool, list[str]]:
             findings.append(f"generated: {rel(path)}: the design model does not load: {str(e).splitlines()[0]}")
             continue
         for b in drift(generate_specs(model), path.parent):
-            findings.append(f"generated: {rel(path.parent / b.file)}: the {b.name} block no longer matches "
-                            f"design-model.toml; run foundry studio {model.feature} --generate")
+            if marker_line(path.parent / b.file, b.name):
+                findings.append(f"generated: {rel(path.parent / b.file)}: the {b.name} block no longer matches "
+                                f"design-model.toml; run foundry studio {model.feature} --generate")
+            else:
+                findings.append(f"generated: {rel(path.parent / b.file)}: the {b.name} block is missing; add its "
+                                f"markers, then run foundry studio {model.feature} --generate")
     return not findings, findings

@@ -322,7 +322,19 @@ def generate_report(repo_root: Path | str, feature: str) -> int:
         print(f"{feature}: the spec is up to date")
     for f in vocabulary_flags(model, glossary_terms(repo_root)):
         print(f"flag: `{f.term}` in {f.where} is not in knowledge/glossary.md: define it there or use the canonical term")
-    banned = [(b, line, phrase) for b in generate_specs(model).blocks for line, phrase in _lint_text(b.body.split("\n"))]
-    for b, line, phrase in banned:  # AC-4.2: the same linter the gate runs
-        print(f"prose: {b.file} ({b.name} block, line {line}): '{phrase}' is banned filler; reword it in design-model.toml")
+    banned = [(where, block, phrase) for where, block, text in _generated_prose(model)
+              for _, phrase in _lint_text([" ".join(text.split())])]
+    for where, block, phrase in banned:  # AC-4.2: the gate's linter, on the text before it is wrapped
+        print(f"prose: requirements.md ({block} block, {where}): '{phrase}' is banned filler; reword it in design-model.toml")
     return 1 if banned else 0
+
+
+def _generated_prose(model: DesignModel) -> list[tuple[str, str, str]]:
+    """(element id, block, text) for every model text the requirement blocks carry, unwrapped."""
+    out = []
+    for s in model.stories:
+        out += [(f"story:{s.id}", "functional-requirements", x) for x in (s.title, s.summary) if x]
+    for r in model.requirements:
+        block = "functional-requirements" if r.kind == "functional" else "non-functional-requirements"
+        out += [(f"requirement:{r.id}", block, x) for x in (r.title, r.statement) if x]
+    return out

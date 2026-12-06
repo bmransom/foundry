@@ -87,3 +87,12 @@ def test_an_unchecked_criterion_points_at_its_requirements_md_line(tmp_path):
     items = {i.target: i.location for i in punch_list(load_model(path), path, tmp_path) if i.kind == "check"}
     assert items["requirement:AC-1.1"] == "roadmap/specs/demo/requirements.md:3"
     assert items["requirement:AC-1.2"].startswith("roadmap/specs/demo/design-model.toml:"), "falls back to the model"
+
+
+def test_check_reports_a_malformed_comments_file(tmp_path, monkeypatch, capsys):
+    from studio_fixtures import write_model
+    path = write_model(tmp_path)
+    (path.parent / "design-comments.json").write_text("{not json", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert main(["studio", "demo", "--check"]) == 2
+    assert "malformed comments file" in capsys.readouterr().out

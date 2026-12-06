@@ -118,3 +118,10 @@ def test_a_touch_interaction_is_owned_by_the_component_it_names(tmp_path):
     delta = DELTA.replace('note = "calls the reporter"\n', 'note = "calls the reporter"\n[[touch.interaction]]\nto = "reporter"\nlabel = "reports"\n')
     m = load_model(write_delta(tmp_path, delta))
     assert [(i.from_component, i.to_component) for t in m.touches for i in t.interactions] == [("core", "reporter")]
+
+
+def test_a_touch_names_a_component_entity_or_field(tmp_path):
+    """Focus, decorations, and Changes work on design cards; an edge changes through its owner."""
+    delta = DELTA + '\n[[touch]]\nid = "interaction:core->store"\nchange = "modify"\n'
+    with pytest.raises(ModelError, match=r"interaction:core->store.*component, an entity, or a field"):
+        load_model(write_delta(tmp_path, delta))

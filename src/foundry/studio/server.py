@@ -18,7 +18,7 @@ import os
 import re
 import subprocess
 import threading
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlsplit, unquote
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -230,7 +230,10 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
             if path == "/api/events":
                 if not studio.log:
                     return self._json(200, {"events": [], "next": 0})
-                since = int(parse_qs(urlsplit(self.path).query).get("since", ["0"])[0] or 0)
+                raw = parse_qs(urlsplit(self.path).query).get("since", ["0"])[0] or "0"
+                if not raw.isdigit():
+                    return self._json(400, {"error": f"since must be a line offset, not '{raw}'"})
+                since = int(raw)
                 events, nxt = studio.log.read(max(since, 0))
                 return self._json(200, {"events": events[-500:], "next": nxt})
             if path == "/api/state":
@@ -268,10 +271,11 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
                     chose = _CHOOSE.match(path)
                     if chose:  # the engineer picks an option; the agent records it in the model
                         model = load_model(studio.model_path)
-                        decision = next((d for d in model.decisions if d.id == chose.group(1)), None)
+                        decision_id = unquote(chose.group(1))  # the page encodes the id
+                        decision = next((d for d in model.decisions if d.id == decision_id), None)
                         option = decision and next((o for o in decision.options if o.name == payload.get("option")), None)
                         if not option:
-                            return self._json(400, {"error": f"no option '{payload.get('option')}' on decision '{chose.group(1)}'"})
+                            return self._json(400, {"error": f"no option '{payload.get('option')}' on decision '{decision_id}'"})
                         target, body = f"decision:{decision.id}", f"Chose {option.name}: {option.summary}"
                         thread = next((c for c in load_comments(studio.dir) if str(c.target) == target and c.status == "open"), None)
                         chosen = ("decision.chosen", {"option": option.name})  # logged with the comment, in one write

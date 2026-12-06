@@ -339,3 +339,74 @@ def test_a_thread_the_agent_opened_does_not_wait_for_the_agent(tmp_path, studio)
     expect(s.page.locator("#side-body .thread")).to_have_count(1)
     expect(s.page.locator("#side-body .thread .waiting")).to_have_count(0)
     assert s.errors == []
+
+
+def _decided(tmp_path, recommended=True):
+    from test_studio_decisions import DECIDED
+    from studio_fixtures import write_model
+    write_model(tmp_path, DECIDED if recommended else DECIDED.replace('recommended = "sqlite"\n', ""))
+
+
+def test_an_open_decision_shows_its_context_options_and_recommendation(tmp_path, studio):
+    """AC-7.8"""
+    _decided(tmp_path)
+    s = studio(tmp_path, "demo")
+    s.page.click('#side-body .tr[data-anchor="decision:d1"]')
+    insp = s.page.locator("#insp")
+    expect(insp).to_contain_text("Which store backs the API?")
+    expect(insp).to_contain_text("Reads dominate; writes are rare.")
+    expect(insp.locator(".opt")).to_have_count(2)
+    expect(insp.locator(".opt", has_text="sqlite").locator(".rec")).to_have_text("Recommended")
+    expect(insp.locator(".opt", has_text="sqlite")).to_contain_text("single writer")
+    expect(insp.locator(".opt", has_text="postgres")).to_contain_text("more to run")
+    assert s.errors == []
+
+
+def test_an_open_decision_without_a_recommendation_says_so(tmp_path, studio):
+    """design.md Public surface, Decision: the Inspector says when the agent has not recommended."""
+    _decided(tmp_path, recommended=False)
+    s = studio(tmp_path, "demo")
+    s.page.click('#side-body .tr[data-anchor="decision:d1"]')
+    expect(s.page.locator("#insp")).to_contain_text("No recommendation yet")
+    assert s.errors == []
+
+
+def test_an_impacted_element_shows_why(tmp_path, studio):
+    """AC-8.5: the dependency path from the element to the change that impacts it."""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    paths = s.state()["impact_paths"]["architecture"]
+    element_id, path = next(iter(sorted(paths.items())))
+    s.page.click('[data-scope="system"]')
+    s.page.evaluate(f"select({json.dumps(element_id)})")
+    chain = s.page.locator("#insp .chain")
+    expect(s.page.locator("#insp h3", has_text="Why impacted")).to_be_visible()
+    for step in path:
+        expect(chain).to_contain_text(step.split(":", 1)[1])
+    assert s.errors == []
+
+
+def test_only_a_settled_selection_is_logged(tmp_path, studio):
+    """AC-9.3: a selection that rests 800 ms is logged; one that moves on sooner is not."""
+    import time
+    path = copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    s.card("component:renderer").click()
+    s.card("component:dot").click()  # within 800 ms: renderer never settled
+    deadline, selected = time.time() + 5, []
+    while time.time() < deadline and not selected:
+        selected = [e["target"] for e in EventLog(path.parent).read()[0] if e["event"] == "selected"]
+        time.sleep(0.2)
+    time.sleep(1.2)
+    selected = [e["target"] for e in EventLog(path.parent).read()[0] if e["event"] == "selected"]
+    assert selected == ["component:dot"], selected
+    assert s.errors == []
+
+
+def test_the_explorer_shows_each_elements_open_comment_count(tmp_path, studio):
+    path = copy_sample(tmp_path)
+    post_comment(path.parent, load_model(path), "component:renderer", "one open comment")
+    s = studio(tmp_path, "spec-studio")
+    s.page.evaluate('select("component:renderer")')
+    expect(s.page.locator('#side-body .tr[data-anchor="component:renderer"] .tc')).to_have_text("1")
+    assert s.errors == []

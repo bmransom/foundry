@@ -217,3 +217,27 @@ def test_the_generated_legend_wraps_at_90_columns(tmp_path):
     arch = _body(generate_specs(load_model(_write_delta(tmp_path))), "architecture")
     prose = arch.split("```")[-1].strip().split("\n")
     assert prose and all(len(line) <= 90 for line in prose)
+
+
+def test_the_gate_tells_a_missing_block_from_a_stale_one(tmp_path):
+    path = write_model(tmp_path, STORIED)
+    write_specs(generate_specs(load_model(path)), path.parent)
+    design = path.parent / "design.md"
+    design.write_text(re.sub(r"<!-- generated:class-model.*?<!-- /generated:class-model -->\n", "", design.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
+    ok, findings = generated_gate.check(tmp_path)
+    assert not ok and any("class-model block is missing" in f and "add its markers" in f for f in findings), findings
+
+
+def test_generate_catches_banned_filler_its_own_wrapping_splits(tmp_path, monkeypatch, capsys):
+    """AC-4.2: lint the text before it is wrapped, not the wrapped lines."""
+    from foundry.studio.generate import _wrap
+    for n in range(1, 120):
+        statement = "WHEN " + "x " * n + "happens, THE tool SHALL, at the end of the day, respond."
+        if all("at the end of the day" not in line for line in _wrap(f"- AC-1.1 {statement}", rest="  ").split("\n")):
+            break
+    else:
+        raise AssertionError("no split found")
+    write_model(tmp_path, STORIED.replace("WHEN x happens, THE tool SHALL do y.", statement))
+    monkeypatch.chdir(tmp_path)
+    assert main(["studio", "demo", "--generate"]) == 1
+    assert "at the end of the day" in capsys.readouterr().out

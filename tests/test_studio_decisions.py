@@ -105,3 +105,15 @@ def test_option_names_are_unique_within_a_decision(tmp_path):
     text = DECIDED.replace('name = "postgres"', 'name = "sqlite"').replace('recommended = "sqlite"\n', "")
     with pytest.raises(ModelError, match=r"option 'sqlite' appears twice"):
         load_model(write_model(tmp_path, text))
+
+
+def test_a_decision_id_the_page_must_encode_can_be_chosen(tmp_path):
+    path = write_model(tmp_path, DECIDED.replace('id = "d1"', 'id = "store@v2"'))
+    httpd = make_server(tmp_path, "demo", port=0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        status, _ = _post(f"http://127.0.0.1:{httpd.server_address[1]}/api/decisions/store%40v2/choose", {"option": "sqlite"})
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert status == 201

@@ -137,6 +137,10 @@ def _check_delta(m: DesignModel, own_decisions: set[str], problems: Problems) ->
     from foundry.studio.focus import focus_set, in_focus
     base_ids = set(element_ids(m.system))
     for t in m.touches:
+        if t.id.partition(":")[0] not in ("component", "entity", "field"):
+            problems.add(f"touch '{t.id}'", f"touch '{t.id}' must name a component, an entity, or a field; "
+                                            "an interaction or a relationship changes through its owner")
+            continue
         if t.id not in base_ids:
             problems.add(f"touch '{t.id}'", f"touch '{t.id}' does not resolve in the system model")
     fs = focus_set(m)

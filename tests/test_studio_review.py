@@ -138,3 +138,12 @@ def test_a_thread_records_who_opened_it(tmp_path):
     reply(path.parent, "c1", "engineer", "an answer")
     resolve_comment(path.parent, "c1")
     assert load_comments(path.parent)[0].author == "agent", "replies and status changes keep the author"
+
+
+def test_only_the_engineer_or_the_agent_opens_a_thread(tmp_path):
+    from foundry.studio.load import load_model
+    from foundry.studio.review import CommentError, post_comment
+    from studio_fixtures import write_model
+    path = write_model(tmp_path)
+    with pytest.raises(CommentError, match="actor 'studio'"):
+        post_comment(path.parent, load_model(path), "component:api", "hi", actor="studio")

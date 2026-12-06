@@ -271,3 +271,33 @@ def test_the_version_changes_when_any_input_of_the_state_changes(tmp_path, studi
         before = version()
         os.utime(edited, ns=(edited.stat().st_atime_ns, edited.stat().st_mtime_ns + 1_000_000))
         assert version() != before, edited.name
+
+
+def test_reloads_and_count_changes_are_logged_each_time_and_only_then(tmp_path, studio):
+    """AC-9.2, AC-9.6: the triggers, not just the first emission."""
+    from foundry.studio.events import EventLog
+    path = write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    kinds = lambda: [e["event"] for e in EventLog(path.parent).read()[0] if e["actor"] == "studio"]
+    _get(base + "/api/state")
+    first = kinds()
+    _get(base + "/api/state")
+    assert kinds() == first, "an unchanged state logs nothing"
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
+    _get(base + "/api/state")
+    assert kinds().count("model.reloaded") == first.count("model.reloaded") + 1
+    _post(base + "/api/comments", {"target": "component:api", "body": "why?"})
+    _get(base + "/api/state")
+    changed = [e for e in EventLog(path.parent).read()[0] if e["event"] == "problems.changed"]
+    assert len(changed) >= 2 and changed[-1]["detail"]["resolve"] == 1
+
+
+def test_a_bad_since_is_a_400(tmp_path, studio):
+    write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    try:
+        urllib.request.urlopen(base + "/api/events?since=abc", timeout=10)
+        status = 200
+    except urllib.error.HTTPError as e:
+        status = e.code
+    assert status == 400

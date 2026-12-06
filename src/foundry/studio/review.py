@@ -115,7 +115,8 @@ def post_comment(feature_dir: Path | str, model: DesignModel, target: TargetRef 
     """Open a thread on one model element; the target must be in `anchor_ids(model)`. `then`
     (event, detail) is a follow-up event logged in the same write (Choose's `decision.chosen`)."""
     target_id = str(target)
-    _check_actor(actor)
+    if actor not in AUTHORS:  # a thread is opened by the engineer or the agent, never the studio
+        raise CommentError(f"actor '{actor}' cannot open a thread; one of {', '.join(AUTHORS)}")
     if target_id not in anchor_ids(model):
         raise CommentError(f"'{target_id}' is not an element of the {model.feature} design model")
     text = _body(body)

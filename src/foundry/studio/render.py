@@ -1,10 +1,11 @@
 """The two views (design.md §Interfaces): `dot` lays them out, the page draws them.
 
-`to_dot` describes each view as fixed-size boxes (one per card) and labelled edges, so the
-Graphviz `dot` layout leaves room for exactly the card the page will draw; `layout` runs
-`dot -Tjson0` and returns card centers plus the geometry and content to paint. Drawing in
-the browser is what lets the engineer drag cards, pan, and zoom. Every clickable element
-carries its element id — a card, a row inside a card, or an edge.
+`to_dot` describes each view as fixed-size boxes (one per design card) and labelled edges,
+so the Graphviz `dot` layout leaves room for exactly the design card the page will draw;
+`layout` runs `dot -Tjson0` and returns design-card centers plus the geometry and content to
+paint. Drawing in the browser is what lets the engineer drag design cards, pan, and zoom.
+Every clickable element carries its element id — a design card, a row inside one, or an
+edge.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ VIEW_KINDS = {
 
 # Card geometry in px (= Graphviz points). The page draws with these same numbers.
 GEOMETRY = {"pad": 12, "header": 52, "entity_header": 36, "row": 26, "foot": 6, "min_w": 140}
-# Generous average glyph widths for estimating text extents (the page widens a card whose
+# Generous average glyph widths for estimating text extents (the page widens a design card whose
 # text still overflows).
 _CHAR = {"title": 7.8, "body": 7.0, "small": 6.4, "mono": 7.0}
 
@@ -50,7 +51,7 @@ def _text_w(text: str, kind: str) -> float:
 
 
 def _decisions_for(m: DesignModel, card_id: str) -> list:
-    """Every decision affecting this card or one of its fields: a decision shows on each card
+    """Every decision affecting this design card or one of its fields: a decision shows on each design card
     it affects, and the copies are one element."""
     return [d for d in m.decisions if any(a == card_id or node_of(a) == card_id for a in d.affects)]
 
@@ -100,8 +101,8 @@ def _cards(m: DesignModel, kind: str) -> list[dict]:
     if kind == "architecture":
         cards = [_component_card(c, m, t.get(f"component:{c.name}"), fs.get(f"component:{c.name}"), deco.get(f"component:{c.name}"))
                  for c in m.components]
-        # A decision that affects no component gets a card of its own, so every decision is
-        # clickable here (one that affects entities also shows on their data-model cards).
+        # A decision that affects no component gets a design card of its own, so every decision is
+        # clickable here (one that affects entities also shows on their data-model design cards).
         for d in m.decisions:
             if not any(a.startswith("component:") for a in d.affects):
                 cards.append({"id": f"decision:{d.id}", "title": d.id, "subtitle": "decision", "style": "decision",
@@ -180,7 +181,7 @@ def run_dot(dot: str, fmt: str = "json0") -> str:
 
 
 def layout(m: DesignModel, kind: str, scope: str = "system") -> dict:
-    """One view, laid out: cards (center x/y, w/h, title, rows, tier), edges, and context
+    """One view, laid out: design cards (center x/y, w/h, title, rows, tier), edges, and context
     groups; px with y growing downward. `scope="focus"` keeps only a feature's tiered cards
     (change, impact, context) and lays out just those; without a base it equals "system"."""
     if scope not in ("system", "focus"):

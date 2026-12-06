@@ -63,9 +63,11 @@ decision option, touch id: non-empty, no whitespace). In the authored structs, e
   (list of `Entity`), `decisions` (list of `Decision`), `base` (optional path to the
   system model, relative to this file), `touches` (list of `Touch`), `system` (derived,
   never authored: the loaded base for a delta, else absent).
-- **`Touch`** — an existing system element this feature changes or relies on: `id` (an
-  element id; resolves in the base), `change` (`modify` | `use`), `note` (optional),
-  `interactions` (new outgoing edges from a touched component; the merge appends them).
+- **`Touch`** — an existing system element this feature changes or relies on: `id` (the
+  element id of a component, an entity, or a field; resolves in the base — an interaction
+  or a relationship changes through its owner), `change` (`modify` | `use`), `note`
+  (optional), `interactions` (new outgoing edges from a touched component; the merge
+  appends them).
 - **`Story`** — `id` (`US-<n>`, unique), `title`, `summary` (optional: the story's why,
   generated under its heading).
 - **`Requirement`** — `id` (unique; a functional one is `AC-<n>.<m>`, the only form a
@@ -213,8 +215,10 @@ entry's id are the same string:
   is its actor), **`resolve_comment(feature_dir, id, actor="engineer") -> Comment`**,
   **`reopen_comment(feature_dir, id, actor="engineer") -> Comment`** — the review loop
   over `<feature_dir>/design-comments.json`; `post_comment` checks the target against
-  `anchor_ids(model)` and raises `CommentError` otherwise. `then` (an event and its
-  detail) is logged in the same write as the action's own event.
+  `anchor_ids(model)` and raises `CommentError` otherwise; only the engineer or the agent
+  opens a thread, and any action with an unknown actor is rejected before anything is
+  written. `then` (an event and its detail) is logged in the same write as the action's
+  own event.
 - **`decorations(model) -> dict[str, str]`** — element id → `A` (the feature adds it), `M`
   (modifies it), `U` (declares it uses it), or `I` (impact); empty without a base. Fields
   and relationships take `A` from an added owner. Design-card badges, the Explorer, and
@@ -245,11 +249,11 @@ entry's id are the same string:
   <feature> --reply <comment> <text>` answers as the agent. `POST /api/events` takes the
   page's settled `selected` events; `GET /api/events?since=N` serves the log; `GET
   /api/version` returns `{version, agent: {listening, last_seen}}`; `GET
-  /api/events?since=N` returns `{events, next}`, at most the last 500. `POST
-  /api/decisions/<id>/choose {"option": name}` (AC-7.9) posts "Chose <name>: <summary>" in
-  the decision's open thread (a new one if none) and logs `decision.chosen` in the same
-  write; the agent then records `chosen` and `status` in the model, so the tool still
-  never writes it.
+  /api/events?since=N` returns `{events, next}`, at most the last 500 (400 when `since` is
+  not a line offset). `POST /api/decisions/<id>/choose {"option": name}` (AC-7.9) posts
+  "Chose <name>: <summary>" in the decision's open thread (a new one if none) and logs
+  `decision.chosen` in the same write; the agent then records `chosen` and `status` in the
+  model, so the tool still never writes it.
 - **`punch_list(model, model_path, repo_root) -> list[PunchItem]`** — what is left, in
   order: open decisions (they unblock the design), open comments, names to spell out,
   out-of-date generated blocks, then acceptance criteria no Scenario checks, in
@@ -274,7 +278,8 @@ entry's id are the same string:
   suggested spelling when the word is a known abbreviation.
 - **CLI:** `foundry studio <feature> --check` prints the punch list grouped by kind, one
   `path:line  kind  target  reason` line per item, and exits 1 while it is not empty, 2
-  when the model does not load; `--json` prints `{feature, ready, items: [PunchItem…]}`.
+  when the model or the comments file does not load; `--json` prints `{feature, ready,
+  items: [PunchItem…]}`.
 - **`vocabulary_flags(model, terms) -> list[VocabularyFlag]`** — a backticked, word-like
   term (letters and spaces, not a path or a command) in a statement or summary that
   neither the glossary nor the model defines (a component, entity, or field name); `terms`
@@ -294,9 +299,10 @@ entry's id are the same string:
   differs from the model's (AC-4.4). A feature with no markers in any spec file has never
   been generated and cannot drift.
 - **Gate:** `foundry gate` runs `src/foundry/gate/generated.py` over every
-  `roadmap/specs/*/design-model.toml` and fails on a drifted block or a model that does
-  not load (so a criterion that is not EARS fails it too); the punch list lists a drifted
-  block as `regenerate`.
+  `roadmap/specs/*/design-model.toml` and fails on a drifted block, telling a missing
+  block (add its markers) from a stale one, or on a model that does not load (so a
+  criterion that is not EARS fails it too); the punch list lists a drifted block as
+  `regenerate`.
 - **HTTP:** `GET /` (the page), `/api/version`, `/api/state`, `/api/source?path=`,
   `/api/events?since=`; `POST /api/events`, `/api/comments`,
   `/api/comments/<id>/{resolve,reopen,reply}`, `/api/decisions/<id>/choose` — JSON bodies
@@ -414,10 +420,11 @@ before its end, so CommonMark renderers keep it an HTML comment.
   target stops resolving shows as **orphaned** — never dropped.
 - A functional `Requirement` is EARS; the review surfaces functional and non-functional
   alike (US-5).
-- **Feature deltas** (US-6): every `Touch.id` resolves in the base; a feature never
-  redefines an element its base has (it touches it instead); a requirement's `touches`
-  stay inside the focus set, and so do its decisions' `affects`. Each is a `ModelError`
-  naming the id. The system model is itself a design model with no `base`.
+- **Feature deltas** (US-6): every `Touch.id` resolves in the base and names a component,
+  an entity, or a field; a feature never redefines an element its base has (it touches it
+  instead); a requirement's `touches` stay inside the focus set, and so do its decisions'
+  `affects`. Each is a `ModelError` naming the id. The system model is itself a design
+  model with no `base`.
 - Every review action appends its event with its actor (Choose appends two in one write:
   the comment's, then `decision.chosen`); the log is append-only and never read back into
   the model or the comments (US-9).
@@ -442,10 +449,11 @@ before its end, so CommonMark renderers keep it an HTML comment.
   `foundry studio --reply`, separate processes, never overwrite each other.
 - A missing or too-old `dot` raises `RendererError` naming the install command, and a
   failing one raises it with dot's error — never a blank view.
-- `--generate` lints the text it generates with the gate's prose linter and reports each
-  banned phrase (AC-4.2); the loader keeps every criterion EARS, and the gate's
-  generated-block check keeps the blocks current. `SPEC_REVIEW: CLEAN` on the whole
-  spec, generated and hand-written, is the Spec acceptance metric, not a tool guarantee.
+- `--generate` lints each model text it generates — before wrapping, so a phrase its own
+  wrap would split is still caught — with the gate's prose linter, and reports each banned
+  phrase with its element (AC-4.2); the loader keeps every criterion EARS, and the gate's
+  generated-block check keeps the blocks current. `SPEC_REVIEW: CLEAN` on the whole spec,
+  generated and hand-written, is the Spec acceptance metric, not a tool guarantee.
 - Generation rewrites only the text between a block's markers; every other line of a spec
   file is the author's and survives (AC-4.3). A generated block equals what
   `generate_specs` yields for the current model, or the punch list and the gate say it
