@@ -15,7 +15,8 @@ import re
 import shutil
 import subprocess
 
-from foundry.studio.focus import focus_set, node_of, tiers
+from foundry.studio.focus import focus_set, focus_tiers, node_of
+from foundry.studio.tree import decorations
 from foundry.studio.graph import to_graph
 from foundry.studio.load import element_ids
 from foundry.studio.model import Component, DesignModel, Entity, TargetRef
@@ -58,25 +59,17 @@ def _decision_rows(decisions: list) -> list[dict]:
     return [{"id": f"decision:{d.id}", "label": d.id, "status": d.status, "tooltip": d.title} for d in decisions]
 
 
-BADGES = {"new": "New", "modify": "Modify", "use": "Uses", "impact": "Impact"}
+BADGES = {"A": "New", "M": "Modify", "U": "Uses", "I": "Impact"}  # by decoration letter (tree.decorations)
 
 
-def _badge(tier: str | None, change: str | None) -> str | None:
-    if tier == "change":
-        return BADGES[change]
-    if tier == "impact":
-        return BADGES["impact"]
-    return BADGES["use"] if change == "use" else None
-
-
-def _finish(card: dict, tier: str | None, change: str | None, extra_w: float) -> dict:
-    badge = _badge(tier, change)
+def _finish(card: dict, tier: str | None, change: str | None, extra_w: float, letter: str | None = None) -> dict:
+    badge = BADGES.get(letter)
     card.update(tier=tier, change=change if tier in ("change", "context") else None, badge=badge)
     card["w"] = round(max(card["w"], extra_w + (_text_w(badge, "small") + 28 if badge else 0)))
     return card
 
 
-def _component_card(c: Component, m: DesignModel, tier: str | None, change: str | None) -> dict:
+def _component_card(c: Component, m: DesignModel, tier: str | None, change: str | None, letter: str | None = None) -> dict:
     g = GEOMETRY
     rows = _decision_rows(_decisions_for(m, f"component:{c.name}"))
     title_w = _text_w(c.name, "title") + 2 * g["pad"]
@@ -85,10 +78,10 @@ def _component_card(c: Component, m: DesignModel, tier: str | None, change: str 
     h = g["header"] + len(rows) * g["row"] + (g["foot"] if rows else 0)
     card = {"id": f"component:{c.name}", "title": c.name, "subtitle": c.kind, "style": c.kind,
             "tooltip": c.summary, "context": c.context, "rows": rows, "w": w, "h": h}
-    return _finish(card, tier, change, title_w)
+    return _finish(card, tier, change, title_w, letter)
 
 
-def _entity_card(e: Entity, m: DesignModel, tier: str | None, change: str | None) -> dict:
+def _entity_card(e: Entity, m: DesignModel, tier: str | None, change: str | None, letter: str | None = None) -> dict:
     g = GEOMETRY
     rows = [{"id": f"field:{e.name}.{f.name}", "label": f.name + ("?" if f.optional else ""), "detail": f.type,
              "tooltip": f"{f.name}{'?' if f.optional else ''}: {f.type}"} for f in e.fields]
@@ -99,13 +92,13 @@ def _entity_card(e: Entity, m: DesignModel, tier: str | None, change: str | None
     h = g["entity_header"] + len(rows) * g["row"] + (g["foot"] if rows else 0)
     card = {"id": f"entity:{e.name}", "title": e.name, "subtitle": "", "style": "entity",
             "tooltip": e.summary, "context": e.context, "rows": rows, "w": w, "h": h}
-    return _finish(card, tier, change, title_w)
+    return _finish(card, tier, change, title_w, letter)
 
 
 def _cards(m: DesignModel, kind: str) -> list[dict]:
-    t, fs = tiers(m, kind), focus_set(m)
+    t, fs, deco = focus_tiers(m, kind), focus_set(m), decorations(m)
     if kind == "architecture":
-        cards = [_component_card(c, m, t.get(f"component:{c.name}"), fs.get(f"component:{c.name}"))
+        cards = [_component_card(c, m, t.get(f"component:{c.name}"), fs.get(f"component:{c.name}"), deco.get(f"component:{c.name}"))
                  for c in m.components]
         # A decision that affects no component gets a card of its own, so every decision is
         # clickable here (one that affects entities also shows on their data-model cards).
@@ -118,7 +111,7 @@ def _cards(m: DesignModel, kind: str) -> list[dict]:
                               "h": GEOMETRY["header"]})
         return cards
     if kind == "data-model":
-        return [_entity_card(e, m, t.get(f"entity:{e.name}"), fs.get(f"entity:{e.name}")) for e in m.entities]
+        return [_entity_card(e, m, t.get(f"entity:{e.name}"), fs.get(f"entity:{e.name}"), deco.get(f"entity:{e.name}")) for e in m.entities]
     raise ValueError(f"unknown view kind '{kind}' (architecture | data-model)")
 
 

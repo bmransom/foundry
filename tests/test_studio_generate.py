@@ -201,3 +201,12 @@ def test_angle_brackets_in_a_label_survive_mermaid(tmp_path):
     text = MINIMAL.replace('label = "reads"', 'label = "foundry <command>"')
     arch = _body(generate_specs(load_model(write_model(tmp_path, text))), "architecture")
     assert '-->|"foundry #lt;command#gt;"|' in arch and "<command>" not in arch
+
+
+def test_generate_reports_banned_filler_in_the_text_it_generated(tmp_path, monkeypatch, capsys):
+    """AC-4.2: the tool lints what it writes, naming the block."""
+    write_model(tmp_path, STORIED.replace("THE tool SHALL do y.", "THE tool SHALL, at the end of the day, do y."))
+    monkeypatch.chdir(tmp_path)
+    assert main(["studio", "demo", "--generate"]) == 1
+    out = capsys.readouterr().out
+    assert "requirements.md" in out and "functional-requirements" in out and "at the end of the day" in out

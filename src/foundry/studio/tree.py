@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from foundry.studio.focus import focus_set, impact_paths, tiers
+from foundry.studio.focus import focus_set, impact_paths, focus_tiers
 from foundry.studio.load import element_ids
 from foundry.studio.model import DesignModel
 
@@ -16,7 +16,7 @@ from foundry.studio.model import DesignModel
 class TreeItem:
     id: str  # an element id, or group:<path> for a folder
     label: str
-    kind: str  # story | requirement | component | entity | field | decision | group | context
+    kind: str  # story | requirement | component | entity | field | decision | group | context (a bounded-context folder)
     description: str | None = None  # secondary text
     decoration: str | None = None  # A | M | U | I, feature models only
     checked: bool | None = None  # requirements: whether a Scenario checks it
@@ -32,7 +32,7 @@ def _ref(element_id: str) -> str:
 
 
 def _all_tiers(m: DesignModel) -> dict[str, str]:
-    return {**tiers(m, "architecture"), **tiers(m, "data-model")}
+    return {**focus_tiers(m, "architecture"), **focus_tiers(m, "data-model")}
 
 
 def decorations(m: DesignModel) -> dict[str, str]:
@@ -85,7 +85,7 @@ def explorer_tree(m: DesignModel, scope: str = "system", evidence: dict[str, str
         for r in m.requirements if r.kind == "functional" and r.story == s.id]) for s in m.stories]
     nfrs = [item(f"requirement:{r.id}", r.id, r.category) for r in m.requirements if r.kind == "non-functional"]
     if nfrs:
-        stories.append(TreeItem("group:requirements/non-functional", "Non-functional", "context", children=tuple(nfrs)))
+        stories.append(TreeItem("group:requirements/non-functional", "Non-functional", "group", children=tuple(nfrs)))
     components = [c for c in m.components if keep is None or f"component:{c.name}" in keep]
     entities = [e for e in m.entities if keep is None or f"entity:{e.name}" in keep]
     architecture = _by_context("group:architecture", components, lambda c: c.context,

@@ -84,3 +84,17 @@ def test_choosing_posts_the_choice_and_wakes_the_agent(tmp_path):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_choosing_writes_its_comment_event_and_decision_chosen_together(tmp_path):
+    path = write_model(tmp_path, DECIDED)
+    httpd = make_server(tmp_path, "demo", port=0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        _post(f"http://127.0.0.1:{httpd.server_address[1]}/api/decisions/d1/choose", {"option": "sqlite"})
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    events = [e for e in EventLog(path.parent).read()[0] if e["actor"] == "engineer"]
+    assert [e["event"] for e in events[-2:]] == ["comment.posted", "decision.chosen"]
+    assert events[-1]["comment"] == events[-2]["comment"] and events[-1]["occurred_at"] == events[-2]["occurred_at"]

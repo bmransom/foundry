@@ -272,8 +272,9 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
                             return self._json(400, {"error": f"no option '{payload.get('option')}' on decision '{chose.group(1)}'"})
                         target, body = f"decision:{decision.id}", f"Chose {option.name}: {option.summary}"
                         thread = next((c for c in load_comments(studio.dir) if str(c.target) == target and c.status == "open"), None)
-                        c = reply(studio.dir, thread.id, "engineer", body) if thread else post_comment(studio.dir, model, target, body)
-                        studio.log.append("decision.chosen", "engineer", target=target, comment=c.id, detail={"option": option.name})
+                        chosen = ("decision.chosen", {"option": option.name})  # logged with the comment, in one write
+                        c = (reply(studio.dir, thread.id, "engineer", body, then=chosen) if thread
+                             else post_comment(studio.dir, model, target, body, then=chosen))
                         return self._json(201, _comment_json(c, False))
                     if path == "/api/comments":
                         model = load_model(studio.model_path)

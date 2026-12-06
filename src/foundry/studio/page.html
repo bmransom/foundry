@@ -954,7 +954,7 @@ function render() {
 
 function setScope(scope) {
   ui.scope = scope; store.set("scope", scope);
-  for (const b of Object.values(ui.boards)) b.view = null;
+  for (const b of Object.values(ui.boards)) { b.view = null; b.far = false; }  // a fresh fit decides the overview again
   render();
 }
 
@@ -998,7 +998,7 @@ function itemRow(it, depth, counts) {
     : it.checked === false ? el("span", { class: "todo", title: "No Scenario checks it" }, "○") : null;
   return treeRow(it.id, depth, {
     anchor: element ? it.id : null, label: it.label, meta: it.description, section: depth === 0 && !element,
-    icon: element ? iconKind(it.id) : it.kind === "context" ? "context" : null, count: element ? counts[it.id] : null,
+    icon: element ? iconKind(it.id) : depth > 0 ? "context" : null,  // a folder below the top level count: element ? counts[it.id] : null,
     labelDeco: k === "component" || k === "entity" ? it.decoration : null, extra: check,
     kids: it.children.length ? () => it.children.map(c => itemRow(c, depth + 1, counts)) : null });
 }

@@ -302,8 +302,9 @@ def vocabulary_flags(model: DesignModel, terms: set[str]) -> list[VocabularyFlag
 
 def generate_report(repo_root: Path | str, feature: str) -> int:
     """`foundry studio <feature> --generate`: rewrite the generated blocks, then print the
-    files that changed and any vocabulary flags. Exit 2 when the model does not load or a
-    file lacks a block's markers."""
+    files that changed, any vocabulary flags, and any banned filler in the generated text.
+    Exit 1 on banned filler; 2 when the model does not load or a file lacks a block's markers."""
+    from foundry.gate.prose import _lint_text
     from foundry.studio.load import load_model
     from foundry.studio.names import glossary_terms
 
@@ -321,4 +322,7 @@ def generate_report(repo_root: Path | str, feature: str) -> int:
         print(f"{feature}: the spec is up to date")
     for f in vocabulary_flags(model, glossary_terms(repo_root)):
         print(f"flag: `{f.term}` in {f.where} is not in knowledge/glossary.md: define it there or use the canonical term")
-    return 0
+    banned = [(b, line, phrase) for b in generate_specs(model).blocks for line, phrase in _lint_text(b.body.split("\n"))]
+    for b, line, phrase in banned:  # AC-4.2: the same linter the gate runs
+        print(f"prose: {b.file} ({b.name} block, line {line}): '{phrase}' is banned filler; reword it in design-model.toml")
+    return 1 if banned else 0

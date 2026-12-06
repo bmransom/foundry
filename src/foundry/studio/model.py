@@ -5,7 +5,7 @@ key they read (`toml(key=...)`), whether the parent table supplies them (`owner=
 whether they are names (`name=True`: non-empty, no whitespace). `schema.py` reads these to
 load `design-model.toml` and to emit its JSON Schema; `load.py` adds the rules that span
 structs. Every model element has one element id — `<kind>:<ref>` — shared by its drawn
-element, its comment anchor (`TargetRef`), and its TOC entry.
+element, its comment anchor (`TargetRef`), and its Explorer entry.
 """
 
 from __future__ import annotations

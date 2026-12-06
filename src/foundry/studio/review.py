@@ -92,8 +92,9 @@ def _body(body: str) -> str:
 
 
 def post_comment(feature_dir: Path | str, model: DesignModel, target: TargetRef | str, body: str,
-                 actor: str = "engineer") -> Comment:
-    """Open a thread on one model element; the target must be in `anchor_ids(model)`."""
+                 actor: str = "engineer", then: tuple[str, dict] | None = None) -> Comment:
+    """Open a thread on one model element; the target must be in `anchor_ids(model)`. `then`
+    (event, detail) is a follow-up event logged in the same write (Choose's `decision.chosen`)."""
     target_id = str(target)
     if target_id not in anchor_ids(model):
         raise CommentError(f"'{target_id}' is not an element of the {model.feature} design model")
@@ -102,27 +103,34 @@ def post_comment(feature_dir: Path | str, model: DesignModel, target: TargetRef 
     next_id = f"c{max((_number(c.id) for c in comments), default=0) + 1}"
     comment = Comment(next_id, TargetRef.parse(target_id), text, "open", _now())
     _save(feature_dir, comments + [comment])
-    EventLog(feature_dir).append("comment.posted", actor, target=target_id, comment=next_id, detail={"body": text})
+    _log(feature_dir, "comment.posted", actor, target_id, next_id, {"body": text}, then)
     return comment
 
 
-def _update(feature_dir: Path | str, comment_id: str, change, event: str, actor: str, detail=None) -> Comment:
+def _log(feature_dir, event: str, actor: str, target: str, comment: str, detail, then) -> None:
+    events = [(event, actor, {"target": target, "comment": comment, "detail": detail})]
+    if then:
+        events.append((then[0], actor, {"target": target, "comment": comment, "detail": then[1]}))
+    EventLog(feature_dir).append_all(events)
+
+
+def _update(feature_dir: Path | str, comment_id: str, change, event: str, actor: str, detail=None, then=None) -> Comment:
     comments = load_comments(feature_dir)
     for i, c in enumerate(comments):
         if c.id == comment_id:
             comments[i] = change(c)
             _save(feature_dir, comments)
-            EventLog(feature_dir).append(event, actor, target=str(c.target), comment=c.id, detail=detail)
+            _log(feature_dir, event, actor, str(c.target), c.id, detail, then)
             return comments[i]
     raise CommentError(f"no comment '{comment_id}'")
 
 
-def reply(feature_dir: Path | str, comment_id: str, author: str, body: str) -> Comment:
+def reply(feature_dir: Path | str, comment_id: str, author: str, body: str, then: tuple[str, dict] | None = None) -> Comment:
     if author not in AUTHORS:
         raise CommentError(f"author '{author}' not one of {', '.join(AUTHORS)}")
     r = Reply(author, _body(body), _now())
     return _update(feature_dir, comment_id, lambda c: Comment(
-        c.id, c.target, c.body, c.status, c.created_at, c.thread + (r,)), "comment.replied", author, {"body": r.body})
+        c.id, c.target, c.body, c.status, c.created_at, c.thread + (r,)), "comment.replied", author, {"body": r.body}, then)
 
 
 def _with_status(status: str):

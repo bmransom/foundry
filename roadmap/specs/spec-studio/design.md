@@ -313,9 +313,10 @@ unknown or missing required key is a `ModelError`. The parent table supplies
 | `[[decision.option]]` | `DecisionOption` | `name`, `summary` | `tradeoffs` |
 
 ```toml
+#:schema ../../../src/foundry/studio/design-model.schema.json
 feature = "spec-studio"
 title = "spec-studio"
-summary = "..."
+summary = "a design-review tool"
 
 [[story]]
 id = "US-1"
@@ -325,15 +326,29 @@ title = "See the design as two diagrams"
 id = "AC-1.1"
 kind = "functional"
 story = "US-1"
-statement = "THE tool SHALL render ..."
+statement = "THE tool SHALL render an architecture view derived from the design model."
 
 [[component]]
-name = "load_model"
+name = "renderer"
 kind = "module"
-summary = "parse + validate the TOML"
+summary = "lays out each view"
 [[component.interaction]]
-to = "to_dot"
-label = "DesignModel"
+to = "dot"
+label = "dot -Tjson0"
+
+[[component]]
+name = "dot"
+kind = "external"
+summary = "Graphviz"
+
+[[entity]]
+name = "Entity"
+summary = "a data-model node"
+fields = [{ name = "name", type = "str" }]
+[[entity.relationship]]
+to = "Field"
+kind = "has-many"
+label = "fields"
 
 [[entity]]
 name = "Field"
@@ -342,10 +357,6 @@ fields = [
   { name = "name", type = "str" },
   { name = "optional", type = "bool" },
 ]
-[[entity.relationship]]
-to = "Entity"
-kind = "references"
-label = "owner"
 
 [[decision]]
 id = "graphviz-delivery"

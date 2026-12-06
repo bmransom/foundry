@@ -114,3 +114,12 @@ def test_the_dog_food_spec_is_generated_from_the_model_and_current():
     for name in ("functional-requirements", "non-functional-requirements"):
         assert f"<!-- generated:{name} " in (spec_dir / "requirements.md").read_text(encoding="utf-8")
     assert drift(generate_specs(load_model(SAMPLE)), spec_dir) == []
+
+
+def test_the_wire_format_example_in_the_design_loads(tmp_path):
+    """design.md's TOML example is copied by builders; it must load as written."""
+    import re
+    design = (SAMPLE.parent / "design.md").read_text(encoding="utf-8")
+    example = re.search(r"\*\*Wire formats\*\*.*?```toml\n(.*?)```", design, re.S).group(1)
+    model = load_model(write_model(tmp_path, example, feature="spec-studio"))
+    assert model.components and model.entities and model.decisions

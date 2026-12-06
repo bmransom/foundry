@@ -1,4 +1,4 @@
-"""A feature's focus (design.md §Interfaces `focus_set`, `tiers`; spec-studio US-6).
+"""A feature's focus (design.md Public surface: `focus_set`, `focus_tiers`; spec-studio US-6).
 
 A feature model with a `base` is a delta on the system model. Its **focus set** is every
 element it defines (`new`) plus every element it touches by id (`modify` / `use`). Over a
@@ -76,7 +76,7 @@ def impact_paths(m: DesignModel, kind: str) -> dict[str, list[str]]:
     return out
 
 
-def tiers(m: DesignModel, kind: str) -> dict[str, str]:
+def focus_tiers(m: DesignModel, kind: str) -> dict[str, str]:
     """Node id -> `change` | `impact` | `context` for one view; empty without a base."""
     if not focus_set(m):
         return {}

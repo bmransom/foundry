@@ -246,3 +246,40 @@ def test_a_thread_awaiting_the_agent_is_marked_until_the_agent_replies(tmp_path,
     expect(mark).to_have_count(0, timeout=6000)  # the page polls every 1.5 s
     assert any(e["event"] == "comment.replied" for e in EventLog(path.parent).read()[0])
     assert s.errors == []
+
+
+def test_cmd_b_folds_the_side_bar_away(tmp_path, studio):
+    """AC-3.3"""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    s.page.locator("body").click(position={"x": 5, "y": 300})
+    s.page.keyboard.press("ControlOrMeta+b")
+    expect(s.page.locator("body")).to_have_class(re.compile(r"\bno-side\b"))
+    assert s.page.locator(".sidebar").bounding_box()["width"] < 2
+    s.page.keyboard.press("ControlOrMeta+b")
+    expect(s.page.locator("body")).not_to_have_class(re.compile(r"\bno-side\b"))
+    assert s.errors == []
+
+
+def test_double_clicking_a_context_group_zooms_to_fit_it(tmp_path, studio):
+    """AC-1.7"""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    s.page.keyboard.press("0")
+    zoom_before = s.page.locator("#pct").inner_text()
+    label = s.page.locator("#view-architecture g.group text.group-label").first
+    label.dblclick()
+    expect(s.page.locator("#pct")).not_to_have_text(zoom_before)
+    assert s.errors == []
+
+
+def test_the_scope_toggle_switches_between_focus_and_system(tmp_path, studio):
+    """AC-6.4 (and T3c's gate): System shows the whole model, Focus hides what the feature does not reach."""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    outside = '#view-architecture g.node[data-anchor="component:ledger"]'
+    s.page.click('[data-scope="system"]')
+    expect(s.page.locator(outside)).to_have_count(1)
+    s.page.click('[data-scope="focus"]')
+    expect(s.page.locator(outside)).to_have_count(0)
+    assert s.errors == []

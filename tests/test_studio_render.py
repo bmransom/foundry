@@ -170,3 +170,16 @@ def test_a_decision_that_affects_only_entities_still_has_a_place_in_the_architec
     model = load_model(write_model(tmp_path, text))
     assert missing_anchors(model, "architecture", layout(model, "architecture")) == set()
     assert missing_anchors(model, "data-model", layout(model, "data-model")) == set()
+
+
+@needs_dot
+def test_a_design_cards_badge_comes_from_its_decoration(tmp_path):
+    """The canvas reads the one decorations map, like the Explorer and the Inspector."""
+    from foundry.studio.tree import decorations
+    from studio_delta_fixtures import write_delta
+    model = load_model(write_delta(tmp_path))
+    words = {"A": "New", "M": "Modify", "U": "Uses", "I": "Impact"}
+    deco = decorations(model)
+    for scope in ("system", "focus"):
+        for n in layout(model, "architecture", scope=scope)["nodes"]:
+            assert n.get("badge") == words.get(deco.get(n["id"])), (scope, n["id"])

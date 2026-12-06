@@ -124,3 +124,31 @@ def test_an_event_line_is_a_studio_event(tmp_path):
     assert StudioEvent(**written).target == "component:api" and "comment" not in written
     with pytest.raises(TypeError):
         log.append("selected", "engineer", element="component:api")
+
+
+def test_events_appended_together_land_in_one_write(tmp_path):
+    """A listener reading between them must never see one without the other (Choose)."""
+    feature_dir = tmp_path / "roadmap" / "specs" / "demo"
+    feature_dir.mkdir(parents=True)
+    log = EventLog(feature_dir)
+    writes = []
+    real_open = open
+
+    def counting_open(*args, **kwargs):
+        f = real_open(*args, **kwargs)
+        if str(args[0]).endswith("events.jsonl") and "a" in (args[1] if len(args) > 1 else kwargs.get("mode", "")):
+            write = f.write
+            f.write = lambda s: (writes.append(s), write(s))[1]
+        return f
+
+    import builtins
+    builtins.open = counting_open
+    try:
+        log.append_all([("comment.replied", "engineer", {"comment": "c1"}),
+                        ("decision.chosen", "engineer", {"comment": "c1", "detail": {"option": "x"}})])
+    finally:
+        builtins.open = real_open
+    assert len(writes) == 1 and writes[0].count("\n") == 2
+    events = log.read()[0]
+    assert [e["event"] for e in events] == ["comment.replied", "decision.chosen"]
+    assert events[0]["occurred_at"] == events[1]["occurred_at"]

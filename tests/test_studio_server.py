@@ -54,11 +54,11 @@ def _post(url, payload=None):
         return e.code, json.loads(e.read())
 
 
-def _toc_anchors(sections):
+def _tree_ids(items):
     out = set()
-    for s in sections:
-        out.add(s["id"])
-        out |= _toc_anchors(s["children"])
+    for it in items:
+        out.add(it["id"])
+        out |= _tree_ids(it["children"])
     return out
 
 
@@ -76,7 +76,7 @@ def test_scenario_review_state_carries_both_views_and_every_anchor(tmp_path, stu
     wanted = {f"story:{s.id}" for s in model.stories} | {f"requirement:{r.id}" for r in model.requirements} \
         | {f"decision:{d.id}" for d in model.decisions}
     assert "toc" not in state, "the Explorer tree replaced toc"
-    assert wanted <= _toc_anchors(state["explorer"]["system"])
+    assert wanted <= _tree_ids(state["explorer"]["system"])
 
 
 @needs_dot

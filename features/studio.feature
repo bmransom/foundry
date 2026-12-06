@@ -11,7 +11,7 @@ Feature: foundry studio reviews a design model
     When I serve "foundry studio spec-studio" and fetch the review state
     Then the architecture layout places every component, interaction, and decision id
     And the data-model layout places every entity, field, and relationship id
-    And the TOC anchors every story, requirement, and decision
+    And the Explorer holds every story, requirement, and decision
 
   @AC-2.1 @AC-2.2 @AC-2.3
   Scenario: A comment on a clicked element persists, then resolves

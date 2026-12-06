@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from foundry.studio.focus import focus_set, tiers
+from foundry.studio.focus import focus_set, focus_tiers
 from foundry.studio.load import load_model
 from foundry.studio.model import ModelError
 from studio_delta_fixtures import DELTA, SYSTEM, write_delta
@@ -27,7 +27,7 @@ def test_the_focus_set_is_what_the_feature_defines_plus_its_touches(tmp_path):
 
 
 def test_tiers_split_change_impact_and_context(tmp_path):
-    t = tiers(load_model(write_delta(tmp_path)), "architecture")
+    t = focus_tiers(load_model(write_delta(tmp_path)), "architecture")
     assert t == {
         "component:reporter": "change", "component:core": "change",
         "component:cli": "impact", "component:user": "impact",  # depend on core, directly or not
@@ -40,7 +40,7 @@ def test_a_model_without_a_base_has_no_focus(tmp_path):
     path.parent.mkdir(parents=True)
     path.write_text(SYSTEM)
     m = load_model(path)
-    assert focus_set(m) == {} and tiers(m, "architecture") == {}
+    assert focus_set(m) == {} and focus_tiers(m, "architecture") == {}
 
 
 @pytest.mark.parametrize("old,new,message", [
@@ -108,6 +108,13 @@ change = "use"
 to = "reporter"
 label = "shows reports"
 '''
-    t = tiers(load_model(write_delta(tmp_path, delta)), "architecture")
+    t = focus_tiers(load_model(write_delta(tmp_path, delta)), "architecture")
     assert t["component:cli"] == "impact", "a used element that depends on a change is still impacted"
     assert "component:user" not in t, "the walk stops at a declared use"
+
+
+def test_a_touch_interaction_is_owned_by_the_component_it_names(tmp_path):
+    """Interaction.from_component is the owning component's name, for a touch too."""
+    delta = DELTA.replace('note = "calls the reporter"\n', 'note = "calls the reporter"\n[[touch.interaction]]\nto = "reporter"\nlabel = "reports"\n')
+    m = load_model(write_delta(tmp_path, delta))
+    assert [(i.from_component, i.to_component) for t in m.touches for i in t.interactions] == [("core", "reporter")]

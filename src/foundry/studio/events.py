@@ -53,15 +53,22 @@ class EventLog:
         self.heartbeat = self.dir / "agent.heartbeat"
 
     def append(self, event: str, actor: str, **fields) -> dict:
-        if actor not in ACTORS:
-            raise ValueError(f"actor '{actor}' not one of {', '.join(ACTORS)}")
-        record = StudioEvent(_now(), self.feature, event, actor, **fields).line()
-        line = json.dumps(record, ensure_ascii=False) + "\n"
+        return self.append_all([(event, actor, fields)])[0]
+
+    def append_all(self, events: list[tuple[str, str, dict]]) -> list[dict]:
+        """Append (event, actor, fields) records in one write, so a reader sees all or none."""
+        now = _now()
+        records = []
+        for event, actor, fields in events:
+            if actor not in ACTORS:
+                raise ValueError(f"actor '{actor}' not one of {', '.join(ACTORS)}")
+            records.append(StudioEvent(now, self.feature, event, actor, **fields).line())
+        text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
         with _LOCK:
             self.dir.mkdir(parents=True, exist_ok=True)
             with open(self.path, "a", encoding="utf-8") as f:
-                f.write(line)
-        return record
+                f.write(text)
+        return records
 
     def read(self, since: int = 0) -> tuple[list[dict], int]:
         """Events from line `since` on, and the next offset."""

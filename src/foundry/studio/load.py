@@ -160,6 +160,9 @@ def load_model(path: Path | str, *, _as_base: bool = False) -> DesignModel:
     data = _parse(path)
     problems = Problems()
     model = read(DesignModel, data, "model", problems)
+    model = dataclasses.replace(model, touches=tuple(  # a touch's edges belong to the component it names
+        dataclasses.replace(t, interactions=tuple(dataclasses.replace(i, from_component=t.id.partition(":")[2])
+                                                  for i in t.interactions)) for t in model.touches))
     own_decisions = {d.id for d in model.decisions}
     if model.base and _as_base:
         raise ModelError(f"{path}: a base model may not have its own base ('{model.base}')")
