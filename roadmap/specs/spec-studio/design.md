@@ -16,10 +16,11 @@ the model, comments, and specs live in version-controlled files; coined terms ar
 | Card name | **spec-studio** (was `decision-ui`); CLI `foundry studio` | names the output — a spec an agent builds from |
 | Model source | `roadmap/specs/<feature>/design-model.toml`, read with stdlib `tomllib` | human- and agent-authorable, diffable, multi-line strings; zero dependencies; the tool never writes it |
 | Graphviz delivery | system `dot` (≥ 2.42) **lays out** each view (`dot -Tjson0`); the page draws it | fully local (NFR-1); drawing in the browser lets the engineer drag cards, pan, and zoom (AC-1.3) — a Graphviz SVG cannot re-route edges when a node moves; one `apt-get install graphviz` in CI |
+| Browser checks (2026-12-05) | Playwright (Python, a dev dependency) drives the page headless in `tests/test_studio_browser.py`; CI installs Chromium; locally the tests skip when no browser is installed | the engineer's choice; NFR-1's stdlib rule covers the tool at run time, not its tests |
 | Comment anchoring | click a drawn element; its `data-anchor` **is** the element id | cards, rows inside cards, and edges each carry their element id, so a click posts a resolvable target; requirements and stories anchor from the Spec view and the outline |
 | ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` also needs a rationale; the studio `Decision` carries the question, options, and choice (AC-7.8), not the rationale |
 | Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
-| Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
+| Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (TreeItem); a cycle collapses into one wave of `build_order` |
 | Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is evergreen architecture knowledge (the OKF `architecture` type), each feature's delta is dated and folds in at merge |
 | Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
 | Generate direction (2026-12-05) | **regenerate in place**: `write_specs` rewrites only the blocks it marks as generated (`<!-- generated:<name> -->` … `<!-- /generated:<name> -->`); hand-written sections between them are kept; `foundry studio --check` and the gate fail when a generated section no longer matches the model | the engineer's choice (review c5): the model stays the single source (NFR-2), and kept hand-written sections mean the model need not carry everything |
@@ -34,10 +35,11 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 |---|---|---|---|
 | **spec-studio** | The local tool that reviews a feature's design model and compiles it to the spec. | "Studio" as an authoring environment (Android Studio, Sanity Studio). | decision-ui |
 | **Design model** | The authored `design-model.toml`: stories, requirements, components, entities, decisions — the single source views and specs derive from. | C4/Structurizr model-as-code: one model, many derived views; UML's model-vs-diagram split. | — |
-| **Element id** | The one string naming a model element — its drawn element's id, its `TargetRef`, and its TOC anchor. | DOM/SVG `id`; W3C Web Annotation target. | — |
+| **Element id** | The one string naming a model element — its drawn element's id, its `TargetRef`, and its Explorer entry. | DOM/SVG `id`; W3C Web Annotation target. | — |
 | **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
 | **Punch list** | What is left before a feature is ready — open decisions, open comments, names to spell out, out-of-date generated blocks, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. | Construction punch list: the items to finish before handover. | — |
 | **depends-on** | A relationship kind: one type uses or produces another without owning it or holding it in a field — a derivation, or the error it raises. Drawn dashed. | UML's dependency relationship (the dashed `..>` arrow). | — |
+| **Explorer** | The side bar's tree of the model — the requirements by story, each view's elements by bounded context, the decisions — derived on the server (`explorer_tree`), decorated A / M / U / I. | VS Code's Explorer view and TreeView API (`TreeItem`: id, label, description, children); source-control file decorations (A / M / U). | TOC, outline, left pane |
 | **Generated block** | A section of a spec file between `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` that `foundry studio --generate` rewrites from the model; every line outside it is hand-written and kept. | terraform-docs (`<!-- BEGIN_TF_DOCS -->`), doctoc, markdown-magic (`AUTO-GENERATED-CONTENT`): generated regions inside hand-written markdown. | — |
 | **System model** | The repo's design model of the whole system (`knowledge/architecture/design-model.toml`); it has no base, and a feature model may be a delta on it. | Structurizr's workspace model, one model of the landscape that every view draws from. | — |
 | **Feature delta** | A feature's design model: its `base` (the system model), the elements it adds, and its **touches** — the base elements it modifies or uses, by element id. | A patch against a base (diff/patch); the added/modified decorations of a source-control view. | — |
@@ -115,10 +117,12 @@ non-empty, no whitespace). Enums are `Literal` types.
   `body`, `status` (`open` | `resolved`), `thread` (list of `Reply`), `created_at`
   (ISO-8601 UTC).
 - **`Reply`** — `author` (`engineer` | `agent`), `body`, `created_at`.
-- **`Section`** — a TOC entry. `title`, `anchor` (an element id, a view id
-  `view:architecture` | `view:data-model` | `view:requirements`, or empty for a grouping
-  heading), `children`
-  (list of `Section`).
+- **`TreeItem`** — one row of a side-bar tree: `id` (an element id, or `group:<path>` for a
+  folder), `label`, `kind` (the icon: `story` | `requirement` | `component` | `entity` |
+  `field` | `decision` | `group` | `context`), `description` (secondary text: a story's
+  title, a field's type, a touch's note; optional), `decoration` (`A` | `M` | `U` | `I`;
+  feature models only), `checked` (requirements: whether a Scenario checks it), `children`
+  (list of `TreeItem`). Derived, never stored.
 - **`Graph`** — one view's topology: `kind` (`architecture` | `data-model`), `nodes` (list
   of `Node`), `edges` (list of `Edge`). Derived; never authored.
 - **`Node`** — `id` (the element id), `label`, `kind` (a component kind, or `entity`),
@@ -153,16 +157,16 @@ non-empty, no whitespace). Enums are `Literal` types.
   block, and nothing is written.
 
 **Element ids** — one per model element; ids are unique across the model (`load_model`
-rejects a collision). The drawn element's id, the `TargetRef` string, and the TOC anchor are the
+rejects a collision). The drawn element's id, the `TargetRef` string, and the Explorer entry's id are the
 same string:
 
 | Element | Id | Clickable in |
 |---|---|---|
-| story | `story:US-1` | TOC |
-| requirement | `requirement:AC-1.1` | TOC |
+| story | `story:US-1` | Explorer |
+| requirement | `requirement:AC-1.1` | Explorer |
 | component | `component:<name>` | architecture |
 | interaction | `interaction:<from>-><to>` | architecture |
-| decision | `decision:<id>` | architecture (a row on each component card it affects, else a card of its own) + TOC + Spec view; also a row on each entity card it affects |
+| decision | `decision:<id>` | architecture (a row on each component card it affects, else a card of its own) + Explorer + Spec view; also a row on each entity card it affects |
 | entity | `entity:<name>` | data-model |
 | field | `field:<entity>.<name>` | data-model |
 | relationship | `relationship:<entity>.<label>` | data-model |
@@ -212,8 +216,17 @@ same string:
   **`reopen_comment(feature_dir, id) -> Comment`** — the review loop over
   `<feature_dir>/design-comments.json`; `post_comment` checks the target against
   `anchor_ids(model)`.
-- **`toc(model) -> list[Section]`** — the left-pane navigation: the two views, then the
-  requirements by story with the NFRs, then the decisions.
+- **`decorations(model) -> dict[str, str]`** — element id → `A` (the feature adds it), `M`
+  (modifies it), `U` (declares it uses it), or `I` (impact); empty without a base. Fields and
+  relationships take `A` from an added owner. The canvas, the Explorer, and the Inspector all
+  read this one map (AC-8.6).
+- **`explorer_tree(model, scope, evidence) -> list[TreeItem]`** — the Explorer: Requirements
+  (stories with their criteria, then Non-functional), Architecture and Data model (each by
+  bounded context; entities hold their fields), Decisions. `scope="focus"` keeps the
+  focus-tier components and entities and the feature's own decisions; `evidence` (from
+  `punch.evidence`) sets `checked`.
+- **`changes_tree(model) -> list[TreeItem]`** — the Changes view: Added, Modified, Uses, and
+  Impacted (each with its dependency path); empty without a base.
 - **`EventLog(feature_dir)`** — `append(event, actor, **fields)`, `read(since=0)` (events
   from a line offset), `beat()` (the listener's heartbeat: touch
   `.foundry/studio/<feature>/agent.heartbeat`), `listening()` (a heartbeat under 60 s old).
@@ -362,7 +375,8 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
 - Each view's system-scope layout places, as a card, row, or edge, every id of the kinds the
   element-id table marks clickable in that view — a model element the engineer cannot click
   is a bug. The Focus scope hides the rest on purpose (AC-6.3).
-  `toc(model)` anchors every story, requirement, and decision.
+  The Explorer's system tree holds every story, requirement, component, entity, field, and
+  decision id; the side bar never builds a tree of its own.
 - `post_comment` rejects a target absent from `anchor_ids(model)`. A stored comment whose
   target stops resolving shows as **orphaned** — never dropped.
 - A functional `Requirement` is EARS; the review surfaces functional and non-functional
@@ -496,9 +510,9 @@ flowchart LR
   SRC["design-model.toml"] --> M["load_model"]
   M --> AV["to_dot architecture → layout"]
   M --> DV["to_dot data-model (+fields) → layout"]
-  M --> TOC["toc (left pane)"]
+  M --> TREE["explorer_tree · changes_tree (side bar)"]
   DOT["dot (system binary)"] -.-> AV & DV
-  AV & DV & TOC --> UI["foundry studio: TOC · canvas · comments"]
+  AV & DV & TREE --> UI["foundry studio: Explorer · canvas · Inspector"]
   UI -->|click element id → TargetRef| CM["post_comment / reply / resolve"]
   CM --> STORE["design-comments.json"]
   CM --> LOG["events.jsonl (the event log)"]
@@ -530,7 +544,7 @@ classDiagram
   class EventLog
   class StudioEvent
   class Reply
-  class Section
+  class TreeItem
   class Graph
   class Node
   class Edge
@@ -550,7 +564,7 @@ classDiagram
   DesignModel --> DesignModel : system
   DesignModel ..> Graph : to_graph
   DesignModel ..> PunchItem : punch_list
-  DesignModel ..> Section : toc
+  DesignModel ..> TreeItem : explorer_tree
   DesignModel ..> SpecBundle : generate_specs
   DesignModel ..> VocabularyFlag : vocabulary_flags
   DesignModel ..> ModelError : raises
@@ -568,7 +582,7 @@ classDiagram
   Comment ..> CommentError : raises
   EventLog ..> StudioEvent : appends
   StudioEvent --> Comment : comment
-  Section "1" *-- "*" Section : children
+  TreeItem "1" *-- "*" TreeItem : children
   Graph "1" *-- "*" Node : nodes
   Graph "1" *-- "*" Edge : edges
   Edge --> Node : source

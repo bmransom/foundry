@@ -29,8 +29,9 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
   on the sample recorded (< 1 s).*
 
 ## Wave 2 — the review UI + comments
-- **T3** `foundry studio <feature>`: serve the UI — left TOC pane (collapsible), center
-  canvas (both views), right comments pane (collapsible; resolve/reopen; orphaned
+- **T3** `foundry studio <feature>`: serve the UI — a collapsible navigation pane (now the
+  Explorer), center canvas (both views), a collapsible comments pane (now the side bar's
+  Comments view; resolve/reopen; orphaned
   comments flagged). Click an element → `post_comment`; comments persist to
   `design-comments.json`. A feature Scenario drives select→comment→resolve through the
   real entrypoint. *Gate: `foundry gate`; Scenario green.*
@@ -44,11 +45,11 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
   pytest — every seeded defect fails; the dog-food delta loads.*
 - **T3c** `layout(..., scope=)` and a Focus / System toggle on the canvas: focus cards
   badged New / Modify / Use, one hop of faded context, the rest hidden. *Gate: pytest on
-  the focus layout; a scripted browser check toggles both scopes.*
+  the focus layout; the Playwright check (T4f) toggles both scopes.*
 - **T3d** Decisions span elements: `affects` takes element ids in either view (migrate the
   dog-food model's bare names); a decision row on every affected card, copies selected
   together. *Gate: pytest — a dangling or out-of-focus `affects` id fails; the layout puts
-  the row on each card; a scripted browser check selects one copy and sees all highlighted.*
+  the row on each card; the Playwright check (T4f) selects one copy and sees all highlighted.*
 
 ## Wave 2c — know what's left (US-7)
 - **T3e** `punch_list` with `path:line` locations, and `foundry studio <feature> --check`
@@ -57,8 +58,8 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
   when resolved; an untagged criterion is listed with its requirements.md line; `--check`
   exits 1, then 0 once the list is empty.*
 - **T3f** The punch list in the **Problems** panel (grouped, counts, rows link to the canvas, `N` /
-  `Shift+N`, Scenario stub to copy) and the outline's "N left" / "Ready" line. *Gate: a
-  scripted browser check steps through every item with `N` and lands on "Ready".*
+  `Shift+N`, Scenario stub to copy) and the status bar's count. *Gate: the Playwright check
+  (T4f) steps to the next item with `N`.*
 - **T3j** *(from review c7, c9)* The name check (AC-7.7, `names.py`, a `rename` punch
   item) and decisions you can settle (AC-7.8–7.9: `DecisionOption`, the Inspector's
   options with **Choose**, `POST /api/decisions/<id>/choose`, `decision.chosen` wakes the
@@ -72,8 +73,8 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
   `.foundry/studio/` gitignored. *Gate: pytest — each action appends with its actor;
   `--wait` returns on an engineer comment; presence follows the heartbeat's age.*
 - **T3h** The status bar's listening indicator, the thread's "waiting for the agent" mark,
-  and an Activity panel over the log; the session agent listens with `--wait`. *Gate: a
-  scripted browser check posts a comment and sees the agent's reply arrive.*
+  and an Activity panel over the log; the session agent listens with `--wait`. *Gate: the
+  Playwright check (T4f) posts a comment and sees the thread marked waiting for the agent.*
 - **T3i** *(moved to the `studio-agent` card)* `foundry studio <feature> --agent`: answer
   each new comment through a harness with no session open (decision `headless-agent`).
 
@@ -81,7 +82,7 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
 - **T3k** *(built alongside Wave 2d)* The workbench: an activity bar; a side bar (Explorer
   with A/M/U/I decorations, Changes, Comments); tabs with breadcrumbs; the Inspector; a
   bottom panel (Problems, Impact, Activity); a status bar; the command palette (Cmd+K); go
-  to definition (F12) with the model source. *Gate: a scripted browser check drives it by
+  to definition (F12) with the model source. *Gate: the Playwright check (T4f) drives it by
   keyboard; Scenarios tagged `@AC-8.4` and `@AC-8.5`.*
 
 ## Wave 3 — compile to spec
@@ -102,6 +103,18 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
 - **T4d** Dog-food: put the markers into this spec's requirements.md and design.md,
   generate, and pass the gate. *Gate: `foundry gate`; a fresh-context spec-review of the
   regenerated spec returns `SPEC_REVIEW: CLEAN`.*
+
+## Wave 3b — one navigation tree; browser checks in CI
+- **T4e** `tree.py` replaces `toc.py`: `decorations`, `TreeItem`, `explorer_tree`, and
+  `changes_tree`, served in the state; the page renders the side bar from them and reads its
+  decorations from the server; `toc` and `Section` retire. *Gate: pytest — the system tree
+  holds every story, requirement, component, entity, field, and decision id; the focus tree
+  holds only focus-tier components and entities and the feature's own decisions; a
+  decoration follows its element's focus tier.*
+- **T4f** Browser checks: Playwright drives the page in `tests/test_studio_browser.py` for
+  the UI criteria (AC-1.3–1.5, 3.1, 6.10, 7.4, 8.1–8.3, 8.6, 8.7, 9.5), each with a tagged
+  Scenario; CI installs Chromium. *Gate: the tests pass in CI, and a seeded UI defect makes
+  one fail.*
 
 ## Wave 4 — close
 - **T5** Knowledge: move the design.md §Vocabulary and provenance rows into

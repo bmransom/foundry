@@ -1,0 +1,68 @@
+Feature: The studio's page behaves like a design IDE
+  The behaviors only a browser shows. `tests/test_studio_browser.py` drives the page with
+  Playwright against a throwaway copy of a model; CI installs Chromium.
+
+  @AC-8.1
+  Scenario: The workbench lays out every region
+    When the engineer opens the studio
+    Then the activity bar, side bar, tabs, breadcrumbs, inspector, bottom panel, and status bar are visible
+
+  @AC-8.2
+  Scenario: The palette finds an element by fuzzy name
+    When the engineer presses Cmd+K and types "rendr"
+    Then the palette's first hit is "renderer", and Enter selects it
+
+  @AC-8.3
+  Scenario: Selecting an element fills the inspector
+    When the engineer selects the renderer card
+    Then the inspector shows its definition, what it depends on, what uses it, its decisions, and its comments
+
+  @AC-8.7
+  Scenario: The definition links to the same line in the editor
+    When the engineer selects the renderer card
+    Then the inspector links to vscode://file/ at the renderer's definition line
+
+  @AC-8.6
+  Scenario: The explorer decorates each element with its change
+    Given the spec-studio delta on the system model
+    Then foundry-studio is decorated A and cli M in the explorer
+
+  @AC-1.3
+  Scenario: Dragging a card moves it with its edges
+    When the engineer drags the renderer card 120 px right and 80 px down
+    Then the card moves by that much and its edge to dot is redrawn
+
+  @AC-1.5
+  Scenario: A dragged card stays where it was left
+    Given the engineer dragged the renderer card
+    When the engineer reopens the studio in the same browser
+    Then the card is where it was left
+
+  @AC-1.4
+  Scenario: Double-clicking a card zooms to fit it
+    Given the whole board fits the canvas
+    When the engineer double-clicks the renderer card
+    Then the zoom changes and the card sits inside the canvas
+
+  @AC-6.10
+  Scenario: Selecting one copy of a decision highlights every copy
+    Given decision "report-format" shows on the reporter and core cards
+    When the engineer clicks the copy on one card
+    Then every copy is highlighted
+
+  @AC-7.4
+  Scenario: N moves the canvas to the next problem
+    When the engineer presses N
+    Then the first problem is current and its element is selected
+
+  @AC-3.1
+  Scenario: The comments view lists every comment with its status
+    Given one open comment and one resolved comment
+    When the engineer opens the Comments view and shows all
+    Then both threads are listed, each marked open or resolved
+
+  @AC-9.5
+  Scenario: A thread awaiting the agent is marked until the agent replies
+    Given the engineer's comment has no reply
+    Then its thread is marked as waiting for the agent
+    And the mark clears once the agent replies

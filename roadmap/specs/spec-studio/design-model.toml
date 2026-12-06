@@ -748,9 +748,9 @@ to = "PunchItem"
 kind = "depends-on"
 label = "punch_list"
 [[entity.relationship]]
-to = "Section"
+to = "TreeItem"
 kind = "depends-on"
-label = "toc"
+label = "explorer_tree"
 [[entity.relationship]]
 to = "SpecBundle"
 kind = "depends-on"
@@ -1004,16 +1004,20 @@ fields = [
 ]
 
 [[entity]]
-name = "Section"
+name = "TreeItem"
 context = "Rendering"
-summary = "a table-of-contents entry"
+summary = "one row of a side-bar tree (the Explorer, the Changes view), derived on the server"
 fields = [
-  { name = "title", type = "str" },
-  { name = "anchor", type = "str" },
-  { name = "children", type = "list[Section]" },
+  { name = "id", type = "element id | group:<path>" },
+  { name = "label", type = "str" },
+  { name = "kind", type = "story | requirement | component | entity | field | decision | group | context" },
+  { name = "description", type = "str", optional = true },
+  { name = "decoration", type = "A | M | U | I", optional = true },
+  { name = "checked", type = "bool", optional = true },
+  { name = "children", type = "list[TreeItem]" },
 ]
 [[entity.relationship]]
-to = "Section"
+to = "TreeItem"
 kind = "has-many"
 label = "children"
 

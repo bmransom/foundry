@@ -1,6 +1,6 @@
 Feature: foundry studio reviews a design model
   `foundry studio <feature>` loads `roadmap/specs/<feature>/design-model.toml`, serves the
-  review UI on localhost — both views (laid out by Graphviz), the TOC, the requirements — and persists
+  review UI on localhost — both views (laid out by Graphviz), the Explorer, the requirements — and persists
   comments anchored to element ids in `design-comments.json` (spec-studio US-1..US-3, US-5).
   This is a process contract for the `foundry studio` entrypoint; `tests/test_studio_server.py`
   runs it over real HTTP.
@@ -37,3 +37,15 @@ Feature: foundry studio reviews a design model
     Given a stored comment on "entity:Reply"
     When the model no longer declares entity "Reply"
     Then the review state lists that comment flagged orphaned
+
+  @AC-1.2
+  Scenario: The views are regenerated from the model
+    Given a served model
+    When a component is added to design-model.toml
+    Then the served architecture view carries it, with nothing drawn by hand
+
+  @AC-5.1
+  Scenario: Both requirement kinds are served and commentable
+    When I fetch the review state
+    Then it carries functional and non-functional requirements
+    And a comment on either kind is accepted

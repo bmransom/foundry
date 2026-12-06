@@ -465,7 +465,7 @@ const ui = {
   view: store.get("view", "architecture"), selected: null, filter: store.get("filter", "open"),
   drafts: {}, replying: null, focusComment: null,
   scope: store.get("scope", "focus"), act: store.get("act", "explorer"), ptab: store.get("ptab", "problems"),
-  punchAt: -1, expanded: new Set(store.get("expanded", ["sec:requirements", "sec:architecture", "sec:data-model", "sec:decisions"])),
+  punchAt: -1, expanded: new Set(store.get("expanded", ["group:requirements", "group:architecture", "group:data-model", "group:decisions"])),
   seeded: store.get("expanded", null) !== null,
   source: { path: null, text: "", key: null, line: null },
   agent: { listening: false, last_seen: null }, activity: [], activityNext: 0,
@@ -536,7 +536,6 @@ function index() {
 const kindOf = id => id.split(":", 1)[0];
 const refOf = id => id.slice(id.indexOf(":") + 1);
 const ownerOf = id => { const k = kindOf(id); return (k === "field" || k === "relationship") ? `entity:${refOf(id).split(".")[0]}` : id; };
-const ownFile = id => { const d = ui.state.definitions[id]; return !!(d && d.startsWith(ui.state.files.model + ":")); };
 
 function labelOf(id) {
   const k = kindOf(id), ref = refOf(id), s = ui.state;
@@ -550,21 +549,8 @@ function iconKind(id) {
   if (k === "component" && n) return n.style;
   return k;
 }
-// The source-control decoration of an element for the open feature: A / M / U / I or null.
-function decoOf(id) {
-  const s = ui.state;
-  if (!s || !s.has_focus) return null;
-  const k = kindOf(id);
-  if (k === "component" || k === "entity") {
-    const n = index().nodes.get(id);
-    if (!n) return null;
-    if (n.tier === "change") return n.change === "new" ? "A" : "M";
-    if (n.tier === "impact") return "I";
-    return n.change === "use" ? "U" : null;
-  }
-  if (k === "field" || k === "relationship") return decoOf(ownerOf(id)) === "A" ? "A" : null;
-  return ownFile(id) ? "A" : null;
-}
+// The source-control decoration of an element for the open feature: A / M / U / I or null (tree.decorations).
+const decoOf = id => (ui.state && ui.state.decorations && ui.state.decorations[id]) || null;
 const decoEl = id => { const d = decoOf(id); return d ? el("span", { class: `deco ${d}`, title: DECO[d] }, d) : null; };
 
 function openCounts() {
@@ -1005,60 +991,32 @@ function treeRow(key, depth, opts) {
   return open ? [row, kids()] : [row];
 }
 
+// One row per server TreeItem (tree.explorer_tree / tree.changes_tree); comment counts overlay by id.
+function itemRow(it, depth, counts) {
+  const element = !it.id.startsWith("group:"), k = element ? kindOf(it.id) : null;
+  const check = it.checked === true ? el("span", { class: "ok", title: `Checked by ${ui.state.evidence[refOf(it.id)]}` }, "✓")
+    : it.checked === false ? el("span", { class: "todo", title: "No Scenario checks it" }, "○") : null;
+  return treeRow(it.id, depth, {
+    anchor: element ? it.id : null, label: it.label, meta: it.description, section: depth === 0 && !element,
+    icon: element ? iconKind(it.id) : it.kind === "context" ? "context" : null, count: element ? counts[it.id] : null,
+    labelDeco: k === "component" || k === "entity" ? it.decoration : null, extra: check,
+    kids: it.children.length ? () => it.children.map(c => itemRow(c, depth + 1, counts)) : null });
+}
+
 function renderTree(counts) {
-  const s = ui.state, ix = index(), focus = focusScope();
-  const inFocus = id => !focus || (s.focus_views[VIEW_OF[kindOf(id)]] || { nodes: [] }).nodes.some(n => n.id === id);
-  const node = id => ix.nodes.get(id);
-  const out = [];
-  const ac = r => s.evidence[r.id] ? el("span", { class: "ok", title: `Checked by ${s.evidence[r.id]}` }, "✓") : el("span", { class: "todo", title: "No Scenario checks it" }, "○");
-  out.push(treeRow("sec:requirements", 0, { label: "Requirements", section: true, kids: () => [
-    s.stories.map(st => treeRow(`story:${st.id}`, 1, { anchor: `story:${st.id}`, label: st.id, meta: st.title, icon: "story", count: counts[`story:${st.id}`],
-      kids: () => s.requirements.filter(r => r.story === st.id).map(r => treeRow(`requirement:${r.id}`, 2, {
-        anchor: `requirement:${r.id}`, label: r.id, meta: r.statement, icon: "requirement", count: counts[`requirement:${r.id}`], extra: ac(r) })) })),
-    s.requirements.some(r => r.kind === "non-functional") ? treeRow("sec:nfr", 1, { label: "Non-functional", icon: "context", kids: () =>
-      s.requirements.filter(r => r.kind === "non-functional").map(r => treeRow(`requirement:${r.id}`, 2, {
-        anchor: `requirement:${r.id}`, label: r.id, meta: r.category, icon: "requirement", count: counts[`requirement:${r.id}`] })) }) : null,
-  ] }));
-  for (const [view, sec, label] of [["architecture", "sec:architecture", "Architecture"], ["data-model", "sec:data-model", "Data model"]]) {
-    const lay = s.views[view];
-    if (!lay) continue;
-    const nodes = lay.nodes.filter(n => inFocus(n.id));
-    const contexts = [...new Set(nodes.map(n => n.context).filter(Boolean))];
-    if (!ui.seeded) contexts.forEach(ctx => ui.expanded.add(`${sec}:${ctx}`));  // first visit: context folders open
-    const item = (n, depth) => treeRow(n.id, depth, { anchor: n.id, label: n.title, icon: iconKind(n.id), count: counts[n.id],
-      labelDeco: decoOf(n.id), kids: n.rows.some(r => kindOf(r.id) === "field") ? () => n.rows.filter(r => kindOf(r.id) === "field").map(r =>
-        treeRow(r.id, depth + 1, { anchor: r.id, label: r.label, meta: r.detail, icon: "field", count: counts[r.id] })) : null });
-    out.push(treeRow(sec, 0, { label, section: true, kids: () => [
-      contexts.map(ctx => treeRow(`${sec}:${ctx}`, 1, { label: ctx, icon: "context", kids: () => nodes.filter(n => n.context === ctx).map(n => item(n, 2)) })),
-      nodes.filter(n => !n.context).map(n => item(n, 1)),
-    ] }));
+  const s = ui.state, tree = focusScope() ? s.explorer.focus : s.explorer.system;
+  if (!ui.seeded) {  // first visit: the top groups and every context folder open
+    const open = items => items.forEach(it => { if (it.kind === "group" || it.kind === "context") { ui.expanded.add(it.id); open(it.children); } });
+    open(tree); ui.seeded = true; store.set("expanded", [...ui.expanded]);
   }
-  if (!ui.seeded) { ui.seeded = true; store.set("expanded", [...ui.expanded]); }
-  const decisions = s.decisions.filter(d => !s.has_focus || !focus || ownFile(`decision:${d.id}`));
-  out.push(treeRow("sec:decisions", 0, { label: "Decisions", section: true, kids: () => decisions.map(d =>
-    treeRow(`decision:${d.id}`, 1, { anchor: `decision:${d.id}`, label: d.id, meta: d.status, icon: "decision", count: counts[`decision:${d.id}`] })) }));
-  return el("div", { class: "tree" }, out);
+  return el("div", { class: "tree" }, tree.map(it => itemRow(it, 0, counts)));
 }
 
 function renderChanges() {
   const s = ui.state;
   if (!s.has_focus) return el("p", { class: "empty-note" }, "This model has no base, so there is no delta. A feature model names its system model with `base`.");
-  const ix = index(), nodes = [...ix.nodes.values()];
-  const touch = Object.fromEntries(s.touches.map(t => [t.id, t]));
-  const paths = Object.assign({}, ...BOARDS.map(v => s.impact_paths[v] || {}));
-  const row = (n, meta) => treeRow(`chg:${n.id}`, 1, { anchor: n.id, label: n.title, meta, icon: iconKind(n.id), labelDeco: decoOf(n.id) });
-  const group = (key, label, list, meta) => list.length ? treeRow(key, 0, { label: `${label} (${list.length})`, section: true, kids: () => list.map(n => row(n, meta(n))) }) : null;
-  ["chg:added", "chg:modified", "chg:uses", "chg:impact"].forEach(k => { if (!ui.expanded.has(k) && !ui._chgInit) ui.expanded.add(k); });
-  ui._chgInit = true;
-  const added = nodes.filter(n => n.tier === "change" && n.change === "new");
-  const modified = nodes.filter(n => n.tier === "change" && n.change === "modify");
-  const uses = nodes.filter(n => n.change === "use");
-  const impact = nodes.filter(n => n.tier === "impact");
-  return el("div", { class: "tree changes" },
-    group("chg:added", "Added", added, n => n.context || n.subtitle),
-    group("chg:modified", "Modified", modified, n => (touch[n.id] || {}).note || ""),
-    group("chg:uses", "Uses", uses, n => (touch[n.id] || {}).note || ""),
-    group("chg:impact", "Impacted", impact, n => paths[n.id] ? "via " + paths[n.id].slice(1).map(refOf).join(" → ") : ""));
+  if (!ui._chgInit) { s.changes.forEach(g => ui.expanded.add(g.id)); ui._chgInit = true; }
+  return el("div", { class: "tree changes" }, s.changes.map(g => itemRow(g, 0, {})));
 }
 
 function renderCommentsList() {
@@ -1548,9 +1506,9 @@ function select(id) {
 function expandTo(id) {
   const n = index().nodes.get(ownerOf(id)), k = kindOf(id);
   const add = key => { if (!ui.expanded.has(key)) ui.expanded.add(key); };
-  if (n) { const sec = n.view === "architecture" ? "sec:architecture" : "sec:data-model"; add(sec); if (n.context) add(`${sec}:${n.context}`); if (k === "field") add(n.id); }
-  if (k === "requirement") { const r = ui.state.requirements.find(x => x.id === refOf(id)); add("sec:requirements"); if (r && r.story) add(`story:${r.story}`); else add("sec:nfr"); }
-  if (k === "decision") add("sec:decisions");
+  if (n) { const g = n.view === "architecture" ? "group:architecture" : "group:data-model"; add(g); if (n.context) add(`${g}/${n.context}`); if (k === "field") add(n.id); }
+  if (k === "requirement") { const r = ui.state.requirements.find(x => x.id === refOf(id)); add("group:requirements"); if (r && r.story) add(`story:${r.story}`); else add("group:requirements/non-functional"); }
+  if (k === "decision") add("group:decisions");
   store.set("expanded", [...ui.expanded]);
 }
 function reveal(anchor) {

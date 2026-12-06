@@ -190,10 +190,3 @@ class Comment:
     status: str  # open | resolved
     created_at: str
     thread: tuple[Reply, ...] = ()
-
-
-@dataclass(frozen=True)
-class Section:
-    title: str
-    anchor: str  # an element id, `view:<kind>`, or "" for a grouping heading
-    children: tuple[Section, ...] = ()

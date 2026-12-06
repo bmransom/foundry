@@ -57,7 +57,7 @@ def _post(url, payload=None):
 def _toc_anchors(sections):
     out = set()
     for s in sections:
-        out.add(s["anchor"])
+        out.add(s["id"])
         out |= _toc_anchors(s["children"])
     return out
 
@@ -75,7 +75,8 @@ def test_scenario_review_state_carries_both_views_and_every_anchor(tmp_path, stu
         assert view_anchor_ids(model, kind) <= layout_anchor_ids(state["views"][kind])
     wanted = {f"story:{s.id}" for s in model.stories} | {f"requirement:{r.id}" for r in model.requirements} \
         | {f"decision:{d.id}" for d in model.decisions}
-    assert wanted <= _toc_anchors(state["toc"])
+    assert "toc" not in state, "the Explorer tree replaced toc"
+    assert wanted <= _toc_anchors(state["explorer"]["system"])
 
 
 @needs_dot
@@ -233,3 +234,24 @@ def test_a_comment_round_trips_in_under_300_ms(tmp_path, studio):
     elapsed = time.perf_counter() - start
     assert status == 201 and any(c["id"] == comment["id"] for c in state["comments"])
     assert elapsed < 0.3, f"comment round-trip took {elapsed * 1000:.0f} ms"
+
+
+def test_the_views_are_regenerated_from_the_model(tmp_path, studio):
+    """AC-1.2: change the model, and the served view changes with it; nothing is drawn by hand."""
+    path = write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    ids = lambda: {n["id"] for n in json.loads(_get(base + "/api/state")[1])["views"]["architecture"]["nodes"]}
+    assert "component:cache" not in ids()
+    path.write_text(MINIMAL.replace('[[component]]\nname = "db"', '[[component]]\nname = "cache"\nkind = "store"\nsummary = "a cache"\n\n[[component]]\nname = "db"'), encoding="utf-8")
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
+    assert "component:cache" in ids()
+
+
+def test_both_requirement_kinds_are_served_and_commentable(tmp_path, studio):
+    """AC-5.1"""
+    write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    state = json.loads(_get(base + "/api/state")[1])
+    assert {r["kind"] for r in state["requirements"]} == {"functional", "non-functional"}
+    for target in ("requirement:AC-1.1", "requirement:NFR-1"):
+        assert _post(base + "/api/comments", {"target": target, "body": "why?"})[0] == 201

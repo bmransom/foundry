@@ -35,7 +35,7 @@ from foundry.studio.review import (
     CommentError, comments_path, load_comments, orphaned_ids, post_comment, reopen_comment, reply,
     resolve_comment,
 )
-from foundry.studio.toc import toc
+from foundry.studio.tree import changes_tree, decorations, explorer_tree
 
 MODEL_FILE = "design-model.toml"
 _PAGE = Path(__file__).with_name("page.html")
@@ -132,7 +132,8 @@ class Studio:
     def state(self) -> dict:
         out = {
             "feature": self.feature, "version": self.version(), "error": None,
-            "title": self.feature, "summary": "", "views": {}, "toc": [], "anchors": [],
+            "title": self.feature, "summary": "", "views": {}, "anchors": [],
+            "explorer": {"system": [], "focus": []}, "changes": [], "decorations": {},
             "stories": [], "requirements": [], "decisions": [], "comments": [],
             "focus_views": {}, "has_focus": False, "punch": [], "evidence": {}, "touches": [],
             "definitions": {}, "impact_paths": {}, "files": {"model": self._rel(self.model_path), "base": None},
@@ -156,12 +157,14 @@ class Studio:
             title=model.title, summary=model.summary, views=views["system"],
             focus_views=views["focus"], has_focus=model.system is not None,
             punch=[asdict(i) for i in punch_list(model, self.model_path, self.repo_root)],
-            evidence=evidence(model, self.repo_root),
+            evidence=(ev := evidence(model, self.repo_root)),
+            explorer={scope: [asdict(i) for i in explorer_tree(model, scope, ev)] for scope in ("system", "focus")},
+            changes=[asdict(i) for i in changes_tree(model)], decorations=decorations(model),
             definitions=definitions(model, self.model_path, self.repo_root),
             impact_paths={kind: impact_paths(model, kind) for kind in VIEW_KINDS},
             files={"model": self._rel(self.model_path),
                    "base": self._rel(model_files(model, self.model_path)[1]) if model.base else None},
-            toc=[asdict(s) for s in toc(model)], anchors=sorted(anchor_ids(model)),
+            anchors=sorted(anchor_ids(model)),
             stories=[asdict(s) for s in model.stories],
             requirements=[asdict(r) for r in model.requirements],
             decisions=[asdict(d) for d in model.decisions],
