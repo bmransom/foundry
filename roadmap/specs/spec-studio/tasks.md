@@ -75,14 +75,16 @@ T5 retires the rest.
 - **T3h** The status bar's listening indicator, the thread's "waiting for the agent" mark,
   and an Activity panel over the log; the session agent listens with `--wait`. *Gate: a
   scripted browser check posts a comment and sees the agent's reply arrive.*
-- **T3i** *(follow-up)* `foundry studio <feature> --agent`: answer each new comment
-  through a harness with no session open (open decision `headless-agent`).
+- **T3i** *(moved to the `studio-agent` card)* `foundry studio <feature> --agent`: answer
+  each new comment through a harness with no session open (decision `headless-agent`).
 
 ## Wave 3 — compile to spec
-- **T4** Settle open questions 1–2, then `generate_specs(model) -> SpecBundle`,
-  `write_specs`, `vocabulary_flags`, and `foundry studio <feature> --generate`: emit
-  `roadmap/specs/<feature>/{requirements,design,tasks}.md` from the aligned model,
-  functional + non-functional requirements, in the repo's spec format. *Gate: pytest — the
+- **T4** `generate_specs(model) -> SpecBundle`, `write_specs`, `vocabulary_flags`, and
+  `foundry studio <feature> --generate`: regenerate in place the sections the model owns
+  (`<!-- generated:<section> -->` … `<!-- /generated -->`: requirements, vocabulary,
+  entities, both diagrams) in `roadmap/specs/<feature>/{requirements,design,tasks}.md`,
+  keeping the hand-written ones (invariants, interfaces, metrics, tasks); `--check` and the
+  gate fail when a generated section drifts from the model. *Gate: pytest — the
   generated bundle carries the status header, EARS criteria, Public surface, Invariants,
   Metrics, and both diagrams, and passes the prose linter; a fresh-context spec-review of
   the dog-food bundle returns `SPEC_REVIEW: CLEAN`.*

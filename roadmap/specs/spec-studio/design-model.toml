@@ -542,7 +542,8 @@ affects = ["component:event-log"]
 [[decision]]
 id = "headless-agent"
 title = "Unattended answers: foundry studio --agent"
-status = "open"
+status = "accepted"
+chosen = "follow-up-card"
 affects = ["component:headless-agent"]
 question = "Should comments get answered when no agent session is open?"
 context = "Today an agent answers only while a session runs 'foundry studio <feature> --wait', as this one does. Answering unattended costs a harness run per comment and needs a rule on whether that agent may edit the model or only reply."
@@ -571,7 +572,8 @@ affects = ["component:spec-generator"]
 [[decision]]
 id = "spec-feasibility"
 title = "What the model generates, and what people write"
-status = "open"
+status = "accepted"
+chosen = "hand-written-sections"
 affects = ["component:spec-generator"]
 question = "Can a spec generated from the model alone pass the spec review (SPEC_REVIEW: CLEAN), or do people write some sections by hand?"
 context = "Regenerate-in-place is accepted (generate-direction). The model has no invariants, interfaces, metrics or tasks today, so a design.md generated from it lacks sections the spec rubric requires."
