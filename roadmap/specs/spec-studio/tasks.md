@@ -6,10 +6,11 @@ Waves run in order; the tasks within a wave are independent, and each wave build
 last. T4f's Playwright check, written in Wave 12, became the browser half of the gates of
 T3c, T3d, T3f, T3h, and T3k, which shipped earlier with manual browser runs. Each code
 task is TDD (its test lands red first); T0, T3a, and T5 author content, T6 reviews, T8
-runs a command, and T9 adds checks to built behavior (the duplicate-touch rule is new, so
-its test lands red first). Every task names its gate. New code lives in
-`src/foundry/studio/`; it reuses the prototype's server pattern, and T5 retires the rest.
-"design.md Public surface" below means its structs, Interfaces, and Wire formats.
+runs a command and adds one test, and T9 adds checks to built behavior (the
+duplicate-touch rule is new, so its test lands red first). Every task names its gate. New
+code lives in `src/foundry/studio/`; it reuses the prototype's server pattern, and T5
+retires the rest. "design.md Public surface" below means its structs, Interfaces, and Wire
+formats.
 
 ## Wave 0 — settle the source + a sample
 - **T0** Record the source, renderer, anchoring, and name decisions (design.md Decisions).
@@ -163,33 +164,36 @@ card.
   from the fold log. *Gate: pytest — after feature A folds, feature B can touch A's
   component and redefining it fails; A still loads, its focus set still marks its elements
   `new`, and its generated blocks do not drift; a lone folded A fails when an element is
-  renamed, its kind changes, or the snapshot's structure changes, naming A and its date,
-  while a prose edit passes; folds apply in order; folding without a base, with a broken
-  model, or a fold that is not the last changes nothing, and refolding the last re-records
-  it even after a structural edit or a rebase; `fold_log` rejects a malformed entry, a
-  duplicate feature, and an unknown key; a folded model whose `base` names another
-  snapshot fails; a Done card whose feature is unfolded fails the gate, naming the card;
-  the derived system model is cached by its inputs; a missing folded feature names its
+  renamed or its kind changes, naming A and its date, and when the snapshot's structure
+  changes, naming the snapshot, while a prose edit passes; folds apply in order; folding
+  without a base, with a broken model, or a fold that is not the last changes nothing, and
+  refolding the last re-records it even after a structural edit or a rebase; `fold_log`
+  rejects a malformed entry, a duplicate feature, and an unknown key; a folded model whose
+  `base` names another snapshot fails; a Done card whose feature is unfolded fails the
+  gate, naming the card; the derived system model is cached by its inputs, and the version
+  and `model.reloaded` change when a fold input does; a missing folded feature names its
   fold; F12 on a folded element opens its feature's file; 50 dog-food-sized synthetic
   folds load in < 1 s; Playwright shows the fold date; Scenarios tagged AC-10.1–10.7 and
   10.11.*
 - **T9** Checks for criteria the spec review found unchecked: Playwright for the Changes
   view (AC-8.8) and the Activity panel (AC-9.8); a CLI test for `--schema` (AC-4.7);
   tagged Scenarios for the existing tests of `dot`'s install command (AC-1.10) and
-  `--wait` (AC-9.7); and the loader rejecting a duplicate touch id. *Gate: each new test
-  fails when its behavior is removed.*
+  `--wait` (AC-9.7); and the loader rejecting a duplicate touch id (AC-6.11). *Gate: each
+  new test fails when its behavior is removed.*
 
 ## Wave 17 — remove touches (US-10)
 - **T7b** `change = "remove"` on a component or an entity (§Folding, Removing): a change
-  in `focus_set` and the focus tiers, so its dependents are impact; `D` on it and its
-  fields, rows, and edges; struck red on the canvas, Removed in Changes, marked in both
-  generated diagrams; `fold_step` drops it with every edge to or from it and from
-  decisions' `affects`. The glossary's Focus set, Focus tier, and Explorer rows already
-  name it. *Gate: pytest — a remove touch shows `D` and impacts its dependents; after the
-  fold a later feature no longer sees it, its edges, or its id in any `affects`, and
-  touching it fails; a remove touch on a field, a remove touch with interactions, an edge
-  to a removed element, and a touch on a removed entity's field are rejected; Scenarios
-  tagged AC-10.8–10.10 and 10.12.*
+  in `focus_set` and the focus tiers, so its dependents are impact; `D` on it, its fields,
+  and every edge to or from it, while a decision row keeps its own; struck red on the
+  canvas, Removed in Changes, marked in both generated diagrams; `fold_step` drops it with
+  every edge to or from it, and its id and its fields' ids from decisions' `affects`. The
+  glossary's Focus set, Focus tier, and Explorer rows already name it. *Gate: pytest — a
+  remove touch shows `D` and impacts its dependents; after the fold a later feature no
+  longer sees it, its edges, or its id in any `affects`, and touching it fails; a decision
+  left affecting nothing gets its own design card; Playwright sees it struck red and the
+  generated diagrams mark it; a remove touch on a field, a remove touch with interactions,
+  an edge to a removed element, and a touch on a removed entity's field are rejected;
+  Scenarios tagged AC-10.8–10.10 and 10.12.*
 
 ## Wave 18 — review
 - **T6** A fresh-context `code-review`; apply its findings. *Gate: `CODE_REVIEW: PASS`.*

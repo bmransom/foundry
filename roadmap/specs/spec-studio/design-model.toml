@@ -60,7 +60,7 @@ summary = "A comment is only useful if someone answers it. Every review action l
 [[story]]
 id = "US-10"
 title = "Fold a merged feature into the system model"
-summary = "When a feature merges, the system should learn what it added without anyone copying elements by hand, and the feature's own model should keep saying what it added."
+summary = "When a feature merges, the system should learn what it added or removed without anyone copying elements by hand, and the feature's own model should keep saying what it changed."
 
 [[requirement]]
 id = "AC-1.1"
@@ -289,6 +289,12 @@ story = "US-6"
 statement = "WHEN the engineer selects one copy of a decision, THE tool SHALL highlight every copy."
 
 [[requirement]]
+id = "AC-6.11"
+kind = "functional"
+story = "US-6"
+statement = "IF a feature model touches the same element id twice, THEN THE tool SHALL reject the model, naming the id."
+
+[[requirement]]
 id = "AC-7.1"
 kind = "functional"
 story = "US-7"
@@ -328,7 +334,7 @@ statement = "WHILE the punch list is empty, THE tool SHALL show the feature as r
 id = "AC-7.7"
 kind = "functional"
 story = "US-7"
-statement = "WHEN a name the feature defines contains a known abbreviation or a word of three letters or fewer with no vowel, THE tool SHALL list the name on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines the word."
+statement = "IF a name the feature defines contains a known abbreviation or a word of three letters or fewer with no vowel, THEN THE tool SHALL list the name on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines the word."
 
 [[requirement]]
 id = "AC-7.8"
@@ -403,7 +409,7 @@ statement = "WHEN the engineer selects an impacted element, THE tool SHALL show 
 id = "AC-8.6"
 kind = "functional"
 story = "US-8"
-statement = "WHERE the model is a feature delta, THE tool SHALL decorate every element in the Explorer with its change (added, modified, used, removed, impact), as a source-control view does."
+statement = "WHERE the model is a feature delta, THE tool SHALL decorate every element in the Explorer with its change (added, modified, used, impact), as a source-control view does."
 
 [[requirement]]
 id = "AC-8.7"
@@ -415,7 +421,7 @@ statement = "WHEN the engineer views an element's definition, THE tool SHALL lin
 id = "AC-8.8"
 kind = "functional"
 story = "US-8"
-statement = "WHERE the model is a feature delta, THE tool SHALL list the feature's added, modified, removed, used, and impacted elements in a Changes view."
+statement = "WHERE the model is a feature delta, THE tool SHALL list the feature's added, modified, used, and impacted elements in a Changes view."
 touches = ["component:foundry-studio"]
 
 [[requirement]]
@@ -472,7 +478,7 @@ touches = ["component:foundry-studio", "component:event-log"]
 id = "AC-10.1"
 kind = "functional"
 story = "US-10"
-statement = "WHEN the engineer folds a feature, THE tool SHALL append to the fold log the feature, the date, and checksums of the feature's structure and of the system model it was checked against."
+statement = "WHEN the engineer folds a feature the fold log does not list, THE tool SHALL append to the fold log the feature, the date, and checksums of the feature's structure and of the system model it was checked against."
 touches = ["component:cli", "component:fold-log"]
 
 [[requirement]]
@@ -500,7 +506,7 @@ touches = ["component:fold-log"]
 id = "AC-10.5"
 kind = "functional"
 story = "US-10"
-statement = "IF the engineer folds a feature that has no base, does not load, or is folded but not the last fold, THEN THE tool SHALL refuse and change nothing."
+statement = "IF the engineer folds a feature that has no base, does not load (its own fold's checksums aside), or is folded but not the last fold, THEN THE tool SHALL refuse and change nothing."
 touches = ["component:cli"]
 
 [[requirement]]
@@ -528,7 +534,7 @@ touches = ["component:foundry-studio"]
 id = "AC-10.9"
 kind = "functional"
 story = "US-10"
-statement = "WHEN a feature that removes an element is folded, THE tool SHALL drop the element, every edge to or from it, and its id from every decision's affects, from the system model."
+statement = "WHILE a folded feature removes an element, THE tool SHALL leave out of the system model the element, every edge to or from it, and its id and its fields' ids in every decision's affects."
 touches = ["component:fold-log"]
 
 [[requirement]]
@@ -762,7 +768,7 @@ affects = ["component:system-snapshot"]
 
 [[decision]]
 id = "existing-element-edits"
-title = "A component touch may add outgoing interactions; other edits to an existing element are a note"
+title = "A component touch may add outgoing interactions; a remove touch retires an element; other edits to an existing element are a note"
 status = "accepted"
 affects = ["component:design-model.toml"]
 
@@ -884,12 +890,12 @@ name = "grow-the-model"
 summary = "Add tables for invariants, interfaces, metrics and tasks to the model, so the whole spec generates."
 tradeoffs = "A bigger schema to learn and author; rationale and other prose fit TOML poorly."
 
-# ── Touches: the existing system elements this feature modifies or uses ─────────
+# ── Touches: the existing system elements this feature modifies, uses, or removes ─
 
 [[touch]]
 id = "component:gate-suite"
 change = "modify"
-note = "runs the generated-block check (gate/generated.py)"
+note = "runs the generated-block check and the Done-card check (gate/generated.py)"
 [[touch.interaction]]
 to = "fold-log"
 label = "Done roadmap cards folded"
@@ -1036,15 +1042,11 @@ label = "layout"
 to = "CommentError"
 kind = "depends-on"
 label = "post_comment"
-[[entity.relationship]]
-to = "Fold"
-kind = "depends-on"
-label = "folds"
 
 [[entity]]
 name = "Touch"
 context = "Design model"
-summary = "an existing system element a feature modifies or uses, by element id"
+summary = "an existing system element a feature modifies, uses, or removes, by element id"
 fields = [
   { name = "id", type = "str" },
   { name = "change", type = "modify | use | remove" },
@@ -1205,7 +1207,7 @@ summary = "one entry of the fold log: a merged feature whose delta the system mo
 fields = [
   { name = "feature", type = "str (a roadmap/specs/ directory name)" },
   { name = "folded_on", type = "TOML local date (UTC)" },
-  { name = "checksum", type = "sha256:<hex> of the feature's structure" },
+  { name = "checksum", type = "sha256:<hex> of the feature's structure (Wire formats)" },
   { name = "parent", type = "sha256:<hex> of the system model's structure before the fold" },
 ]
 

@@ -131,6 +131,8 @@ the studio can show just what the feature touches.
   element the feature declares it uses.
 - AC-6.10 WHEN the engineer selects one copy of a decision, THE tool SHALL highlight every
   copy.
+- AC-6.11 IF a feature model touches the same element id twice, THEN THE tool SHALL reject
+  the model, naming the id.
 
 ### US-7 Know what's left
 While building, the engineer needs everything still open in one place — decisions,
@@ -149,10 +151,10 @@ by hand.
 - AC-7.5 WHEN the engineer runs foundry studio with --check, THE tool SHALL print the
   punch list grouped by kind.
 - AC-7.6 WHILE the punch list is empty, THE tool SHALL show the feature as ready to build.
-- AC-7.7 WHEN a name the feature defines contains a known abbreviation or a word of three
-  letters or fewer with no vowel, THE tool SHALL list the name on the punch list, with a
-  suggested spelling for an abbreviation, unless the glossary or the allowlist defines the
-  word.
+- AC-7.7 IF a name the feature defines contains a known abbreviation or a word of three
+  letters or fewer with no vowel, THEN THE tool SHALL list the name on the punch list,
+  with a suggested spelling for an abbreviation, unless the glossary or the allowlist
+  defines the word.
 - AC-7.8 WHEN the engineer selects an open decision, THE tool SHALL show the question,
   context, options with their trade-offs, and recommendation it carries.
 - AC-7.9 WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in
@@ -178,12 +180,11 @@ with the model's source one keystroke from any element.
 - AC-8.5 WHEN the engineer selects an impacted element, THE tool SHALL show the dependency
   path from it to the change that impacts it.
 - AC-8.6 WHERE the model is a feature delta, THE tool SHALL decorate every element in the
-  Explorer with its change (added, modified, used, removed, impact), as a source-control
-  view does.
+  Explorer with its change (added, modified, used, impact), as a source-control view does.
 - AC-8.7 WHEN the engineer views an element's definition, THE tool SHALL link to the same
   line in their editor.
 - AC-8.8 WHERE the model is a feature delta, THE tool SHALL list the feature's added,
-  modified, removed, used, and impacted elements in a Changes view.
+  modified, used, and impacted elements in a Changes view.
 
 ### US-9 Stay in the loop with the agent
 A comment is only useful if someone answers it. Every review action lands in an event log
@@ -205,11 +206,11 @@ the agent listens to, and the engineer can see whether anyone is listening.
 - AC-9.8 THE tool SHALL show the feature's event log in an Activity panel.
 
 ### US-10 Fold a merged feature into the system model
-When a feature merges, the system should learn what it added without anyone copying
-elements by hand, and the feature's own model should keep saying what it added.
-- AC-10.1 WHEN the engineer folds a feature, THE tool SHALL append to the fold log the
-  feature, the date, and checksums of the feature's structure and of the system model it
-  was checked against.
+When a feature merges, the system should learn what it added or removed without anyone
+copying elements by hand, and the feature's own model should keep saying what it changed.
+- AC-10.1 WHEN the engineer folds a feature the fold log does not list, THE tool SHALL
+  append to the fold log the feature, the date, and checksums of the feature's structure
+  and of the system model it was checked against.
 - AC-10.2 THE tool SHALL derive the system model from its snapshot and every folded
   feature's delta, in fold order.
 - AC-10.3 WHILE a feature is folded, THE tool SHALL check its model against the system
@@ -217,17 +218,18 @@ elements by hand, and the feature's own model should keep saying what it added.
 - AC-10.4 IF a folded feature's structure, or the structure of the system model before its
   fold, no longer matches its fold's checksums, THEN THE tool SHALL reject the model,
   naming the feature and its fold date, or the snapshot when the snapshot changed.
-- AC-10.5 IF the engineer folds a feature that has no base, does not load, or is folded
-  but not the last fold, THEN THE tool SHALL refuse and change nothing.
+- AC-10.5 IF the engineer folds a feature that has no base, does not load (its own fold's
+  checksums aside), or is folded but not the last fold, THEN THE tool SHALL refuse and
+  change nothing.
 - AC-10.6 WHILE a feature is folded, THE tool SHALL show its fold date in the status bar.
 - AC-10.7 WHEN the engineer folds the feature that is the last fold, THE tool SHALL
   re-record its entry from the system model before it, even when its structure or that
   system changed.
 - AC-10.8 WHILE a feature touches a component or an entity with change remove, THE tool
   SHALL mark the element removed on the canvas, in the Explorer, and in the Changes view.
-- AC-10.9 WHEN a feature that removes an element is folded, THE tool SHALL drop the
-  element, every edge to or from it, and its id from every decision's affects, from the
-  system model.
+- AC-10.9 WHILE a folded feature removes an element, THE tool SHALL leave out of the
+  system model the element, every edge to or from it, and its id and its fields' ids in
+  every decision's affects.
 - AC-10.10 IF a touch with change remove names anything but a component or an entity, or
   carries interactions, THEN THE tool SHALL reject the model, naming the touch.
 - AC-10.11 IF a Done roadmap card's Id names a spec directory whose design model has a
@@ -261,7 +263,5 @@ elements by hand, and the feature's own model should keep saying what it added.
 Real-time multi-user collaboration; anchoring to diagram regions (clusters) or prose
 sections; persisting ADRs from the UI; editing the model from the UI; auto-layout beyond
 Graphviz; rendering a live codebase's actual architecture (the conformance problem: the
-`design-conformance` roadmap card). Squashing old folds into the snapshot waits until
-loading a feature passes 1 s (the fold metric); changing an existing element's structure
-is a remove and a later re-add until entity touches can add fields. The first build
-reviews the *design*, not the running system.
+`design-conformance` roadmap card). What the fold leaves out is listed in `design.md`
+§Folding (Out of scope). The first build reviews the *design*, not the running system.
