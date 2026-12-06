@@ -238,7 +238,7 @@ statement = "IF a feature model touches an element id the system model does not 
 id = "AC-6.2"
 kind = "functional"
 story = "US-6"
-statement = "IF a feature model defines an element its base already has, THEN THE tool SHALL reject the redefinition and point to a touch instead."
+statement = "IF a feature model defines an element the system model already has, THEN THE tool SHALL reject the redefinition and point to a touch instead."
 
 [[requirement]]
 id = "AC-6.3"
@@ -534,7 +534,7 @@ touches = ["component:foundry-studio"]
 id = "AC-10.9"
 kind = "functional"
 story = "US-10"
-statement = "WHILE a folded feature removes an element, THE tool SHALL leave out of the system model the element, every edge to or from it, and its id and its fields' ids in every decision's affects."
+statement = "WHILE a folded feature removes an element, THE tool SHALL leave out of the system model after its fold the element, every edge to or from it, and its id and its fields' ids in every decision's affects."
 touches = ["component:fold-log"]
 
 [[requirement]]
@@ -654,7 +654,7 @@ summary = "knowledge/architecture/design-model.toml: the snapshot, the system mo
 [[component]]
 name = "fold-log"
 kind = "store"
-summary = "knowledge/architecture/folds.toml: the features folded into the system model, in order, each with its date and two checksums; appended by --fold, and only the last entry is ever re-recorded"
+summary = "knowledge/architecture/folds.toml: the features folded into the system model, in order, each with its date and two checksums; appended by --fold; --fold re-records only the last entry, and a re-record script re-records an earlier one"
 
 [[component]]
 name = "event-log"
@@ -901,7 +901,7 @@ tradeoffs = "A bigger schema to learn and author; rationale and other prose fit 
 [[touch]]
 id = "component:gate-suite"
 change = "modify"
-note = "runs the generated-block check and the Done-card check (gate/generated.py)"
+note = "runs the generated-block check (gate/generated.py) and the Done-card check (gate/folds.py)"
 [[touch.interaction]]
 to = "fold-log"
 label = "Done roadmap cards folded"

@@ -50,9 +50,9 @@ formats.
 
 ## Wave 5 — feature deltas (US-6)
 - **T3b** `base` + `[[touch]]` + requirement `touches` in the loader, `focus_set`, and the
-  merge; one seeded defect per rule (dangling touch, redefinition, touches outside the
-  focus set). Make spec-studio's own model the first delta on the system model. *Gate:
-  pytest — every seeded defect fails; the dog-food delta loads.*
+  overlaid model; one seeded defect per rule (dangling touch, redefinition, touches
+  outside the focus set). Make spec-studio's own model the first delta on the system
+  model. *Gate: pytest — every seeded defect fails; the dog-food delta loads.*
 
 ## Wave 6 — focus and decisions on the canvas (US-6)
 - **T3c** `layout(..., scope=)` and a Focus / System scope toggle on the canvas: design
@@ -155,32 +155,35 @@ card.
   row's term has a glossary row.*
 
 ## Wave 16 — the fold (US-10); the unchecked criteria
-- **T7** The fold: `Fold`, `fold_log`, `system_model`, `structure`, `checksum`, and
-  `fold`; `load_model(path, system=None)` derives its base; `foundry studio <feature>
-  --fold` (re-records only the last fold); `definitions`, `/api/source`, and `files` cover
-  the snapshot and the folded models; the version, the view cache, and `model.reloaded`
-  cover the fold inputs; `/api/state` carries `fold`, which the status bar shows; the gate
-  prints a `ModelError` whole, and `gate/folds.py` fails when a Done roadmap card's
-  feature is missing from the fold log; the loader rejects a duplicate touch id (AC-6.11)
-  and a snapshot with stories; the glossary's Gate suite row names the new check. *Gate:
-  pytest — after feature A folds, feature B can touch A's component and redefining it
-  fails; A still loads, its focus set still marks its elements `new`, and its generated
-  blocks do not drift; a lone folded A fails when an element is renamed or its kind
-  changes, naming A and its date, and when the snapshot's structure changes, naming the
-  snapshot, while a prose edit passes; folds apply in order; folding without a base, with
-  a broken model, or a fold that is not the last changes nothing, and refolding the last
-  re-records it even after a structural edit or a rebase; `fold_log` rejects a malformed
-  entry, a duplicate feature, and an unknown key; a folded model whose `base` names
-  another snapshot fails; a Done card whose feature is unfolded fails the gate, naming the
-  card; the derived system model is cached by its inputs, and the version and
+- **T7** The fold: `Fold`, `parse_model`, `overlay`, `fold_log`, `system_model`,
+  `fold_step`, `structure`, `checksum`, and `fold`; `load_model(path, system=None)`
+  derives its system model; `foundry studio <feature> --fold` (re-records only the last
+  fold); `definitions`, `/api/source`, and `files` cover the snapshot and the folded
+  models; the version, the view cache, and `model.reloaded` cover the fold inputs;
+  `/api/state` carries `fold`, which the status bar shows; the gate prints a `ModelError`
+  whole, and `gate/folds.py` fails when a Done roadmap card's feature is missing from the
+  fold log; the loader rejects a snapshot with stories or requirements. *Gate: pytest —
+  after feature A folds, feature B can touch A's component and redefining it fails; A
+  still loads, its focus set still marks its elements `new`, and its generated blocks do
+  not drift; a lone folded A fails when an element is renamed or its kind changes, naming
+  A and its date, and when the snapshot's structure changes, naming the snapshot, while a
+  prose edit passes; folds apply in order; folding without a base, with a broken model, or
+  a fold that is not the last changes nothing, and refolding the last re-records it even
+  after a structural edit or a rebase; `fold_log` rejects a malformed entry, a duplicate
+  feature, and an unknown key; a folded model whose `base` names another snapshot, or no
+  `base`, fails; a snapshot with requirements fails; a Done roadmap card whose feature is
+  unfolded fails the gate, naming the card; the gate prints a `ModelError` whole;
+  reordering a feature's tables keeps its checksum, and a golden checksum pins the
+  canonical JSON; the derived system model is cached by its inputs, and the version and
   `model.reloaded` change when a fold input does; a missing folded feature names its fold;
   F12 on a folded element opens its feature's file; 50 dog-food-sized synthetic folds load
   in < 1 s; Playwright shows the fold date; Scenarios tagged AC-10.1–10.7 and 10.11.*
 - **T9** Checks for criteria the spec review found unchecked: Playwright for the Changes
   view (AC-8.8) and the Activity panel (AC-9.8); a CLI test for `--schema` (AC-4.7);
   tagged Scenarios for the existing tests of `dot`'s install command (AC-1.10) and
-  `--wait` (AC-9.7); and tagged Scenarios for the duplicate-touch rule T7 adds (AC-6.11).
-  *Gate: each new test fails when its behavior is removed.*
+  `--wait` (AC-9.7), after the too-old `dot` test also matches the install command; and
+  the duplicate-touch rule (AC-6.11), test first. *Gate: each new test fails when its
+  behavior is removed.*
 
 ## Wave 17 — remove touches (US-10)
 - **T7b** `change = "remove"` on a component or an entity (§Folding, Removing): a change
@@ -204,4 +207,4 @@ card.
 ## Wave 19 — dog-food the fold
 - **T8** Fold spec-studio as its merging PR's last commit: `foundry studio spec-studio
   --fold`. *Gate: `foundry gate`; spec-studio's generated blocks are unchanged; a test
-  shows `system_model` holds `component:punch-list`.*
+  shows spec-studio's fold checksum equals `checksum(structure(spec-studio))`.*

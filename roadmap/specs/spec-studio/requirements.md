@@ -111,8 +111,8 @@ A feature's model is a delta on the repo's system model (its snapshot
 the studio can show just what the feature touches.
 - AC-6.1 IF a feature model touches an element id the system model does not have, THEN THE
   tool SHALL reject the model, naming the id.
-- AC-6.2 IF a feature model defines an element its base already has, THEN THE tool SHALL
-  reject the redefinition and point to a touch instead.
+- AC-6.2 IF a feature model defines an element the system model already has, THEN THE tool
+  SHALL reject the redefinition and point to a touch instead.
 - AC-6.3 WHERE the model is a feature delta, THE tool SHALL show a Focus scope of the
   feature's changes, the elements that depend on them, the elements they depend on
   directly, and the elements the feature declares it uses, and hide the rest.
@@ -228,8 +228,8 @@ copying elements by hand, and the feature's own model should keep saying what it
 - AC-10.8 WHILE a feature touches a component or an entity with change remove, THE tool
   SHALL mark the element removed on the canvas, in the Explorer, and in the Changes view.
 - AC-10.9 WHILE a folded feature removes an element, THE tool SHALL leave out of the
-  system model the element, every edge to or from it, and its id and its fields' ids in
-  every decision's affects.
+  system model after its fold the element, every edge to or from it, and its id and its
+  fields' ids in every decision's affects.
 - AC-10.10 IF a touch with change remove names anything but a component or an entity, or
   carries interactions, THEN THE tool SHALL reject the model, naming the touch.
 - AC-10.11 IF a Done roadmap card's Spec names a spec directory whose design model has a
