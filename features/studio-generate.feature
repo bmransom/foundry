@@ -29,3 +29,8 @@ Feature: Generate the spec from the design model
     When the model changes and nobody regenerates
     Then the punch list lists the block as out of date, at its marker's path:line
     And foundry gate fails, naming the block
+
+  @AC-4.7
+  Scenario: The schema command prints the model's JSON Schema
+    When the engineer runs foundry studio --schema
+    Then it prints the JSON Schema of design-model.toml, the same one editors validate against

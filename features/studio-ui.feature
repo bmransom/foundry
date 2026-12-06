@@ -97,3 +97,9 @@ Feature: The studio's page behaves like a design IDE
     Given the engineer dragged the renderer design card
     When the engineer resets the layout
     Then the design card is back where the layout put it
+
+  @AC-8.8
+  Scenario: The Changes view lists what the feature changes and puts at risk
+    Given a feature delta that adds, modifies, uses, and impacts elements
+    When the engineer opens the Changes view
+    Then it lists the Added, Modified, Uses, and Impact groups, in that order, each with its elements

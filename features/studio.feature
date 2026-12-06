@@ -52,3 +52,9 @@ Feature: foundry studio reviews a design model
     When I fetch the review state
     Then it carries functional and non-functional requirements
     And a comment on either kind is accepted
+
+  @AC-1.10
+  Scenario: A missing or too-old Graphviz names how to install it
+    Given Graphviz dot is not on the PATH, or is older than 2.42
+    When the studio lays out a view
+    Then the error names the version it found, if any, and the command that installs Graphviz

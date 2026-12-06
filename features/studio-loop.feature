@@ -31,3 +31,15 @@ Feature: spec-studio keeps the engineer and the agent in one loop
     When an agent waits with "foundry studio demo --wait"
     Then the heartbeat is fresh and the studio reports an agent listening
     And the wait returns when the engineer comments, not when the agent replies
+
+  @AC-9.7
+  Scenario: Every engineer comment action wakes a listening agent
+    Given an agent waiting with foundry studio --wait
+    When the engineer posts, replies to, or reopens a comment
+    Then the wait returns at once with that event
+
+  @AC-9.8
+  Scenario: The Activity panel shows the event log
+    Given the engineer posted a comment on component:core
+    When the engineer opens the Activity panel
+    Then it lists the comment.posted event with its actor and its target

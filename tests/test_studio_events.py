@@ -175,3 +175,20 @@ def test_a_negative_since_is_refused(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["studio", "demo", "--wait", "--since", "-1", "--timeout", "1"]) == 2
     assert "--since" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("act", ["reply", "reopen"])
+def test_wait_wakes_on_an_engineer_reply_or_reopen(feature, act):
+    """AC-9.7: posting, replying, and reopening each wake a listening agent."""
+    from foundry.studio.review import reopen_comment, resolve_comment
+    feature_dir, model = feature
+    post_comment(feature_dir, model, "component:db", "first")
+    if act == "reopen":
+        resolve_comment(feature_dir, "c1")
+    since = EventLog(feature_dir).read(0)[1]
+    reply(feature_dir, "c1", "engineer", "more") if act == "reply" else reopen_comment(feature_dir, "c1")
+    start = time.monotonic()
+    events, _ = wait_for(feature_dir, since=since, timeout=3, poll=0.05)
+    assert time.monotonic() - start < 2, "the event woke the wait; it did not time out"
+    assert [(e["event"], e["actor"]) for e in events] == [
+        ("comment.replied" if act == "reply" else "comment.reopened", "engineer")]

@@ -119,7 +119,7 @@ def test_missing_dot_raises_with_the_install_command(monkeypatch):
 def test_too_old_dot_is_rejected(monkeypatch):
     monkeypatch.setattr(render.shutil, "which", lambda name: "/usr/bin/dot")
     monkeypatch.setattr(render, "_dot_version", lambda binary: (2, 38, 0))
-    with pytest.raises(RendererError, match="2.38.*2.42"):
+    with pytest.raises(RendererError, match="2.38.*2.42.*install Graphviz: `brew install graphviz`"):
         run_dot("digraph { a }")
 
 

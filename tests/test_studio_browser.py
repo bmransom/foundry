@@ -481,3 +481,32 @@ def test_f12_on_a_folded_element_opens_its_features_file(tmp_path, studio):
     expect(s.page.locator("#src-bar button.on")).to_have_text("demo")
     expect(s.page.locator("#src-bar button")).to_have_text(["Feature model", "demo", "System model"])
     assert s.errors == []
+
+
+def test_the_changes_view_lists_added_modified_used_and_impacted(tmp_path, studio):
+    """AC-8.8"""
+    from studio_delta_fixtures import DELTA
+    write_delta(tmp_path, DELTA + '\n[[touch]]\nid = "component:other"\nchange = "use"\nnote = "reads its output"\n')
+    s = studio(tmp_path, "demo")
+    s.page.click('.activity [data-act="changes"]')
+    rows = s.page.locator("#side-body .tr")
+    expect(rows.first).to_be_visible()
+    texts = [x.upper() for x in rows.all_inner_texts()]  # group headings render in capitals
+    groups = [x.split(" (")[0].strip() for x in texts if x.split(" (")[0].strip() in ("ADDED", "MODIFIED", "USES", "IMPACT")]
+    assert groups == ["ADDED", "MODIFIED", "USES", "IMPACT"], texts
+    for member in ("REPORTER", "CORE", "OTHER", "CLI"):
+        assert any(x.startswith(member) for x in texts), (member, texts)
+    assert s.errors == []
+
+
+def test_the_activity_panel_shows_the_event_log(tmp_path, studio):
+    """AC-9.8"""
+    path = write_delta(tmp_path)
+    s = studio(tmp_path, "demo")
+    post_comment(path.parent, load_model(path), "component:core", "why modify core?")
+    s.page.click('.panel-tabs [data-ptab="activity"]')
+    row = s.page.locator("#panel-body .act-row", has_text="comment.posted")
+    expect(row).to_be_visible()
+    expect(row).to_contain_text("engineer")
+    expect(row).to_contain_text("component:core")
+    assert s.errors == []

@@ -87,3 +87,9 @@ Feature: spec-studio focuses on a feature and says what is left
     When the engineer chooses an option on an open decision
     Then the choice is posted in the decision's thread
     And a decision.chosen event wakes the agent to record it in the model
+
+  @AC-6.11
+  Scenario: Touching the same element twice is rejected
+    Given a feature model with two touches of component:core
+    When the model loads
+    Then it is rejected, naming the touch, since the second would overwrite the first's change

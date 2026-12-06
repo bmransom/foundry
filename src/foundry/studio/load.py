@@ -136,6 +136,9 @@ def _check_delta(m: DesignModel, own_decisions: set[str], problems: Problems) ->
     requirement touches and decision affects stay inside its focus set (US-6)."""
     from foundry.studio.focus import focus_set, in_focus
     base_ids = set(element_ids(m.system))
+    ids = [t.id for t in m.touches]
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        problems.add(f"touch '{dup}'", f"touch '{dup}' appears twice; one touch per element (AC-6.11)")
     for t in m.touches:
         if t.id.partition(":")[0] not in ("component", "entity", "field"):
             problems.add(f"touch '{t.id}'", f"touch '{t.id}' must name a component, an entity, or a field; "

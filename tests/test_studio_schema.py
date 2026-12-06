@@ -31,3 +31,12 @@ def test_the_schema_mirrors_the_toml_tables():
 def test_the_committed_schema_matches_the_generator():
     committed = json.loads(Path(SCHEMA_PATH).read_text(encoding="utf-8"))
     assert committed == json_schema(), "regenerate: uv run foundry studio --schema > src/foundry/studio/design-model.schema.json"
+
+
+def test_the_schema_command_prints_the_json_schema(capsys):
+    """AC-4.7"""
+    import json
+
+    from foundry.cli import main
+    assert main(["studio", "--schema"]) == 0
+    assert json.loads(capsys.readouterr().out) == json_schema()

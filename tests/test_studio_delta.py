@@ -125,3 +125,10 @@ def test_a_touch_names_a_component_entity_or_field(tmp_path):
     delta = DELTA + '\n[[touch]]\nid = "interaction:core->store"\nchange = "modify"\n'
     with pytest.raises(ModelError, match=r"interaction:core->store.*component, an entity, or a field"):
         load_model(write_delta(tmp_path, delta))
+
+
+def test_touching_the_same_element_twice_is_rejected_naming_it(tmp_path):
+    """AC-6.11: a second touch would silently overwrite the first's change."""
+    twice = DELTA + '\n[[touch]]\nid = "component:core"\nchange = "use"\n'
+    with pytest.raises(ModelError, match=r"touch 'component:core' appears twice"):
+        load_model(write_delta(tmp_path, twice))
