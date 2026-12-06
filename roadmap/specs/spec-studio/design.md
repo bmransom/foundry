@@ -7,7 +7,7 @@ UI shows and everything it emits. It renders two Graphviz views (architecture; d
 with field names), carries the functional + non-functional requirements and decisions,
 collects anchored comments, and — once aligned — compiles to the foundry spec files. Derived
 read-only: the tool regenerates views and specs from the model and never edits the model;
-all state lives in version-controlled files; glossary vocabulary is enforced.
+the model, comments, and specs live in version-controlled files; coined terms are flagged.
 
 ## Decisions (2026-12-04)
 
@@ -200,7 +200,8 @@ same string:
   persist per browser until reset. `layout(model, kind, scope="focus")` lays out only a
   feature's tiers and hides the rest; `scope="system"` lays out everything and marks the
   tiers. Each card carries its `tier`: `change` (with `change` = `new` | `modify`),
-  `impact` (depends on a change, directly or transitively — re-check it), `context` (a
+  `impact` (depends on a change, directly or transitively, but not past an element the
+  feature declares `use` — re-check it), `context` (a
   change depends on it, or the feature declares `use`).
 - **`tiers(model, kind) -> dict[str, str]`** — node id → `change` | `impact` | `context`,
   computed from the focus set over the view's graph: impact walks edges backwards from the
@@ -218,7 +219,7 @@ same string:
   `.foundry/studio/<feature>/agent.heartbeat`), `listening()` (a heartbeat under 60 s old).
   Every review action appends through it — `post_comment`, `reply`, `resolve_comment`, and
   `reopen_comment` take the `actor` — so the UI, the CLI, and a script all log alike.
-- **Listening:** `foundry studio <feature> --wait [--since N]` beats every 15 s and returns
+- **Listening:** `foundry studio <feature> --wait [--since N] [--timeout S]` beats every 15 s and returns
   when the engineer comments or chooses a decision's option after line `N` (a selection
   alone does not wake it, but rides along as context), printing those events and the next
   offset:
@@ -234,7 +235,9 @@ same string:
   out-of-date generated blocks, then acceptance criteria no Scenario checks, in
   `build_order` of the elements they touch. A criterion is checked
   when a `features/*.feature` Scenario carries its id as a tag (`@AC-7.1`); the checking
-  Scenario's `path:line` is its evidence. Scoped to the focus set for a feature delta.
+  Scenario's `path:line` is its evidence. A tag is a trace, not an execution: the tests a
+  task's gate names prove the behavior; the repo runs no Gherkin. Scoped to the focus set
+  for a feature delta.
 - **Name check** (`names.py`, AC-7.7): every name the feature defines (components,
   entities, fields, relationship labels, decision ids) is split into words; a word is
   flagged when it is a known abbreviation (`ts` → timestamp, `cfg` → config, `ctx` →
@@ -264,8 +267,13 @@ same string:
   differs from the model's (AC-4.4). A feature with no markers in any spec file has never
   been generated and cannot drift.
 - **Gate:** `foundry gate` runs `src/foundry/gate/generated.py` over every
-  `roadmap/specs/*/design-model.toml` and fails on a drifted block; the punch list lists it
-  as `regenerate`.
+  `roadmap/specs/*/design-model.toml` and fails on a drifted block or a model that does
+  not load (so a criterion that is not EARS fails it too); the punch list lists a drifted
+  block as `regenerate`.
+- **HTTP:** `GET /` (the page), `/api/version`, `/api/state`, `/api/source?path=`,
+  `/api/events?since=`; `POST /api/events`, `/api/comments`,
+  `/api/comments/<id>/{resolve,reopen,reply}`, `/api/decisions/<id>/choose` — JSON bodies
+  only, on 127.0.0.1, with a localhost `Host`.
 - **CLI:** `foundry studio <feature> [--port 8700]` serves the review UI;
   `foundry studio <feature> --generate` rewrites the generated blocks, then prints the
   files it changed and any vocabulary flags.
@@ -464,7 +472,10 @@ flowchart LR
   c_design_model_toml -->|"base"| c_system_model
   c_punch_list -->|"open threads"| c_design_comments_json
   c_punch_list -->|"AC tags"| c_scenarios
+  c_punch_list -->|"drift"| c_spec_generator
+  c_punch_list -->|"glossary words"| c_knowledge_base
   c_spec_generator -->|"writes"| c_spec_files
+  c_spec_generator -->|"glossary terms"| c_knowledge_base
   classDef modified stroke-width:3px
   classDef base stroke-dasharray:4 3
   class c_engineer base

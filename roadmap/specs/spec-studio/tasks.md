@@ -104,9 +104,9 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
   regenerated spec returns `SPEC_REVIEW: CLEAN`.*
 
 ## Wave 4 — close
-- **T5** Knowledge: update the glossary's **Gate suite** row (it now runs the
-  generated-block check) and redefine **Open decision**; the design.md §Vocabulary and provenance rows into
-  `knowledge/glossary.md`; board row. Retire the prototype surfaces listed in design.md
+- **T5** Knowledge: move the design.md §Vocabulary and provenance rows into
+  `knowledge/glossary.md`, update its **Gate suite** row (it now runs the generated-block
+  check), and redefine **Open decision**; set the board row. Retire the prototype surfaces listed in design.md
   §Reuse and retirement. Dog-food: review this tool's own design in the tool and generate
   its next spec. *Gate: `foundry gate`.*
 - **T6** Fresh-context `code-review`; apply findings. *Gate: `CODE_REVIEW: PASS`.*

@@ -38,7 +38,7 @@ Feature: spec-studio focuses on a feature and says what is left
 
   @AC-6.6
   Scenario: A decision shows on every card it affects
-    Given decision "fmt" affects "component:reporter" and "component:core"
+    Given decision "report-format" affects "component:reporter" and "component:core"
     When the studio lays out the architecture view
     Then both cards carry the decision as a row
 
@@ -81,7 +81,7 @@ Feature: spec-studio focuses on a feature and says what is left
     When the engineer selects the decision
     Then the Inspector shows the question, the context, each option with its trade-offs, and which one the agent recommends
 
-  @AC-7.9
+  @AC-7.9 @AC-7.10
   Scenario: Choosing an option posts it and wakes the agent
     Given an agent listening with foundry studio --wait
     When the engineer chooses an option on an open decision

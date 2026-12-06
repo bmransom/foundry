@@ -11,7 +11,7 @@ iterate the design, and once aligned **compiles the model to the foundry spec ma
 (`design-model.toml` beside this file) is the first thing it reviews.
 
 This supersedes the decision-card / "gut-check game" prototype (`foundry decide`); its
-glossary reader and stdlib server pattern carry forward.
+stdlib server pattern carries forward, and T5 retires the rest.
 
 ## Persona and journey
 
@@ -41,14 +41,15 @@ Generated from `design-model.toml`: edit the model, then run
   design model.
 - AC-1.2 THE tool SHALL regenerate both views from the model and never hand-edit a
   diagram.
-- AC-1.3 WHEN the engineer drags a card, THE tool SHALL move it with its edges and keep
-  the arrangement until reset.
+- AC-1.3 WHEN the engineer drags a card, THE tool SHALL move it with its edges.
 - AC-1.4 WHEN the engineer double-clicks a card or a context group, THE tool SHALL zoom to
   fit it with its neighbors.
+- AC-1.5 WHEN the engineer reopens the studio, THE tool SHALL show each dragged card where
+  the engineer left it, until the engineer resets the layout.
 
 ### US-2 Select and comment on any part
-- AC-2.1 WHEN the engineer selects a diagram element or a requirement, THE tool SHALL let
-  them attach a comment anchored to that element.
+- AC-2.1 WHEN the engineer selects a diagram element or a requirement, THE tool SHALL show
+  a comment composer anchored to that element.
 - AC-2.2 WHEN a comment is submitted, THE tool SHALL persist it where the agent reads it
   to iterate the design.
 - AC-2.3 WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new
@@ -89,13 +90,16 @@ just what the feature touches.
 - AC-6.5 WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id
   outside the feature's focus set.
 - AC-6.6 WHEN a decision affects several elements, THE tool SHALL show it on every
-  affected card and highlight every copy when one is selected.
+  affected card.
 - AC-6.7 WHEN a decision names an affected element id that does not resolve, THE tool
   SHALL reject it.
 - AC-6.8 WHEN a feature's decision affects an element outside the feature's focus set, THE
   tool SHALL reject it.
 - AC-6.9 WHEN an element depends on a feature's change, directly or through other
-  elements, THE tool SHALL mark it as impact.
+  elements, THE tool SHALL mark it as impact, unless it reaches the change only through an
+  element the feature declares it uses.
+- AC-6.10 WHEN the engineer selects one copy of a decision, THE tool SHALL highlight every
+  copy.
 
 ### US-7 Know what's left
 While building, the engineer needs everything still open in one place — decisions,
@@ -103,7 +107,8 @@ comments, criteria nothing checks yet — and a fast way to step through it, in 
 and in the terminal. The **punch list** is that place: derived from the model, the
 comments, and the Scenarios, never maintained by hand.
 - AC-7.1 THE tool SHALL derive the feature's punch list from its open decisions, its open
-  comments, and the acceptance criteria no Scenario checks.
+  comments, its names to spell out, its out-of-date generated blocks, and the acceptance
+  criteria no Scenario checks.
 - AC-7.2 WHEN a Scenario in features/ is tagged with an acceptance criterion's id, THE
   tool SHALL count that criterion as checked.
 - AC-7.3 THE tool SHALL list the punch list grouped by kind, each item linking to its
@@ -119,7 +124,9 @@ comments, and the Scenarios, never maintained by hand.
 - AC-7.8 WHEN the engineer selects an open decision, THE tool SHALL show its question,
   context, options with their trade-offs, and the agent's recommendation.
 - AC-7.9 WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in
-  the decision's thread and log a decision.chosen event that wakes a listening agent.
+  the decision's thread.
+- AC-7.10 WHEN the engineer chooses a decision's option, THE tool SHALL wake a listening
+  agent with a decision.chosen event.
 
 ### US-8 Work in a design IDE
 The studio behaves like the IDE the engineer already uses: a workbench, keyboard-first,

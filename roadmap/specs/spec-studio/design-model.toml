@@ -68,7 +68,7 @@ statement = "THE tool SHALL regenerate both views from the model and never hand-
 id = "AC-1.3"
 kind = "functional"
 story = "US-1"
-statement = "WHEN the engineer drags a card, THE tool SHALL move it with its edges and keep the arrangement until reset."
+statement = "WHEN the engineer drags a card, THE tool SHALL move it with its edges."
 
 [[requirement]]
 id = "AC-1.4"
@@ -77,10 +77,16 @@ story = "US-1"
 statement = "WHEN the engineer double-clicks a card or a context group, THE tool SHALL zoom to fit it with its neighbors."
 
 [[requirement]]
+id = "AC-1.5"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer reopens the studio, THE tool SHALL show each dragged card where the engineer left it, until the engineer resets the layout."
+
+[[requirement]]
 id = "AC-2.1"
 kind = "functional"
 story = "US-2"
-statement = "WHEN the engineer selects a diagram element or a requirement, THE tool SHALL let them attach a comment anchored to that element."
+statement = "WHEN the engineer selects a diagram element or a requirement, THE tool SHALL show a comment composer anchored to that element."
 
 [[requirement]]
 id = "AC-2.2"
@@ -172,7 +178,7 @@ statement = "WHEN a requirement lists the element ids it touches, THE tool SHALL
 id = "AC-6.6"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a decision affects several elements, THE tool SHALL show it on every affected card and highlight every copy when one is selected."
+statement = "WHEN a decision affects several elements, THE tool SHALL show it on every affected card."
 
 [[requirement]]
 id = "AC-6.7"
@@ -190,13 +196,19 @@ statement = "WHEN a feature's decision affects an element outside the feature's 
 id = "AC-6.9"
 kind = "functional"
 story = "US-6"
-statement = "WHEN an element depends on a feature's change, directly or through other elements, THE tool SHALL mark it as impact."
+statement = "WHEN an element depends on a feature's change, directly or through other elements, THE tool SHALL mark it as impact, unless it reaches the change only through an element the feature declares it uses."
+
+[[requirement]]
+id = "AC-6.10"
+kind = "functional"
+story = "US-6"
+statement = "WHEN the engineer selects one copy of a decision, THE tool SHALL highlight every copy."
 
 [[requirement]]
 id = "AC-7.1"
 kind = "functional"
 story = "US-7"
-statement = "THE tool SHALL derive the feature's punch list from its open decisions, its open comments, and the acceptance criteria no Scenario checks."
+statement = "THE tool SHALL derive the feature's punch list from its open decisions, its open comments, its names to spell out, its out-of-date generated blocks, and the acceptance criteria no Scenario checks."
 
 [[requirement]]
 id = "AC-7.2"
@@ -245,8 +257,15 @@ touches = ["component:foundry-studio", "entity:DecisionOption"]
 id = "AC-7.9"
 kind = "functional"
 story = "US-7"
-statement = "WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in the decision's thread and log a decision.chosen event that wakes a listening agent."
-touches = ["component:foundry-studio", "component:event-log", "component:design-comments.json"]
+statement = "WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in the decision's thread."
+touches = ["component:foundry-studio", "component:design-comments.json"]
+
+[[requirement]]
+id = "AC-7.10"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer chooses a decision's option, THE tool SHALL wake a listening agent with a decision.chosen event."
+touches = ["component:foundry-studio", "component:event-log"]
 
 [[requirement]]
 id = "AC-8.1"
@@ -413,13 +432,19 @@ summary = "anchored comment threads"
 [[component]]
 name = "punch-list"
 kind = "module"
-summary = "the punch list (a builder's term: what must be finished before handover) — what is left before an agent can build the feature: open decisions, open comments, criteria no Scenario checks; shown as Problems and by foundry studio --check"
+summary = "the punch list (a builder's term: what must be finished before handover) — what is left before an agent can build the feature: open decisions, open comments, names to spell out, out-of-date generated blocks, criteria no Scenario checks; shown as Problems and by foundry studio --check"
 [[component.interaction]]
 to = "design-comments.json"
 label = "open threads"
 [[component.interaction]]
 to = "scenarios"
 label = "AC tags"
+[[component.interaction]]
+to = "spec-generator"
+label = "drift"
+[[component.interaction]]
+to = "knowledge-base"
+label = "glossary words"
 
 [[component]]
 name = "spec-generator"
@@ -428,6 +453,9 @@ summary = "generate_specs: compile the aligned model to spec markdown"
 [[component.interaction]]
 to = "spec-files"
 label = "writes"
+[[component.interaction]]
+to = "knowledge-base"
+label = "glossary terms"
 
 [[component]]
 name = "spec-files"
