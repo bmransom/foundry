@@ -83,7 +83,7 @@ def test_entities_hold_their_fields_and_elements_sit_in_their_context(tmp_path):
 def test_the_changes_tree_groups_the_delta(tmp_path):
     model = load_model(write_delta(tmp_path))
     groups = changes_tree(model)
-    assert [g.label for g in groups] == ["Added (1)", "Modified (1)", "Impacted (2)"]
+    assert [g.label for g in groups] == ["Added (1)", "Modified (1)", "Impact (2)"]
     assert [(c.id, c.description) for c in groups[1].children] == [("component:core", "calls the reporter")]
     assert [(c.id, c.description) for c in groups[2].children] == [
         ("component:user", "via cli → core"), ("component:cli", "via core")], "model order"

@@ -255,3 +255,19 @@ def test_both_requirement_kinds_are_served_and_commentable(tmp_path, studio):
     assert {r["kind"] for r in state["requirements"]} == {"functional", "non-functional"}
     for target in ("requirement:AC-1.1", "requirement:NFR-1"):
         assert _post(base + "/api/comments", {"target": target, "body": "why?"})[0] == 201
+
+
+def test_the_version_changes_when_any_input_of_the_state_changes(tmp_path, studio):
+    """A spec file decides drift and the glossary decides names; editing either must
+    refresh the page (design.md Invariants)."""
+    path = write_model(tmp_path)
+    (path.parent / "requirements.md").write_text("# demo\n", encoding="utf-8")
+    glossary = tmp_path / "knowledge" / "glossary.md"
+    glossary.parent.mkdir(parents=True, exist_ok=True)
+    glossary.write_text("| Term |\n|---|\n| **api** |\n", encoding="utf-8")
+    base = studio(tmp_path, "demo")
+    version = lambda: json.loads(_get(base + "/api/version")[1])["version"]
+    for edited in (path.parent / "requirements.md", glossary):
+        before = version()
+        os.utime(edited, ns=(edited.stat().st_atime_ns, edited.stat().st_mtime_ns + 1_000_000))
+        assert version() != before, edited.name

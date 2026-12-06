@@ -210,3 +210,10 @@ def test_generate_reports_banned_filler_in_the_text_it_generated(tmp_path, monke
     assert main(["studio", "demo", "--generate"]) == 1
     out = capsys.readouterr().out
     assert "requirements.md" in out and "functional-requirements" in out and "at the end of the day" in out
+
+
+def test_the_generated_legend_wraps_at_90_columns(tmp_path):
+    from studio_delta_fixtures import write_delta as _write_delta
+    arch = _body(generate_specs(load_model(_write_delta(tmp_path))), "architecture")
+    prose = arch.split("```")[-1].strip().split("\n")
+    assert prose and all(len(line) <= 90 for line in prose)

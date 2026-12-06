@@ -4,10 +4,11 @@
 
 Waves run in order; the tasks within a wave are independent, and each wave builds on the
 last. T4f's Playwright check, written in Wave 12, became the browser half of the gates of
-T3c, T3d, T3f, T3h, and T3k, which shipped earlier with manual browser runs. Each task is
-TDD (its test lands red first) and names its gate. New code lives in
-`src/foundry/studio/`; it reuses the prototype's server pattern, and T5 retires the rest.
-"design.md Public surface" below means its structs, Interfaces, and Wire formats.
+T3c, T3d, T3f, T3h, and T3k, which shipped earlier with manual browser runs. Each code
+task is TDD (its test lands red first); T0, T3a, and T5 author content. Every task names
+its gate. New code lives in `src/foundry/studio/`; it reuses the prototype's server
+pattern, and T5 retires the rest. "design.md Public surface" below means its structs,
+Interfaces, and Wire formats.
 
 ## Wave 0 — settle the source + a sample
 - **T0** Record the source, renderer, anchoring, and name decisions (design.md Decisions).
@@ -53,9 +54,9 @@ TDD (its test lands red first) and names its gate. New code lives in
 
 ## Wave 6 — focus and decisions on the canvas (US-6)
 - **T3c** `layout(..., scope=)` and a Focus / System scope toggle on the canvas: design
-  cards badged New / Modify / Uses / Impact, one hop of faded context, the rest hidden.
-  *Gate: pytest on the focus layout (`test_studio_render.py`); the Playwright check (T4f)
-  toggles both scopes.*
+  cards badged Added / Modified / Uses / Impact, one hop of faded context, the rest
+  hidden. *Gate: pytest on the focus layout (`test_studio_render.py`); the Playwright
+  check (T4f) toggles both scopes.*
 - **T3d** Decisions span elements: `affects` takes element ids in either view (migrate the
   dog-food model's bare names); a decision row on every affected design card, copies
   selected together. *Gate: pytest — a dangling or out-of-focus `affects` id fails; the
@@ -93,13 +94,13 @@ TDD (its test lands red first) and names its gate. New code lives in
   API.*
 - **T3k** The workbench: an activity bar; a side bar (Explorer with A/M/U/I decorations,
   Changes, Comments); tabs with breadcrumbs; the Inspector; a bottom panel (Problems,
-  Impact, Activity); a status bar; the command palette (Cmd+K); go to definition (F12)
-  with the model source. *Gate: the Playwright check (T4f) covers the regions, the
+  Impact; T3h adds Activity); a status bar; the command palette (Cmd+K); go to definition
+  (F12) with the model source. *Gate: the Playwright check (T4f) covers the regions, the
   palette, the Inspector, the editor link, and folding the side bar; pytest covers go to
   definition (`test_studio_locate.py`).*
-- **T3i** *(moved to the `studio-agent` roadmap card)* `foundry studio <feature> --agent`:
-  answer each new comment through a harness with no session open (decision
-  `headless-agent`).
+Moved out: T3i, `foundry studio <feature> --agent` (answer each new comment through a
+harness with no session open; decision `headless-agent`), is the `studio-agent` roadmap
+card.
 
 ## Wave 11 — what generation needs; one navigation tree
 - **T4a** The model carries what generation needs: `Story.summary`, `Requirement.title`
@@ -121,7 +122,7 @@ TDD (its test lands red first) and names its gate. New code lives in
   feature the diagrams hold its own elements plus the touched base ones (marked); the
   class diagram names every entity in scope and no field.*
 - **T4f** Browser checks: Playwright drives the page in `tests/test_studio_browser.py` for
-  the browser-only criteria (AC-1.3–1.5, 1.7, 2.1, 3.1, 3.3, 6.4, 6.10, 7.4, 7.11,
+  the browser-only criteria (AC-1.3–1.5, 1.7, 1.8, 2.1, 3.1, 3.3, 6.4, 6.10, 7.4, 7.11,
   8.1–8.3, 8.6, 8.7, 9.5), each with a tagged Scenario; CI installs Chromium. *Gate: the
   tests pass in CI, and a seeded UI defect makes one fail. Recorded 2026-12-05: `decoOf`
   returning nothing failed the decorations test; marking only the clicked copy failed the
@@ -144,11 +145,11 @@ TDD (its test lands red first) and names its gate. New code lives in
 - **T5** Move the design.md Vocabulary and provenance rows into `knowledge/glossary.md`;
   update its **Gate suite** row (it now runs the generated-block check), redefine **Open
   decision**, qualify **Card** as the roadmap card, narrow the "agent" debt entries, and
-  broaden **Seeded defect** to a test's deliberate fault; record the outcomes of
-  `roadmap/decisions/two-way-sync.md` and `vocab-linter.md`; retire the prototype surfaces
-  listed in design.md Reuse and retirement; set the roadmap row. *Gate: `foundry gate`;
-  `grep -r foundry.decision src tests` finds nothing; each vocabulary row's term has a
-  glossary row.*
+  broaden **Seeded defect** to a test's deliberate fault; delete `roadmap/decisions/`
+  (design.md Decisions records the outcomes of its two open decisions); retire the
+  prototype surfaces listed in design.md Reuse and retirement; set the roadmap row. *Gate:
+  `foundry gate`; `grep -r foundry.decision src tests` finds nothing; each vocabulary
+  row's term has a glossary row.*
 
 ## Wave 16 — review
 - **T6** A fresh-context `code-review`; apply its findings. *Gate: `CODE_REVIEW: PASS`.*

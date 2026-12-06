@@ -18,16 +18,16 @@ Feature: spec-studio focuses on a feature and says what is left
     Then the load fails and points to a touch instead
 
   @AC-6.3 @AC-6.9
-  Scenario: The focus view keeps the changes, their impact, and their context
+  Scenario: The Focus scope keeps the changes, their impact, and their context
     Given a feature that adds "reporter" and modifies "core"
-    When the studio lays out the focus view
+    When the studio lays out the Focus scope
     Then "reporter" and "core" are changes, "cli" and "user" are impact, "store" is context
     And "other" is hidden
 
   @AC-6.4
-  Scenario: The system view keeps everything and marks the feature
+  Scenario: The System scope keeps everything and marks the feature
     Given a feature that adds "reporter" and modifies "core"
-    When the studio lays out the system view
+    When the studio lays out the System scope
     Then every component is placed and "other" carries no tier
 
   @AC-6.5

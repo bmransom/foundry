@@ -5,7 +5,7 @@
 `[gate].commands` entries are shell-safe argv (design D3's config, no shell string) —
 each is split with `shlex.split` and run as a subprocess with no shell, judged by exit
 status. A repo with no `.foundry/config.toml` (or an empty `[gate].commands`) runs the
-three ported checks only — that is a valid, passing configuration, not a gap.
+ported checks only — that is a valid, passing configuration, not a gap.
 """
 
 from __future__ import annotations

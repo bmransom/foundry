@@ -25,7 +25,7 @@ the spec live in version-controlled files; the tool flags coined terms.
 | Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
 | Generate direction (2026-12-05) | **regenerate in place**: `write_specs` rewrites only the blocks it marks as generated (`<!-- generated:<name> -->` … `<!-- /generated:<name> -->`); hand-written sections between them are kept; `foundry studio <feature> --check` and the gate fail when a generated block no longer matches the model | the engineer's choice (review c5): the model stays the single source (NFR-2), and kept hand-written sections mean the model need not carry everything |
 | What the model generates (2026-12-05) | **hand-written sections**: the model generates the requirements (functional by story, non-functional) and both diagrams (components, classes); the vocabulary, the Public surface, invariants, metrics, and tasks stay hand-written sections `write_specs` keeps | the engineer approved the recommendation (`spec-feasibility`): rationale and other prose fit TOML poorly; a section moves into the model once its hand-written text starts repeating the model. No tool checks a hand-written section against the model; the spec review does |
-| Prototype decisions (2026-12-05) | the prototype's open `two-way-sync` is answered **read-only** (the tool never writes the model); its open `vocab-linter` is answered **a soft flag** (`vocabulary_flags`) plus the name check. T5 records both outcomes in their files before deleting `roadmap/decisions/` | this spec settles both; T5 deletes nothing undecided |
+| Prototype decisions (2026-12-05) | the prototype's open `two-way-sync` is answered **read-only** (the tool never writes the model); its open `vocab-linter` is answered **a soft flag** (`vocabulary_flags`) plus the name check. T5 then deletes `roadmap/decisions/` | this row records both outcomes, so T5 can delete the files |
 | Unattended answers (2026-12-05) | **a follow-up card** (`studio-agent`); a listening session answers until then | the engineer approved the recommendation (`headless-agent`): answering with no session open needs its own spec for cost per comment and whether that agent may edit the model |
 
 ## Vocabulary and provenance
@@ -38,23 +38,25 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 | **Design model** | The authored `design-model.toml`: stories, requirements, components, entities, decisions — the single source views and specs derive from. | C4/Structurizr model-as-code: one model, many derived views; UML's model-vs-diagram split. | — |
 | **Element id** | The one string naming a model element — its `TargetRef`, its drawn element's id when drawn, and its Explorer entry when it has one. | DOM/SVG `id`; W3C Web Annotation target. | — |
 | **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
-| **Punch list** | What is left before a feature is ready — open decisions, open comments, names to spell out, out-of-date generated blocks, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. Empty means *ready to build*: a precondition for the board's Ready status, not the status itself. The Problems panel shows it (VS Code's name for that panel); `problems.changed` reports its counts. | Construction punch list: the items to finish before handover. | — |
+| **Punch list** | What is left before a feature is ready — open decisions, open comments, names to spell out, out-of-date generated blocks, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. Empty means *ready to build*. That is not the board's Ready status, and nothing yet requires it before Ready (decision `gate-on-punch-list`). The Problems panel shows it (VS Code's name for that panel); `problems.changed` reports its counts. | Construction punch list: the items to finish before handover. | — |
 | **depends-on** | A relationship kind: one type uses or produces another without owning it or holding it in a field — a derivation, or the error it raises. Drawn dashed. | UML's dependency relationship (the dashed `..>` arrow). | — |
 | **Explorer** | The side bar's tree of the model — the requirements by story, each view's elements by bounded context, the decisions — derived on the server (`explorer_tree`), decorated A / M / U / I. | VS Code's Explorer view and TreeView API (`TreeItem`: id, label, description, children); source-control file decorations (A / M / U). | TOC, outline, left pane |
-| **Generated block** | A section of a spec file between `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` that `foundry studio <feature> --generate` rewrites from the model; every line outside it is hand-written and kept. | terraform-docs (`<!-- BEGIN_TF_DOCS -->`), doctoc, markdown-magic (`AUTO-GENERATED-CONTENT`): generated regions inside hand-written markdown. | — |
+| **Generated block** | A section of a spec file between `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` that `foundry studio <feature> --generate` rewrites from the model; every line outside it is hand-written and kept. | terraform-docs (`<!-- BEGIN_TF_DOCS -->`), doctoc, markdown-magic (`AUTO-GENERATED-CONTENT`): generated regions inside hand-written markdown. Distinct from the glossary's generated template class. | — |
 | **System model** | The repo's design model of the whole system (`knowledge/architecture/design-model.toml`); it has no base, and a feature model may be a delta on it. | Structurizr's workspace model, one model of the landscape that every view draws from. | — |
 | **Feature delta** | A feature's design model: its `base` (the system model), the elements it adds, and its **touches** — the base elements it modifies or uses, by element id. | A patch against a base (diff/patch); the added/modified decorations of a source-control view. | — |
 | **Focus set** | A feature's own elements plus the ones it touches (modifies or declares it uses). The Focus scope shows them, with their impact and context, and hides the rest. | Eclipse Mylyn's task-focused interface (a task's context filters the IDE); Nx `affected`. | — |
 | **Focus tier** | Where an element sits relative to a feature: `change` (it adds or modifies it), `impact` (it depends on a change, directly or transitively, but not past an element the feature declares `use`), or `context` (a change depends on it, or the feature declares it uses it). The first that fits wins — change, then impact, then context — so a declared use that depends on a change is impact (decorated I). In prose, always "focus tier", never bare "tier" (the glossary's **Session storage tier** is unrelated); `focus_tiers()` and a design card's `tier` key are short for it. | Change impact analysis (Bohner & Arnold): the change set and the estimated impact set; Bazel `rdeps`. | — |
-| **Event log** | A feature's append-only `events.jsonl` of review actions, gitignored; agents listen to it. Not a ledger: the repo's ledgers (**Run ledger**, Candidate ledger) record a run's outcomes, while this log streams actions to listeners; the engineer named it ("events.jsonl"). | Event sourcing's append-only log; activity streams. | — |
+| **Event log** | A feature's append-only `events.jsonl` of review actions, gitignored; agents listen to it. Not a ledger: the repo's ledgers record a run's stages (**Run ledger**) or candidate and metric history (Candidate ledger), while this log streams actions to listeners; the engineer named it ("events.jsonl"). | Event sourcing's append-only log; activity streams. | — |
 | **Listening** | An agent is listening while its heartbeat file is under 60 s old; the UI says so. | Presence in chat protocols (XMPP presence); heartbeat leases (Kubernetes node leases). | — |
-| **Agent** | The acting system that answers review comments: a model running in a harness session. Not the tool — the tool is the **Harness**. | Agent = Model + Harness (LangChain's harness-engineering series, 2026; Hugging Face's agent glossary). | — (T5 narrows the glossary's debt entries to "agent" for the tool and "agent" in a deliberation) |
+| **Agent** | The acting system that answers review comments: a language model running in a harness session. Not the tool — the tool is the **Harness**. | Agent = Model + Harness (LangChain's harness-engineering series, 2026; Hugging Face's agent glossary). | — (T5 narrows the glossary's debt entries to "agent" for the tool and "agent" in a deliberation) |
 | **Design card** | A box the studio draws on the canvas for a component, an entity, or a decision that affects no component; a component's or entity's design card has rows for its fields and the decisions that affect it. Distinct from a **roadmap card** (the glossary's **Card**, a board row). | Card-style diagram nodes (C4 boxes, Miro and FigJam cards). | card (alone, for the drawn box) |
 | **Touch** | An element of the base that a feature modifies or declares it uses, named by element id (`[[touch]]`). | Terraform plan's per-resource actions (update, read); a patch's touched files. | — |
 | **Scope** | Which part of the model a view draws: **Focus** (the focus set with its impact and context) or **System** (everything, the feature's elements marked). | Eclipse Mylyn's task context; Nx `affected` versus the whole graph. | Focus view, System view |
 | **Workbench** | The studio's layout — activity bar, side bar (Explorer, Changes, Comments), editor tabs, Inspector, bottom panel (Problems, Impact, Activity), status bar, command palette. | VS Code's workbench and its region names. | — |
 | **Inspector** | The pane showing the selection: its definition, relations, traces, decisions, and comments. | The inspector panes of Xcode and Figma; browser DevTools. | — |
-| **SpecBundle**, **VocabularyFlag** | The blocks `generate_specs` yields for one feature; one backticked term the glossary lacks. | A code generator's output set (OpenAPI Generator); a style linter's term rule (Vale). | — |
+| **SpecBundle** | The blocks `generate_specs` yields for one feature. | A code generator's output set (OpenAPI Generator). | — |
+| **VocabularyFlag** | One backticked, word-like term that neither the glossary nor the model defines. | A style linter's term rule (Vale). | — |
+| **Name check** | The punch-list check that flags a word in a name the feature defines that a reader must decode — a known abbreviation, or three letters or fewer with no vowel. | Linter identifier rules (ESLint `id-denylist`, `id-length`); Vale's substitution rules. | — |
 | **Decision** (studio) | A `[[decision]]` in a design model: an **open decision** (status `open`) may carry its question and options; the engineer picks one with **Choose**, and the agent records the choice. | ADRs (Nygard) for context and decision; MADR for the considered options. | — (T5 redefines the glossary's **Open decision**, today the prototype's `roadmap/decisions/<id>.md` file, to this) |
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model. Three
@@ -118,7 +120,7 @@ decision option, touch id: non-empty, no whitespace). In the authored structs, e
 - **`Decision`** — a design decision on the canvas. `id` (unique), `title`, `status`
   (`open` | `accepted` | `superseded`), `affects` (element ids in either view —
   components, entities, fields; each resolves), `adr_ref` (path of an ADR, optional;
-  authored). An open decision carries what the engineer needs to settle it (AC-7.8):
+  authored). An open decision may carry what the engineer needs to settle it (AC-7.8):
   `question`, `context`, `options` (list of `DecisionOption`: `name`, `summary`,
   `tradeoffs`), and `recommended` (the agent's pick); `chosen` records the engineer's.
   `recommended` and `chosen` each name one of its options; an open decision may omit them,
@@ -130,7 +132,8 @@ decision option, touch id: non-empty, no whitespace). In the authored structs, e
   the first `:`.
 - **`Comment`** — the root of a thread. `id` (`c<n>`, sequential), `target` (`TargetRef`),
   `body`, `status` (`open` | `resolved`), `thread` (list of `Reply`), `created_at`
-  (ISO-8601 UTC).
+  (ISO-8601 UTC), `author` (`engineer` | `agent`: who opened the thread, W3C Web
+  Annotation's `creator`; `engineer` when a file predates it).
 - **`Reply`** — `author` (`engineer` | `agent`), `body`, `created_at`.
 - **`TreeItem`** — one row of a side-bar tree: `id` (an element id, or `group:<path>` for
   a folder), `label`, `kind` (the icon: `story` | `requirement` | `component` | `entity` |
@@ -215,16 +218,18 @@ entry's id are the same string:
   when it is missing, older than 2.42, or fails.
 - **`layout(model, kind) -> dict`** — `{kind, scope, geometry, nodes, edges, groups}`:
   each node a design card (`id`, center `x`/`y`, `w`/`h`, `title`, `subtitle`, `style`,
-  `rows`, `tooltip`, `context`, `tier`, `change`, `badge`; a decision's own card adds
-  `status`), each edge (`id`, `from`, `to`, `label`, `kind`, `from_row`), each group a
-  context with its members. The page draws design cards, routes edges as curves between
-  their sides (a relationship leaves its field's row), and lets the engineer drag them,
-  pan, and zoom; dragged positions persist per browser until reset. `layout(model, kind,
-  scope="focus")` lays out only a feature's focus tiers and hides the rest;
-  `scope="system"` lays out everything and marks the focus tiers. Each design card carries
-  its focus tier as `tier`: `change` (with `change` = `new` | `modify`), `impact` (depends
-  on a change, directly or transitively, but not past an element the feature declares
-  `use` — re-check it), `context` (a change depends on it, or the feature declares `use`).
+  `rows` (each `id`, `label`, `tooltip`, and a field's `detail` or a decision's `status`),
+  `tooltip`, `context`, `tier`, `change` (`new` or `modify` on a change, `use` on a
+  declared use), `badge`; a decision's own design card adds `status`), each edge (`id`,
+  `from`, `to`, `label`, `kind`, `from_row`), each group a context with its members. The
+  page draws design cards, routes edges as curves between their sides (a relationship
+  leaves its field's row), and lets the engineer drag them, pan, and zoom; dragged
+  positions persist per browser until reset. `layout(model, kind, scope="focus")` lays out
+  only a feature's focus tiers and hides the rest; `scope="system"` lays out everything
+  and marks the focus tiers. Each design card carries its focus tier as `tier`: `change`
+  (with `change` = `new` | `modify`), `impact` (depends on a change, directly or
+  transitively, but not past an element the feature declares `use` — re-check it),
+  `context` (a change depends on it, or the feature declares `use`).
 - **`focus_tiers(model, kind) -> dict[str, str]`** — node id → `change` | `impact` |
   `context`, computed from the focus set over the view's graph: impact walks edges
   backwards from the changes (stopping at a declared `use`, which is unchanged), context
@@ -251,12 +256,12 @@ entry's id are the same string:
   and Impacted (each with its dependency path); empty without a base.
 - **`EventLog(feature_dir)`** — `feature`, `directory` (`.foundry/studio/<feature>/`),
   `path` (`events.jsonl`), `heartbeat`; `append(event, actor, **fields)`,
-  `append_all(events)` (several records in one write), `read(since=0)` (events from a line
-  offset), `beat()` (the listener's heartbeat: touch
+  `append_all(events)` (several records in one write), `read(since=0) -> (events,
+  next_offset)`, `size()`, `beat()` (the listener's heartbeat: touch
   `.foundry/studio/<feature>/agent.heartbeat`), `listening()` (a heartbeat under 60 s
-  old). Every review action appends through it — `post_comment`, `reply`,
-  `resolve_comment`, and `reopen_comment` take the `actor` — so the UI, the CLI, and a
-  script all log alike.
+  old), `presence()` (`{listening, last_seen}`). Every review action appends through it —
+  `post_comment`, `reply`, `resolve_comment`, and `reopen_comment` take the `actor` — so
+  the UI, the CLI, and a script all log alike.
 - **Listening:** `foundry studio <feature> --wait [--since N] [--timeout S]` beats every
   15 s and returns when the engineer posts, replies to, or reopens a comment, or chooses a
   decision's option, after line `N` (a selection alone does not wake it, but rides along
@@ -265,10 +270,12 @@ entry's id are the same string:
   the primitive any agent (a Claude Code session, a Codex run) loops on. `foundry studio
   <feature> --reply <comment> <text>` answers as the agent. `POST /api/events` takes the
   page's settled `selected` events; `GET /api/events?since=N` serves the log; `GET
-  /api/version` carries the presence. `POST /api/decisions/<id>/choose {"option": name}`
-  (AC-7.9) posts "Chose <name>: <summary>" in the decision's open thread (a new one if
-  none) and logs `decision.chosen` in the same write; the agent then records `chosen` and
-  `status` in the model, so the tool still never writes it.
+  /api/version` returns `{version, agent: {listening, last_seen}}`; `GET
+  /api/events?since=N` returns `{events, next}`, at most the last 500. `POST
+  /api/decisions/<id>/choose {"option": name}` (AC-7.9) posts "Chose <name>: <summary>" in
+  the decision's open thread (a new one if none) and logs `decision.chosen` in the same
+  write; the agent then records `chosen` and `status` in the model, so the tool still
+  never writes it.
 - **`punch_list(model, model_path, repo_root) -> list[PunchItem]`** — what is left, in
   order: open decisions (they unblock the design), open comments, names to spell out,
   out-of-date generated blocks, then acceptance criteria no Scenario checks, in
@@ -328,8 +335,8 @@ entry's id are the same string:
   `vscode://file/<repo_root>/<path>:<line>`.
 - **CLI:** `foundry studio <feature> [--port 8700]` serves the review UI; `foundry studio
   <feature> --generate` rewrites the generated blocks, then prints the files it changed,
-  any vocabulary flags, and any banned filler in the generated text (exit 1; 2 when the
-  model does not load or a file lacks a block's markers).
+  any vocabulary flags, and any banned filler in the generated text (exit 1 on banned
+  filler; 2 when the model does not load or a file lacks a block's markers).
 
 **Wire formats**
 
@@ -419,9 +426,9 @@ before its end, so CommonMark renderers keep it an HTML comment.
 - **Single source**: every `Graph`, its layout, and the `SpecBundle` derive from the
   `DesignModel`; the tool regenerates them and never writes `design-model.toml` (NFR-2).
 - Every cross-reference resolves — `Interaction.to_component`, `Relationship.to_entity`,
-  `Decision.affects`, `Requirement.story` — names are unique in their scope, and element
-  ids are unique across the model; a violation is a `ModelError` naming the file and the
-  element.
+  `Decision.affects`, `Decision.recommended` and `chosen`, `Requirement.story`,
+  `Requirement.touches` — names are unique in their scope, and element ids are unique
+  across the model; a violation is a `ModelError` naming the file and the element.
 - Ownership edges (`has-one` / `has-many`) never form a cycle except a type containing
   itself; a loop is a `ModelError` naming it. Other edges may cycle.
 - Each view's system-scope layout places, as a design card, row, or edge, every id of the
@@ -441,16 +448,21 @@ before its end, so CommonMark renderers keep it an HTML comment.
   the comment's, then `decision.chosen`); the log is append-only and never read back into
   the model or the comments (US-9).
 - An agent is **listening** only while its heartbeat is under 60 s old; the UI says so. An
-  open thread whose last word is the engineer's is marked as awaiting an answer: "waiting
-  for the agent" while one listens, "no agent listening" otherwise.
+  open thread whose last word — its root's or its last reply's — is the engineer's is
+  marked as awaiting an answer: "waiting for the agent" while one listens, "no agent
+  listening" otherwise.
 - The **punch list** is derived on every read (never stored, never authored); empty means
   ready (US-7).
 - The data-model view shows **field names** (US-1); the architecture view shows
   interactions and decisions.
 - Model, comments, and generated specs are **version-controlled files** (NFR-3). The only
-  other state is per browser (dragged positions, open folders, folded panes) or under the
-  gitignored `.foundry/studio/<feature>/` (the event log, the agent's heartbeat, the
-  comments lock), and none of it feeds the model.
+  other state is per browser (dragged positions, open folders, folded panes, the scope,
+  the side-bar view, the panel tab) or under the gitignored `.foundry/studio/<feature>/`
+  (the event log, the agent's heartbeat, the comments lock), and none of it feeds the
+  model.
+- The served `version` changes whenever an input of `/api/state` changes — the model, its
+  base, the comments, the Scenarios, the spec files, the glossary — so the page never
+  shows a stale punch list. `/api/source` serves only the model and its base.
 - No comment write is lost: every read-modify-write of `design-comments.json` holds an
   advisory `flock` on `.foundry/studio/<feature>/comments.lock`, so the server and
   `foundry studio --reply`, separate processes, never overwrite each other.
@@ -480,10 +492,10 @@ borrows the workbench the engineer already lives in, so nothing needs learning:
 | Command palette | every element and command by fuzzy name | ⌘K / ⌘P |
 
 - Canvases: white design cards on a dot grid; drag them, drag or scroll to pan, pinch or
-  ⌘-scroll to zoom, double-click a design card to fit it with its neighbors or a context
-  group to fit the group; below 60% an overview shows names only and the border carries
-  the focus tier. The Focus scope (default for a delta) keeps the feature's changes, their
-  impact, and their context; the System scope dims the rest.
+  ⌘-scroll to zoom, double-click a design card to fit it with its neighbors or a
+  bounded-context group to fit the group; below 60% an overview shows names only and the
+  border carries the focus tier. The Focus scope (default for a delta) keeps the feature's
+  changes, their impact, and their context; the System scope dims the rest.
 - Color: neutral chrome, one blue accent (selection, comments, the primary action), and
   source-control decoration colors for change — Added green, Modified amber, Impact
   orange, Uses grey. Tokens on `:root` with a system-dark block and a `?theme=` override.
@@ -532,14 +544,16 @@ flowchart LR
   c_cli -->|"gate"| c_gate_suite
   c_cli -->|"studio"| c_foundry_studio
   c_cli -->|"studio --generate"| c_spec_generator
+  c_cli -->|"studio --wait"| c_event_log
+  c_cli -->|"studio --reply"| c_design_comments_json
+  c_cli -->|"studio --check"| c_punch_list
   c_gate_suite -->|"board + prose"| c_roadmap
   c_gate_suite -->|"knowledge checks"| c_knowledge_base
   c_gate_suite -->|"drift"| c_spec_generator
-  c_harness -->|"reads + replies"| c_design_comments_json
+  c_harness -->|"reads"| c_design_comments_json
   c_harness -->|"edits"| c_design_model_toml
   c_harness -->|"folds the delta in at merge"| c_system_model
-  c_harness -->|"--check --json"| c_punch_list
-  c_harness -->|"--wait (listens)"| c_event_log
+  c_harness -->|"foundry studio --wait, --reply, --check"| c_cli
   c_foundry_studio -->|"reads"| c_design_model_toml
   c_foundry_studio -->|"DesignModel"| c_renderer
   c_foundry_studio -->|"writes comments"| c_design_comments_json
@@ -567,7 +581,8 @@ flowchart LR
   class c_harness base
   class c_git base
 ```
-Solid: this feature's components. Thick border: existing ones it modifies. Dashed: existing ones it uses or reaches.
+Solid: this feature's components. Thick border: existing ones it modifies. Dashed:
+existing ones it uses or reaches.
 <!-- /generated:architecture -->
 
 ### Data flow
@@ -589,7 +604,7 @@ flowchart LR
   LOG -.->|--wait| AG["the agent"]
   AG -.->|edits the model| SRC
   AG -.->|--reply| CM
-  M -->|model.reloaded · problems.changed| LOG
+  UI -->|model.reloaded · problems.changed| LOG
   M -->|--generate| GEN["generate_specs → write_specs: the generated blocks"]
   GEN -.->|drift| GATE["foundry gate"]
 ```
@@ -670,12 +685,12 @@ classDiagram
 
 New package `src/foundry/studio/`. From the prototype (`src/foundry/decision/`) it reuses
 the stdlib `http.server` pattern; it reads the glossary itself (`names.glossary_terms`).
-The unshipped gut-check game is parked on the local branch `attic/decision-game`. T5
-retires the rest of the prototype: `foundry decide`, the `src/foundry/decision/` package
-and its tests, `roadmap/decisions/` (after recording the two open decisions' outcomes,
-§Decisions), the **Decision outcome** and **Decision surface** glossary rows, and the
-prototype ADR `knowledge/decisions/surface.md` with its link in `knowledge/index.md`. The
-**Open decision** row stays, redefined to the studio's.
+The unshipped gut-check game is parked on `attic/decision-game`, a branch in the author's
+clone only. T5 retires the rest of the prototype: `foundry decide`, the
+`src/foundry/decision/` package and its tests, `roadmap/decisions/` (after recording the
+two open decisions' outcomes, §Decisions), the **Decision outcome** and **Decision
+surface** glossary rows, and the prototype ADR `knowledge/decisions/surface.md` with its
+link in `knowledge/index.md`. The **Open decision** row stays, redefined to the studio's.
 
 ## Open questions
 

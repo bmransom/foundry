@@ -29,7 +29,7 @@ _WORD_TERM = re.compile(r"[A-Za-z][A-Za-z ]+$")  # a word-like phrase, not a pat
 
 @dataclass(frozen=True)
 class GeneratedBlock:
-    file: str  # requirements.md | design.md | tasks.md
+    file: str  # requirements.md | design.md
     name: str  # unique per file
     body: str  # the markdown between the markers, ending in a newline
 
@@ -146,8 +146,8 @@ def _architecture(m: DesignModel) -> str:
         lines += [f"  class {ids[n]} {'modified' if c == 'modify' else 'base'}" for n, c in marks.items()]
     lines.append("```")
     if m.system is not None:
-        lines.append("Solid: this feature's components. Thick border: existing ones it modifies. "
-                     "Dashed: existing ones it uses or reaches.")
+        lines.append(_wrap("Solid: this feature's components. Thick border: existing ones it modifies. "
+                           "Dashed: existing ones it uses or reaches."))
     return "\n".join(lines) + "\n"
 
 

@@ -35,7 +35,7 @@ GROUPS = (("decide", "Decisions"), ("resolve", "Comments"), ("rename", "Names"),
 @dataclass(frozen=True)
 class PunchItem:
     kind: str  # decide | resolve | rename | regenerate | check
-    target: str  # the element id to act on
+    target: str  # the element id to act on, or view:requirements for a regenerate item
     reason: str  # one line
     location: str | None = None  # path:line of its source, relative to the repo root
 

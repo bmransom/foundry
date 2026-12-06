@@ -10,11 +10,11 @@ Feature: Generate the spec from the design model
     And requirements.md lists every story with its criteria, and every non-functional requirement
     And design.md carries the component and class diagrams the model implies
 
-  @AC-4.2
-  Scenario: The generated spec meets the spec format
-    Given the dog-food model for spec-studio
-    When its spec is generated
-    Then every functional criterion is EARS, design.md declares Public surface, Invariants, and Metrics, and the prose linter passes
+    @AC-4.2
+  Scenario: Generating reports banned filler in the text it generated
+    Given a criterion whose statement holds a phrase the prose linter bans
+    When the engineer runs foundry studio <feature> --generate
+    Then it names the file, the block, and the phrase, and exits 1
 
   @AC-4.3
   Scenario: Regenerating keeps the hand-written sections

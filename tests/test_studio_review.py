@@ -110,3 +110,31 @@ def test_two_processes_writing_comments_lose_nothing(tmp_path):
     procs = [subprocess.Popen([sys.executable, "-c", code, str(path.parent), who]) for who in ("engineer", "agent")]
     assert all(p.wait(timeout=60) == 0 for p in procs)
     assert len(load_comments(path.parent)[0].thread) == 50
+
+
+def test_an_unknown_actor_is_rejected_before_anything_is_written(tmp_path):
+    """Every review action appends its event; one that cannot must not persist either."""
+    from foundry.studio.events import EventLog
+    from foundry.studio.load import load_model
+    from foundry.studio.review import CommentError, load_comments, post_comment, resolve_comment
+    from studio_fixtures import write_model
+    path = write_model(tmp_path)
+    with pytest.raises(CommentError, match="actor 'bot'"):
+        post_comment(path.parent, load_model(path), "component:api", "hi", actor="bot")
+    assert load_comments(path.parent) == [] and EventLog(path.parent).read()[0] == []
+    post_comment(path.parent, load_model(path), "component:api", "hi")
+    with pytest.raises(CommentError, match="actor 'bot'"):
+        resolve_comment(path.parent, "c1", actor="bot")
+    assert load_comments(path.parent)[0].status == "open"
+
+
+def test_a_thread_records_who_opened_it(tmp_path):
+    """W3C Web Annotation's creator: the root's author decides who has the last word."""
+    from foundry.studio.load import load_model
+    from foundry.studio.review import load_comments, post_comment, reply, resolve_comment
+    from studio_fixtures import write_model
+    path = write_model(tmp_path)
+    post_comment(path.parent, load_model(path), "component:api", "a question from the agent", actor="agent")
+    reply(path.parent, "c1", "engineer", "an answer")
+    resolve_comment(path.parent, "c1")
+    assert load_comments(path.parent)[0].author == "agent", "replies and status changes keep the author"

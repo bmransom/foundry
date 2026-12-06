@@ -190,3 +190,4 @@ class Comment:
     status: str  # open | resolved
     created_at: str
     thread: tuple[Reply, ...] = ()
+    author: str = "engineer"  # who opened the thread (W3C Web Annotation's creator)

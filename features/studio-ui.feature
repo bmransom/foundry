@@ -67,11 +67,12 @@ Feature: The studio's page behaves like a design IDE
     Given the engineer's comment has no reply
     Then its thread is marked as waiting for the agent
     And the mark clears once the agent replies
+    And a thread the agent opened is not marked
 
   @AC-1.7
-  Scenario: Double-clicking a context group zooms to fit it
+  Scenario: Double-clicking a bounded-context group zooms to fit it
     Given the whole board fits the canvas
-    When the engineer double-clicks a context group's label
+    When the engineer double-clicks a bounded-context group's label
     Then the zoom changes to fit the group
 
   @AC-3.3
@@ -90,3 +91,9 @@ Feature: The studio's page behaves like a design IDE
   Scenario: Selecting an element offers a comment composer anchored to it
     When the engineer selects the renderer design card and presses Enter
     Then the composer is focused, and the posted comment targets component:renderer
+
+  @AC-1.8
+  Scenario: Reset returns a dragged design card to its laid-out place
+    Given the engineer dragged the renderer design card
+    When the engineer resets the layout
+    Then the design card is back where the layout put it

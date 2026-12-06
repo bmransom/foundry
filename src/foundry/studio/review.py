@@ -9,6 +9,7 @@ whose target stops resolving after a model change is orphaned — reported, neve
 
 from __future__ import annotations
 
+import dataclasses
 import fcntl
 import json
 import os
@@ -17,7 +18,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from foundry.studio.events import EventLog
+from foundry.studio.events import ACTORS, EventLog
 from foundry.studio.load import anchor_ids
 from foundry.studio.model import Comment, DesignModel, ModelError, Reply, TargetRef
 
@@ -49,6 +50,7 @@ def _from_json(raw: dict) -> Comment:
         status=raw["status"],
         created_at=raw["created_at"],
         thread=tuple(Reply(r["author"], r["body"], r["created_at"]) for r in raw.get("thread", [])),
+        author=raw.get("author", "engineer"),  # files written before threads recorded their opener
     )
 
 
@@ -59,6 +61,7 @@ def _to_json(c: Comment) -> dict:
         "body": c.body,
         "status": c.status,
         "created_at": c.created_at,
+        "author": c.author,
         "thread": [{"author": r.author, "body": r.body, "created_at": r.created_at} for r in c.thread],
     }
 
@@ -112,13 +115,14 @@ def post_comment(feature_dir: Path | str, model: DesignModel, target: TargetRef 
     """Open a thread on one model element; the target must be in `anchor_ids(model)`. `then`
     (event, detail) is a follow-up event logged in the same write (Choose's `decision.chosen`)."""
     target_id = str(target)
+    _check_actor(actor)
     if target_id not in anchor_ids(model):
         raise CommentError(f"'{target_id}' is not an element of the {model.feature} design model")
     text = _body(body)
     with _locked(feature_dir):
         comments = load_comments(feature_dir)
         next_id = f"c{max((_number(c.id) for c in comments), default=0) + 1}"
-        comment = Comment(next_id, TargetRef.parse(target_id), text, "open", _now())
+        comment = Comment(next_id, TargetRef.parse(target_id), text, "open", _now(), author=actor)
         _save(feature_dir, comments + [comment])
     _log(feature_dir, "comment.posted", actor, target_id, next_id, {"body": text}, then)
     return comment
@@ -131,7 +135,15 @@ def _log(feature_dir, event: str, actor: str, target: str, comment: str, detail,
     EventLog(feature_dir).append_all(events)
 
 
+def _check_actor(actor: str) -> None:
+    """Reject an unknown actor before anything is written: an action that cannot log its event
+    must not persist either."""
+    if actor not in ACTORS:
+        raise CommentError(f"actor '{actor}' not one of {', '.join(ACTORS)}")
+
+
 def _update(feature_dir: Path | str, comment_id: str, change, event: str, actor: str, detail=None, then=None) -> Comment:
+    _check_actor(actor)
     with _locked(feature_dir):
         comments = load_comments(feature_dir)
         for i, c in enumerate(comments):
@@ -149,12 +161,12 @@ def reply(feature_dir: Path | str, comment_id: str, author: str, body: str, then
     if author not in AUTHORS:
         raise CommentError(f"author '{author}' not one of {', '.join(AUTHORS)}")
     r = Reply(author, _body(body), _now())
-    return _update(feature_dir, comment_id, lambda c: Comment(
-        c.id, c.target, c.body, c.status, c.created_at, c.thread + (r,)), "comment.replied", author, {"body": r.body}, then)
+    return _update(feature_dir, comment_id, lambda c: dataclasses.replace(c, thread=c.thread + (r,)),
+                   "comment.replied", author, {"body": r.body}, then)
 
 
 def _with_status(status: str):
-    return lambda c: Comment(c.id, c.target, c.body, status, c.created_at, c.thread)
+    return lambda c: dataclasses.replace(c, status=status)
 
 
 def resolve_comment(feature_dir: Path | str, comment_id: str, actor: str = "engineer") -> Comment:

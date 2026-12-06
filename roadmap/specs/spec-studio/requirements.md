@@ -10,7 +10,7 @@ spec** (the requirement lists here, the diagrams in `design.md`) that an agent b
 from. It reviews both **functional and non-functional** requirements. Dog-fooded: its own
 design (`design-model.toml` beside this file) is the first thing it reviews.
 
-This supersedes the **Decision surface** prototype and its "gut-check game" (`foundry
+This supersedes the decision-surface prototype and its "gut-check game" (`foundry
 decide`); its stdlib server pattern carries forward, and T5 retires the rest.
 
 ## Persona and journey
@@ -43,11 +43,13 @@ Generated from `design-model.toml`: edit the model, then run
 - AC-1.4 WHEN the engineer double-clicks a design card, THE tool SHALL zoom to fit it with
   its neighbors.
 - AC-1.5 WHEN the engineer reopens the studio, THE tool SHALL show each dragged design
-  card where the engineer left it, until the engineer resets the layout.
+  card where the engineer left it.
 - AC-1.6 THE tool SHALL render a data-model view of the entities with their field names,
   derived from the design model.
-- AC-1.7 WHEN the engineer double-clicks a context group, THE tool SHALL zoom to fit the
-  group.
+- AC-1.7 WHEN the engineer double-clicks a bounded-context group, THE tool SHALL zoom to
+  fit the group.
+- AC-1.8 WHEN the engineer resets the layout, THE tool SHALL return every design card to
+  its laid-out place.
 
 ### US-2 Select and comment on any part
 - AC-2.1 WHEN the engineer selects a diagram element or a requirement, THE tool SHALL show
@@ -93,13 +95,13 @@ just what the feature touches.
 - AC-6.2 WHEN a feature model defines an element its base already has, THE tool SHALL
   reject the redefinition and point to a touch instead.
 - AC-6.3 WHERE the model is a feature delta, THE tool SHALL show a Focus scope of the
-  feature's changes, the elements that depend on them, and the elements they depend on
-  directly or declare they use, and hide the rest.
+  feature's changes, the elements that depend on them, the elements they depend on
+  directly, and the elements the feature declares it uses, and hide the rest.
 - AC-6.4 WHEN the engineer switches to the System scope, THE tool SHALL show the whole
   system model with the feature's elements marked by change.
 - AC-6.5 WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id
   outside the feature's focus set.
-- AC-6.6 WHERE a decision affects several elements, THE tool SHALL show it on every
+- AC-6.6 WHILE a decision affects several elements, THE tool SHALL show it on every
   affected design card.
 - AC-6.7 WHEN a decision names an affected element id that does not resolve, THE tool
   SHALL reject it.
@@ -113,9 +115,10 @@ just what the feature touches.
 
 ### US-7 Know what's left
 While building, the engineer needs everything still open in one place — decisions,
-comments, criteria nothing checks yet — and a fast way to step through it, in the studio
-and in the terminal. The **punch list** is that place: derived from the model, the
-comments, and the Scenarios, never maintained by hand.
+comments, names to spell out, out-of-date generated blocks, criteria nothing checks yet —
+and a fast way to step through it, in the studio and in the terminal. The **punch list**
+is that place: derived from the model, the comments, and the Scenarios, never maintained
+by hand.
 - AC-7.1 THE tool SHALL derive the feature's punch list from its open decisions, its open
   comments, its names to spell out, its out-of-date generated blocks, and the acceptance
   criteria no Scenario checks.
@@ -168,8 +171,8 @@ the agent listens to, and the engineer can see whether anyone is listening.
   append a selected event to the feature's event log.
 - AC-9.4 THE tool SHALL show whether an agent is listening, from the age of the agent's
   heartbeat.
-- AC-9.5 WHILE an open thread's last reply is the engineer's, THE tool SHALL mark the
-  thread as awaiting an answer.
+- AC-9.5 WHILE an open thread's last word — its root's, or its last reply's — is the
+  engineer's, THE tool SHALL mark the thread as awaiting an answer.
 - AC-9.6 WHEN the punch list's counts change, THE tool SHALL append a problems.changed
   event to the feature's event log.
 <!-- /generated:functional-requirements -->

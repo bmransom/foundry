@@ -178,7 +178,7 @@ def test_a_design_cards_badge_comes_from_its_decoration(tmp_path):
     from foundry.studio.tree import decorations
     from studio_delta_fixtures import write_delta
     model = load_model(write_delta(tmp_path))
-    words = {"A": "New", "M": "Modify", "U": "Uses", "I": "Impact"}
+    words = {"A": "Added", "M": "Modified", "U": "Uses", "I": "Impact"}  # the decoration words, one set of labels
     deco = decorations(model)
     for scope in ("system", "focus"):
         for n in layout(model, "architecture", scope=scope)["nodes"]:

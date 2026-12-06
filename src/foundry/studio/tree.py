@@ -118,7 +118,7 @@ def changes_tree(m: DesignModel) -> list[TreeItem]:
         ("added", "Added", lambda eid: deco.get(eid) == "A", lambda eid, ctx: ctx),
         ("modified", "Modified", lambda eid: deco.get(eid) == "M", lambda eid, ctx: note(eid)),
         ("uses", "Uses", lambda eid: fs.get(eid) == "use", lambda eid, ctx: note(eid)),
-        ("impact", "Impacted", lambda eid: deco.get(eid) == "I", lambda eid, ctx: via(eid)),
+        ("impact", "Impact", lambda eid: deco.get(eid) == "I", lambda eid, ctx: via(eid)),
     )
     out = []
     for key, label, member, describe in groups:

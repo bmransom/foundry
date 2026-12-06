@@ -328,3 +328,14 @@ def test_reset_puts_a_dragged_design_card_back(tmp_path, studio):
     s.page.click('[data-zoom="reset"]')
     expect(s.card("component:renderer")).to_have_attribute("transform", home)
     assert s.errors == []
+
+
+def test_a_thread_the_agent_opened_does_not_wait_for_the_agent(tmp_path, studio):
+    """AC-9.5: the last word is the root's when there is no reply."""
+    path = copy_sample(tmp_path)
+    post_comment(path.parent, load_model(path), "component:renderer", "should dot be optional?", actor="agent")
+    s = studio(tmp_path, "spec-studio")
+    s.page.click('.activity [data-act="comments"]')
+    expect(s.page.locator("#side-body .thread")).to_have_count(1)
+    expect(s.page.locator("#side-body .thread .waiting")).to_have_count(0)
+    assert s.errors == []

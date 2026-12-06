@@ -40,7 +40,7 @@ summary = "A feature's model is a delta on the repo's system model (`knowledge/a
 [[story]]
 id = "US-7"
 title = "Know what's left"
-summary = "While building, the engineer needs everything still open in one place — decisions, comments, criteria nothing checks yet — and a fast way to step through it, in the studio and in the terminal. The **punch list** is that place: derived from the model, the comments, and the Scenarios, never maintained by hand."
+summary = "While building, the engineer needs everything still open in one place — decisions, comments, names to spell out, out-of-date generated blocks, criteria nothing checks yet — and a fast way to step through it, in the studio and in the terminal. The **punch list** is that place: derived from the model, the comments, and the Scenarios, never maintained by hand."
 
 [[story]]
 id = "US-8"
@@ -80,7 +80,7 @@ statement = "WHEN the engineer double-clicks a design card, THE tool SHALL zoom 
 id = "AC-1.5"
 kind = "functional"
 story = "US-1"
-statement = "WHEN the engineer reopens the studio, THE tool SHALL show each dragged design card where the engineer left it, until the engineer resets the layout."
+statement = "WHEN the engineer reopens the studio, THE tool SHALL show each dragged design card where the engineer left it."
 
 [[requirement]]
 id = "AC-1.6"
@@ -92,7 +92,13 @@ statement = "THE tool SHALL render a data-model view of the entities with their 
 id = "AC-1.7"
 kind = "functional"
 story = "US-1"
-statement = "WHEN the engineer double-clicks a context group, THE tool SHALL zoom to fit the group."
+statement = "WHEN the engineer double-clicks a bounded-context group, THE tool SHALL zoom to fit the group."
+
+[[requirement]]
+id = "AC-1.8"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer resets the layout, THE tool SHALL return every design card to its laid-out place."
 
 [[requirement]]
 id = "AC-2.1"
@@ -198,7 +204,7 @@ statement = "WHEN a feature model defines an element its base already has, THE t
 id = "AC-6.3"
 kind = "functional"
 story = "US-6"
-statement = "WHERE the model is a feature delta, THE tool SHALL show a Focus scope of the feature's changes, the elements that depend on them, and the elements they depend on directly or declare they use, and hide the rest."
+statement = "WHERE the model is a feature delta, THE tool SHALL show a Focus scope of the feature's changes, the elements that depend on them, the elements they depend on directly, and the elements the feature declares it uses, and hide the rest."
 
 [[requirement]]
 id = "AC-6.4"
@@ -216,7 +222,7 @@ statement = "WHEN a requirement lists the element ids it touches, THE tool SHALL
 id = "AC-6.6"
 kind = "functional"
 story = "US-6"
-statement = "WHERE a decision affects several elements, THE tool SHALL show it on every affected design card."
+statement = "WHILE a decision affects several elements, THE tool SHALL show it on every affected design card."
 
 [[requirement]]
 id = "AC-6.7"
@@ -381,7 +387,7 @@ statement = "THE tool SHALL show whether an agent is listening, from the age of 
 id = "AC-9.5"
 kind = "functional"
 story = "US-9"
-statement = "WHILE an open thread's last reply is the engineer's, THE tool SHALL mark the thread as awaiting an answer."
+statement = "WHILE an open thread's last word — its root's, or its last reply's — is the engineer's, THE tool SHALL mark the thread as awaiting an answer."
 
 [[requirement]]
 id = "AC-9.6"
@@ -525,7 +531,7 @@ title = "Check the page with Playwright in CI"
 status = "accepted"
 affects = ["component:foundry-studio"]
 question = "How are the behaviors only a browser shows checked?"
-context = "Fourteen criteria (drag, palette, Inspector, decorations, folding, …) had no committed check; scripts lived outside the repo."
+context = "As of 2026-12-05, fourteen criteria (drag, palette, Inspector, decorations, folding, …) had no committed check; scripts lived outside the repo."
 recommended = "playwright-in-ci"
 chosen = "playwright-in-ci"
 [[decision.option]]
@@ -611,7 +617,7 @@ affects = ["component:system-model"]
 
 [[decision]]
 id = "decision-on-every-design-card"
-title = "A decision shows on every design design card it affects; selecting one copy selects all"
+title = "A decision shows on every design card it affects; selecting one copy selects all"
 status = "accepted"
 affects = ["component:renderer"]
 
@@ -719,6 +725,15 @@ label = "studio"
 [[touch.interaction]]
 to = "spec-generator"
 label = "studio --generate"
+[[touch.interaction]]
+to = "event-log"
+label = "studio --wait"
+[[touch.interaction]]
+to = "design-comments.json"
+label = "studio --reply"
+[[touch.interaction]]
+to = "punch-list"
+label = "studio --check"
 
 [[touch]]
 id = "component:engineer"
@@ -734,7 +749,7 @@ change = "use"
 note = "where the agent runs: reads comments, edits the model, folds deltas, runs --check"
 [[touch.interaction]]
 to = "design-comments.json"
-label = "reads + replies"
+label = "reads"
 [[touch.interaction]]
 to = "design-model.toml"
 label = "edits"
@@ -742,11 +757,8 @@ label = "edits"
 to = "system-model"
 label = "folds the delta in at merge"
 [[touch.interaction]]
-to = "punch-list"
-label = "--check --json"
-[[touch.interaction]]
-to = "event-log"
-label = "--wait (listens)"
+to = "cli"
+label = "foundry studio --wait, --reply, --check"
 
 [[touch]]
 id = "component:scenarios"
@@ -894,7 +906,7 @@ fields = [
   { name = "name", type = "str" },
   { name = "kind", type = "service | module | store | external" },
   { name = "summary", type = "str" },
-  { name = "interactions", type = "list[Interaction]" },
+  { name = "interactions", type = "list[Interaction]", optional = true },
   { name = "context", type = "str", optional = true },
 ]
 [[entity.relationship]]
@@ -923,8 +935,8 @@ summary = "a data-model node"
 fields = [
   { name = "name", type = "str" },
   { name = "summary", type = "str" },
-  { name = "fields", type = "list[Field]" },
-  { name = "relationships", type = "list[Relationship]" },
+  { name = "fields", type = "list[Field]", optional = true },
+  { name = "relationships", type = "list[Relationship]", optional = true },
   { name = "context", type = "str", optional = true },
 ]
 [[entity.relationship]]
@@ -943,7 +955,7 @@ summary = "one entity field, shown in the data-model view"
 fields = [
   { name = "name", type = "str" },
   { name = "type", type = "str" },
-  { name = "optional", type = "bool" },
+  { name = "optional", type = "bool", optional = true },
 ]
 
 [[entity]]
@@ -969,7 +981,7 @@ fields = [
   { name = "id", type = "str" },
   { name = "title", type = "str" },
   { name = "status", type = "open | accepted | superseded" },
-  { name = "affects", type = "list[element id]" },
+  { name = "affects", type = "list[element id]", optional = true },
   { name = "adr_ref", type = "str", optional = true },
   { name = "question", type = "str", optional = true },
   { name = "context", type = "str", optional = true },
@@ -1020,6 +1032,7 @@ fields = [
   { name = "status", type = "open | resolved" },
   { name = "thread", type = "list[Reply]" },
   { name = "created_at", type = "str" },
+  { name = "author", type = "engineer | agent" },
 ]
 [[entity.relationship]]
 to = "TargetRef"

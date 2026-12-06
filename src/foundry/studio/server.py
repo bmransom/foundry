@@ -105,8 +105,10 @@ class Studio:
         return path.read_text(encoding="utf-8") if path is not None and path.is_file() else None
 
     def _features_stamp(self) -> str:
-        """The Scenarios and the feature's spec files: they decide the punch list too."""
-        files = sorted((self.repo_root / "features").rglob("*.feature"))  # as punch.scenario_tags reads them + [self.dir / f for f in SPEC_FILES]
+        """The Scenarios (read as punch.scenario_tags reads them), the feature's spec files, and
+        the glossary: each decides part of the punch list or the Explorer."""
+        files = sorted((self.repo_root / "features").rglob("*.feature")) + [self.dir / f for f in SPEC_FILES]
+        files.append(self.repo_root / "knowledge" / "glossary.md")
         return str(hash(tuple((f.name, self._stamp(f)) for f in files)))
 
     def version(self) -> str:
@@ -192,7 +194,7 @@ class Studio:
 def _comment_json(c, orphaned: bool) -> dict:
     return {
         "id": c.id, "target": str(c.target), "body": c.body, "status": c.status,
-        "created_at": c.created_at, "orphaned": orphaned,
+        "created_at": c.created_at, "author": c.author, "orphaned": orphaned,
         "thread": [asdict(r) for r in c.thread],
     }
 

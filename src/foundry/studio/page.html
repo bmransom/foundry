@@ -209,8 +209,8 @@ body.no-panel .panel { border: 0; }
 .board.scoped .node.untiered, .board.scoped .edge.untiered { opacity: .28; }
 .badge rect { fill: var(--card); stroke-width: 1; }
 .badge text { font-size: 10.5px; font-weight: 600; }
-.badge.new rect { stroke: var(--added); } .badge.new text { fill: var(--added); }
-.badge.modify rect { stroke: var(--modified); } .badge.modify text { fill: var(--modified); }
+.badge.added rect { stroke: var(--added); } .badge.added text { fill: var(--added); }
+.badge.modified rect { stroke: var(--modified); } .badge.modified text { fill: var(--modified); }
 .badge.impact rect { stroke: var(--impact); stroke-dasharray: 3 2; } .badge.impact text { fill: var(--impact); }
 .badge.uses rect { stroke: var(--line-strong); } .badge.uses text { fill: var(--uses); }
 .board.far .badge { display: none; }
@@ -624,7 +624,7 @@ function markers() {
     m("m-crow", crow, "marker", 12), m("m-crow-on", crow, "marker on", 12));
 }
 const MARKER = { interaction: "arrow", "has-one": "arrow", "has-many": "crow", references: "vee", "depends-on": "vee" };
-const BADGE_TIP = { New: "This feature adds it", Modify: "This feature changes it", Uses: "This feature relies on it, unchanged",
+const BADGE_TIP = { Added: "This feature adds it", Modified: "This feature changes it", Uses: "This feature relies on it, unchanged",
   Impact: "Depends on something this feature changes: re-check it" };
 
 function headerOf(n, G) { return n.style === "entity" ? G.entity_header : G.header; }
@@ -1276,7 +1276,7 @@ function thread(c, showTarget) {
     setTimeout(() => box.focus(), 0);
   }
   const state = c.orphaned ? "orphaned" : c.status;
-  const lastAuthor = c.thread.length ? c.thread[c.thread.length - 1].author : "engineer";
+  const lastAuthor = c.thread.length ? c.thread[c.thread.length - 1].author : (c.author || "engineer");  // the root's opener
   const waiting = c.status === "open" && lastAuthor !== "agent";
   return el("div", { class: `thread ${c.status}${c.id === ui.focusComment ? " focus" : ""}` },
     el("div", { class: "th" }, el("i", { class: `dot ${state}`, title: state }),
@@ -1516,7 +1516,7 @@ function reveal(anchor) {
   if (anchor.startsWith("view:")) { showView(anchor.slice(5)); return; }
   const view = VIEW_OF[kindOf(anchor)];
   if (BOARDS.includes(view) && focusScope() && !placed(ui.boards[view], anchor)) {
-    setScope("system"); toast("Outside the feature's focus: showing the system view");
+    setScope("system"); toast("Outside the feature's focus: showing the System scope");
   }
   if (view) showView(view);
   select(anchor);
