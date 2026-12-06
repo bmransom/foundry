@@ -76,6 +76,8 @@ class EventLog:
             lines = self.path.read_text(encoding="utf-8").splitlines()
         except FileNotFoundError:
             return [], 0
+        if since > len(lines):  # the gitignored log was reset under a listener: start over
+            since = 0
         return [json.loads(x) for x in lines[since:] if x.strip()], len(lines)
 
     def size(self) -> int:

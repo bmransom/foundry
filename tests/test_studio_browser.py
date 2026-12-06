@@ -269,9 +269,17 @@ def test_double_clicking_a_context_group_zooms_to_fit_it(tmp_path, studio):
     s = studio(tmp_path, "spec-studio")
     s.page.keyboard.press("0")
     zoom_before = s.page.locator("#pct").inner_text()
-    label = s.page.locator("#view-architecture g.group text.group-label").first
+    state = s.state()
+    group = (state["focus_views"] if state["has_focus"] else state["views"])["architecture"]["groups"][0]  # the drawn scope
+    label = s.page.locator("#view-architecture g.group text.group-label", has_text=group["label"]).first
     label.dblclick()
     expect(s.page.locator("#pct")).not_to_have_text(zoom_before)
+    s.page.wait_for_timeout(400)
+    board = s.page.locator("#view-architecture svg").first.bounding_box()
+    for member in group["members"]:  # the clicked group, not another
+        box = s.box(member)
+        assert board["x"] <= box["x"] and box["x"] + box["width"] <= board["x"] + board["width"], member
+        assert board["y"] <= box["y"] and box["y"] + box["height"] <= board["y"] + board["height"], member
     assert s.errors == []
 
 
@@ -409,4 +417,25 @@ def test_the_explorer_shows_each_elements_open_comment_count(tmp_path, studio):
     s = studio(tmp_path, "spec-studio")
     s.page.evaluate('select("component:renderer")')
     expect(s.page.locator('#side-body .tr[data-anchor="component:renderer"] .tc')).to_have_text("1")
+    assert s.errors == []
+
+
+def test_a_location_without_a_line_opens_the_whole_file(tmp_path, studio):
+    """AC-7.11: a missing block's location is a bare path; it must not lose a character."""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    assert s.page.evaluate('locationOf("roadmap/specs/demo/design.md")') == ["roadmap/specs/demo/design.md", 1]
+    assert s.page.evaluate('locationOf("roadmap/specs/demo/design.md:7")') == ["roadmap/specs/demo/design.md", 7]
+    assert s.errors == []
+
+
+def test_the_page_redraws_when_the_model_changes(tmp_path, studio):
+    """AC-1.2, the page half: a component added to the model appears without a reload."""
+    from studio_fixtures import MINIMAL, write_model
+    path = write_model(tmp_path)
+    s = studio(tmp_path, "demo")
+    expect(s.card("component:cache")).to_have_count(0)
+    path.write_text(MINIMAL.replace('[[component]]\nname = "db"', '[[component]]\nname = "cache"\nkind = "store"\nsummary = "a cache"\n\n[[component]]\nname = "db"'), encoding="utf-8")
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
+    expect(s.card("component:cache")).to_have_count(1, timeout=8000)
     assert s.errors == []

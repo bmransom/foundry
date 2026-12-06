@@ -152,3 +152,26 @@ def test_events_appended_together_land_in_one_write(tmp_path):
     events = log.read()[0]
     assert [e["event"] for e in events] == ["comment.replied", "decision.chosen"]
     assert events[0]["occurred_at"] == events[1]["occurred_at"]
+
+
+def test_a_listener_past_the_end_of_a_reset_log_starts_over(tmp_path):
+    """The log is gitignored and may be deleted; an offset past its end restarts at 0."""
+    import shutil
+    feature_dir = tmp_path / "roadmap" / "specs" / "demo"
+    feature_dir.mkdir(parents=True)
+    log = EventLog(feature_dir)
+    for i in range(5):
+        log.append("selected", "engineer", target=f"component:c{i}")
+    shutil.rmtree(log.directory)
+    log.append("comment.posted", "engineer", comment="c1")
+    events, nxt = wait_for(feature_dir, since=5, timeout=2, poll=0.1)
+    assert [e["event"] for e in events] == ["comment.posted"] and nxt == 1
+
+
+def test_a_negative_since_is_refused(tmp_path, monkeypatch, capsys):
+    from foundry.cli import main
+    from studio_fixtures import write_model
+    write_model(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert main(["studio", "demo", "--wait", "--since", "-1", "--timeout", "1"]) == 2
+    assert "--since" in capsys.readouterr().out

@@ -578,7 +578,7 @@ function buildBoard(kind) {
     const p = saved[n.id];
     return [n.id, { ...n, x: p ? p[0] : n.x, y: p ? p[1] : n.y }];
   }));
-  b.rowOf = new Map();  // a decision can sit on several cards; every copy is one element
+  b.rowOf = new Map();  // a decision can sit on several design cards; every copy is one element
   for (const n of b.nodes.values()) n.rows.forEach((r, i) => {
     const at = b.rowOf.get(r.id) || [];
     at.push({ node: n, index: i });
@@ -667,7 +667,7 @@ function sizeCard(g, n, G) {
   }
 }
 
-// Once a board is visible, widen any card whose text overflows (fonts differ from the estimate).
+// Once a board is visible, widen any design card whose text overflows (fonts differ from the estimate).
 function measureBoard(b) {
   if (b.measured || !b.lay) return;
   const G = b.G;
@@ -691,7 +691,7 @@ function measureBoard(b) {
   b.measured = true;
 }
 
-// Overview (semantic zoom): below FAR a card shows only its name, sized to stay legible.
+// Overview (semantic zoom): below FAR a design card shows only its name, sized to stay legible.
 const FAR = 0.6;
 function setDetail(b) {
   const k = b.view.k, far = k < FAR;
@@ -1331,8 +1331,7 @@ function renderPanel() {
     for (const [it, i] of group) rows.push(el("div", { class: `prow${i === ui.punchAt ? " current" : ""}`, "data-punch": i, title: it.reason },
       el("span", { class: `sev ${kind}` }, sevIcon(kind)),
       el("span", { class: "msg" }, el("span", { class: "id" }, it.target.startsWith("view:") ? VIEW_LABEL[it.target.slice(5)] : it.target), it.reason),
-      it.location ? el("button", { class: "loc", title: "Go to source", onclick: e => { e.stopPropagation(); const j = it.location.lastIndexOf(":");
-        const p = it.location.slice(0, j), line = +it.location.slice(j + 1) || 1;
+      it.location ? el("button", { class: "loc", title: "Go to source", onclick: e => { e.stopPropagation(); const [p, line] = locationOf(it.location);
         if (p === s.files.model || p === s.files.base) openSource(p, line);
         else if (it.target.startsWith("view:")) location.href = editorLink(p, line);  // a spec file: open it in the editor
         else goToDefinition(it.target); } }, it.location) : null));
@@ -1562,6 +1561,12 @@ async function postComment() {
     await refresh();
   } catch (e) { toast(e.message); }
 }
+// "path:line" -> [path, line]; a bare path (a missing block) opens the whole file at line 1.
+function locationOf(loc) {
+  const m = /^(.*):(\d+)$/.exec(loc);
+  return m ? [m[1], +m[2]] : [loc, 1];
+}
+
 async function choose(decision, option) {
   try {
     await api(`/api/decisions/${encodeURIComponent(decision)}/choose`, { option });
@@ -1586,9 +1591,7 @@ async function act(id, action, body) {
 async function refresh() {
   if (Object.values(ui.boards).some(b => b.drag)) { ui.deferred = true; return; }
   const state = await api("/api/state");
-  const part = (v, i) => v.split(":")[i];  // model : comments : base : scenarios
-  const modelChanged = !ui.state || part(state.version, 0) !== part(ui.state.version, 0)
-    || part(state.version, 2) !== part(ui.state.version, 2) || state.error !== ui.state.error;
+  const modelChanged = !ui.state || state.views_key !== ui.state.views_key || state.error !== ui.state.error;  // the model or its base
   ui.state = state; ui.version = state.version;
   if (modelChanged) { ui.source.key = null; render(); if (ui.view === "source") { await loadSource(); renderSource(); } return; }
   renderSpec(); renderSide(); renderPanel(); renderInspector(); renderStatus(); markSelection();

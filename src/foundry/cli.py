@@ -302,6 +302,9 @@ def _studio_agent(args) -> int:
             print(f"foundry studio: {e}")
             return 1
         return 0
+    if args.since is not None and args.since < 0:
+        print(f"foundry studio: --since must be a line offset (0 or more), not {args.since}")
+        return 2
     events, nxt = wait_for(feature_dir, since=args.since, timeout=args.timeout)
     for e in events:
         print(json.dumps(e, ensure_ascii=False))

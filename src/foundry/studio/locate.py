@@ -15,8 +15,8 @@ from pathlib import Path
 
 from foundry.studio.model import DesignModel
 
-_KV = re.compile(r'^([A-Za-z_][\w-]*)\s*=\s*"([^"]*)"')
-_INLINE_NAME = re.compile(r'\{\s*name\s*=\s*"([^"]+)"')
+_KV = re.compile(r'''^([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')''')  # basic or literal string
+_INLINE_NAME = re.compile(r'''\{\s*name\s*=\s*(?:"([^"]+)"|'([^']+)')''')
 _ID_TABLES = {"story": "story", "requirement": "requirement", "decision": "decision"}
 
 
@@ -33,13 +33,13 @@ def _scan(text: str) -> dict[str, int]:
             continue
         if table == "entity" and (s.startswith("fields") or in_fields):
             in_fields = not s.endswith("]")
-            for name in _INLINE_NAME.findall(s):
+            for name in (a or b for a, b in _INLINE_NAME.findall(s)):
                 out.setdefault(f"field:{owner}.{name}", n)
             continue
         m = _KV.match(s)
         if not m:
             continue
-        key, value = m.groups()
+        key, value = m.group(1), m.group(2) if m.group(2) is not None else m.group(3)
         if table in ("component", "entity") and key == "name":
             owner = value
             out.setdefault(f"{table}:{value}", n)

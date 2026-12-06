@@ -301,3 +301,42 @@ def test_a_bad_since_is_a_400(tmp_path, studio):
     except urllib.error.HTTPError as e:
         status = e.code
     assert status == 400
+
+
+def test_a_literal_string_base_is_tracked_like_any_other(tmp_path, studio):
+    """TOML allows base = '...'; the source view, the version, and the views all follow it."""
+    from studio_delta_fixtures import DELTA, SYSTEM, write_delta
+    path = write_delta(tmp_path, DELTA.replace('base = "../../../knowledge/architecture/design-model.toml"',
+                                               "base = '../../../knowledge/architecture/design-model.toml'"))
+    base = studio(tmp_path, "demo")
+    assert _get(base + "/api/source?path=knowledge/architecture/design-model.toml")[0] == 200
+    system = tmp_path / "knowledge" / "architecture" / "design-model.toml"
+    v1 = json.loads(_get(base + "/api/version")[1])["version"]
+    system.write_text(SYSTEM + '\n[[component]]\nname = "cache"\nkind = "store"\nsummary = "a cache"\n', encoding="utf-8")
+    os.utime(system, ns=(system.stat().st_atime_ns, system.stat().st_mtime_ns + 1_000_000))
+    assert json.loads(_get(base + "/api/version")[1])["version"] != v1
+    nodes = {n["id"] for n in json.loads(_get(base + "/api/state")[1])["views"]["architecture"]["nodes"]}
+    assert "component:cache" in nodes
+
+
+def _raw(url, method="GET", body=None, headers=None):
+    req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers)
+
+
+def test_the_server_answers_only_localhost_json_and_cannot_be_framed(tmp_path, studio):
+    """A foreign Host is refused (DNS rebinding), a non-JSON POST too (no simple-form CSRF), and
+    no other site may frame the page (clickjacking Resolve or Choose)."""
+    write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    assert _raw(base + "/api/state", headers={"Host": "evil.example"})[0] == 403
+    assert _raw(base + "/api/comments", "POST", b'{"target": "component:api", "body": "x"}',
+                {"Host": "evil.example", "Content-Type": "application/json"})[0] == 403
+    assert _raw(base + "/api/comments", "POST", b"target=component:api", {"Content-Type": "text/plain"})[0] == 415
+    status, headers = _raw(base + "/")
+    assert status == 200 and headers.get("X-Frame-Options") == "DENY"
+    assert "frame-ancestors 'none'" in headers.get("Content-Security-Policy", "")

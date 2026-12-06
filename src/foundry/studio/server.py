@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import threading
+import tomllib
 from urllib.parse import parse_qs, urlsplit, unquote
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,7 +43,6 @@ _PAGE = Path(__file__).with_name("page.html")
 _ACTION = re.compile(r"^/api/comments/(c\d+)/(resolve|reopen|reply)$")
 _CHOOSE = re.compile(r"^/api/decisions/([^/]+)/choose$")
 _LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
-_BASE = re.compile(r'^base\s*=\s*"([^"]+)"', re.M)
 
 
 def page() -> str:
@@ -76,12 +76,13 @@ class Studio:
             return "0"
 
     def _base_path(self) -> Path | None:
-        """The system model this feature is a delta on, read cheaply off the model's `base`."""
+        """The system model this feature is a delta on, from the model's `base` (any TOML string
+        spelling); None when the model has none or does not parse."""
         try:
-            m = _BASE.search(self.model_path.read_text(encoding="utf-8"))
-        except OSError:
+            base = tomllib.loads(self.model_path.read_text(encoding="utf-8")).get("base")
+        except (OSError, tomllib.TOMLDecodeError):
             return None
-        return Path(os.path.normpath(self.dir / m.group(1))) if m else None
+        return Path(os.path.normpath(self.dir / base)) if isinstance(base, str) and base else None
 
     def _rel(self, path: Path) -> str:
         return Path(os.path.relpath(path, self.repo_root)).as_posix()
@@ -156,7 +157,7 @@ class Studio:
         orphaned = orphaned_ids(comments, model)
         self._log_model(None)
         out.update(
-            title=model.title, summary=model.summary, views=views["system"],
+            title=model.title, summary=model.summary, views=views["system"], views_key=self._views_key,
             focus_views=views["focus"], has_focus=model.system is not None,
             punch=[asdict(i) for i in punch_list(model, self.model_path, self.repo_root)],
             evidence=(ev := evidence(model, self.repo_root)),
@@ -209,6 +210,8 @@ def make_server(repo_root: Path | str, feature: str, host: str = "127.0.0.1", po
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame-Options", "DENY")  # no other site may frame Resolve or Choose
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(data)
 

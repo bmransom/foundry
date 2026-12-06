@@ -43,3 +43,16 @@ def test_impact_carries_the_path_to_the_change(tmp_path):
     assert paths["component:cli"] == ["component:cli", "component:core"]
     assert paths["component:user"] == ["component:user", "component:cli", "component:core"]
     assert "component:store" not in paths, "context is not impact"
+
+
+def test_every_toml_string_spelling_is_located(tmp_path):
+    """id="d1" and name = 'api' are valid TOML; locations must not depend on the spelling."""
+    from foundry.studio.punch import punch_list
+    from studio_fixtures import MINIMAL, write_model
+    text = MINIMAL.replace('id = "d1"', 'id="d1"').replace('name = "api"', "name = 'api'")
+    path = write_model(tmp_path, text)
+    model = load_model(path)
+    defs = definitions(model, path, tmp_path)
+    assert defs["component:api"].endswith(":" + str(text.splitlines().index("name = 'api'") + 1))
+    decide = next(i for i in punch_list(model, path, tmp_path) if i.kind == "decide")
+    assert decide.location == defs["decision:d1"]

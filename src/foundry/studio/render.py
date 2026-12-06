@@ -123,7 +123,7 @@ def _edges(m: DesignModel, kind: str) -> list[dict]:
 
 
 def to_dot(m: DesignModel, kind: str) -> str:
-    """The layout graph for one view: a fixed-size box per card, labelled edges, and one
+    """The layout graph for one view: a fixed-size box per design card, labelled edges, and one
     cluster per bounded context."""
     return _dot(kind, _cards(m, kind), _edges(m, kind))
 
@@ -182,7 +182,7 @@ def run_dot(dot: str, fmt: str = "json0") -> str:
 
 def layout(m: DesignModel, kind: str, scope: str = "system") -> dict:
     """One view, laid out: design cards (center x/y, w/h, title, rows, tier), edges, and context
-    groups; px with y growing downward. `scope="focus"` keeps only a feature's tiered cards
+    groups; px with y growing downward. `scope="focus"` keeps only a feature's tiered design cards
     (change, impact, context) and lays out just those; without a base it equals "system"."""
     if scope not in ("system", "focus"):
         raise ValueError(f"unknown scope '{scope}' (system | focus)")
@@ -211,7 +211,7 @@ def layout(m: DesignModel, kind: str, scope: str = "system") -> dict:
 
 
 def layout_anchor_ids(lay: dict) -> set[str]:
-    """Every element id the drawn view can be clicked on: cards, their rows, edges."""
+    """Every element id the drawn view can be clicked on: design cards, their rows, edges."""
     ids = {n["id"] for n in lay["nodes"]} | {e["id"] for e in lay["edges"]}
     return ids | {r["id"] for n in lay["nodes"] for r in n["rows"]}
 

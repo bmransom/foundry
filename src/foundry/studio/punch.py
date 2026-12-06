@@ -64,22 +64,6 @@ def scenario_tags(features_dir: Path, repo_root: Path) -> dict[str, str]:
     return out
 
 
-def _table_line(path: Path, table: str, key_line: str) -> int | None:
-    """The line of `key_line` inside a `[[table]]`, 1-based."""
-    current = None
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return None
-    for n, line in enumerate(lines, 1):
-        s = line.strip()
-        if s.startswith("[["):
-            current = s
-        elif current == f"[[{table}]]" and s == key_line:
-            return n
-    return None
-
-
 def _line_matching(path: Path, pattern: str) -> int | None:
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -97,11 +81,11 @@ def punch_list(model: DesignModel, model_path: Path | str, repo_root: Path | str
     model_path, repo_root = Path(model_path), Path(repo_root)
     feature_dir = model_path.parent
     base_decisions = {d.id for d in model.system.decisions} if model.system else set()
+    defs = definitions(model, model_path, repo_root)  # one scanner for every model location
     items: list[PunchItem] = []
     for d in model.decisions:
         if d.id not in base_decisions and d.status == "open":
-            line = _table_line(model_path, "decision", f'id = "{d.id}"')
-            items.append(PunchItem("decide", f"decision:{d.id}", d.question or d.title, _loc(model_path, line, repo_root)))
+            items.append(PunchItem("decide", f"decision:{d.id}", d.question or d.title, defs.get(f"decision:{d.id}")))
     comments = load_comments(feature_dir)
     orphaned = orphaned_ids(comments, model)
     cpath = comments_path(feature_dir)
@@ -124,8 +108,7 @@ def punch_list(model: DesignModel, model_path: Path | str, repo_root: Path | str
     req_md = feature_dir / "requirements.md"
     for r in unchecked:
         line = _line_matching(req_md, rf"^- {re.escape(r.id)}\b")
-        where = _loc(req_md, line, repo_root) if line else _loc(
-            model_path, _table_line(model_path, "requirement", f'id = "{r.id}"'), repo_root)
+        where = _loc(req_md, line, repo_root) if line else defs.get(f"requirement:{r.id}")
         items.append(PunchItem("check", f"requirement:{r.id}", f"no Scenario checks {r.id}: {r.statement}", where))
     return items
 

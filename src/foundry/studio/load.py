@@ -212,7 +212,7 @@ def load_model(path: Path | str, *, _as_base: bool = False) -> DesignModel:
         if eid in seen:
             problems.add("model", f"element id '{eid}' collides")
         seen.add(eid)
-    if model.feature and model.feature != path.parent.name:
+    if model.feature != path.parent.name:
         problems.add("model", f"feature '{model.feature}' differs from its directory '{path.parent.name}'")
     _check_ownership(model, problems)
     if model.system is not None:
