@@ -5,7 +5,8 @@
 Waves run in order; the tasks within a wave are independent, and each wave builds on the
 last. T4f's Playwright check, written in Wave 12, became the browser half of the gates of
 T3c, T3d, T3f, T3h, and T3k, which shipped earlier with manual browser runs. Each code
-task is TDD (its test lands red first); T0, T3a, and T5 author content, and T6 reviews.
+task is TDD (its test lands red first); T0, T3a, and T5 author content, T6 reviews,
+T8 runs a command, and T9 adds checks to built behavior.
 Every task names its gate. New code lives in `src/foundry/studio/`; it reuses the
 prototype's server pattern, and T5 retires the rest. "design.md Public surface" below
 means its structs, Interfaces, and Wire formats.
@@ -96,7 +97,7 @@ means its structs, Interfaces, and Wire formats.
   Changes, Comments); tabs with breadcrumbs; the Inspector; a bottom panel (Problems,
   Impact; T3h adds Activity); a status bar; the command palette (Cmd+K); go to definition
   (F12) with the model source. *Gate: the Playwright check (T4f) covers the regions, the
-  palette, the Inspector, the editor link, and folding the side bar; pytest covers go to
+  palette, the Inspector, the editor link, and hiding the side bar; pytest covers go to
   definition (`test_studio_locate.py`).*
 
 Moved out: T3i, `foundry studio <feature> --agent` (answer each new comment through a
@@ -152,24 +153,40 @@ card.
   `foundry gate`; `grep -r foundry.decision src tests` finds nothing; each vocabulary
   row's term has a glossary row.*
 
-## Wave 16 — the fold (US-10)
-- **T7** `Fold`, `fold_log`, `system_model`, and `checksum`; `load_model` takes its base
-  from `system_model`; `foundry studio <feature> --fold`; the served version covers the
-  fold log and the folded models; the status bar shows a folded feature's date. *Gate:
-  pytest — after feature A folds, feature B can touch A's component and redefining it
-  fails; A still loads, its focus set still marks its elements `new`, and its generated
-  blocks do not drift; a changed element in A fails the load, naming A and its date, while
-  a prose edit does not; folding twice, without a base, or with a broken model changes
-  nothing; Playwright shows the fold date.*
-- **T9** Checks for the criteria the final spec review found unwritten: Playwright for the
-  Changes view (AC-8.8) and the Activity panel (AC-9.8); pytest for `--schema` (AC-4.7),
-  `dot`'s install command (AC-1.10), and `--wait` returning on a comment (AC-9.7); each
-  with a tagged Scenario. *Gate: each test fails when its behavior is removed.*
+## Wave 16 — the fold (US-10); the unchecked criteria
+- **T7** The fold: `Fold`, `fold_log`, `system_model`, `structure`, `checksum`, and
+  `fold`; `load_model(path, system=None)` derives its base; `foundry studio <feature>
+  --fold` (re-records only the last fold); `definitions`, `/api/source`, and `files` cover
+  the snapshot and the folded models; the version, the view cache, and `model.reloaded`
+  cover the fold inputs; `/api/state` carries `fold`, which the status bar shows; the gate
+  prints a `ModelError` whole, and fails when a Done roadmap card's feature is missing
+  from the fold log. *Gate: pytest — after feature A folds, feature B can touch A's
+  component and redefining it fails; A still loads, its focus set still marks its elements
+  `new`, and its generated blocks do not drift; a lone folded A fails when an element is
+  renamed, its kind changes, or the snapshot's structure changes, naming A and its date,
+  while a prose edit passes; folds apply in order; folding without a base, with a broken
+  model, or a fold that is not the last changes nothing, and refolding the last re-records
+  it; a missing folded feature names its fold; F12 on a folded element opens its feature's
+  file; 50 synthetic folds load in < 1 s; Playwright shows the fold date; Scenarios tagged
+  AC-10.1–10.7 and 10.11.*
+- **T9** Checks for criteria the spec review found unchecked: Playwright for the Changes
+  view (AC-8.8) and the Activity panel (AC-9.8); a CLI test for `--schema` (AC-4.7);
+  tagged Scenarios for the existing tests of `dot`'s install command (AC-1.10) and
+  `--wait` (AC-9.7); and the loader rejecting a duplicate touch id. *Gate: each new test
+  fails when its behavior is removed.*
 
-## Wave 17 — dog-food the fold
-- **T8** Fold spec-studio in its own merging PR: `foundry studio spec-studio --fold`.
-  *Gate: `foundry gate`; spec-studio's generated blocks are unchanged; the system model
-  now holds spec-studio's components.*
+## Wave 17 — remove touches (US-10)
+- **T7b** `change = "remove"` on a component or an entity: the feature's views mark it `D`
+  (Removed in Changes, red in the generated diagram), its dependents are impact, and the
+  fold step drops it with every edge to or from it and from decisions' `affects`. *Gate:
+  pytest — a remove touch shows `D` and impacts its dependents; after the fold a later
+  feature no longer sees it or its edges, and touching it fails; a remove touch on a field
+  is rejected; Scenarios tagged AC-10.8–10.10.*
 
 ## Wave 18 — review
 - **T6** A fresh-context `code-review`; apply its findings. *Gate: `CODE_REVIEW: PASS`.*
+
+## Wave 19 — dog-food the fold
+- **T8** Fold spec-studio as its merging PR's last commit: `foundry studio spec-studio
+  --fold`. *Gate: `foundry gate`; spec-studio's generated blocks are unchanged; a test
+  shows `system_model` holds `component:punch-list`.*

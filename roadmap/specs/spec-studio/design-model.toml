@@ -40,7 +40,7 @@ summary = "Performance, reliability, and the other qualities shape a design as m
 [[story]]
 id = "US-6"
 title = "Focus on a feature"
-summary = "A feature's model is a delta on the repo's system model (`knowledge/architecture/design-model.toml`), linked by element id, so the studio can show just what the feature touches."
+summary = "A feature's model is a delta on the repo's system model (its snapshot `knowledge/architecture/design-model.toml` plus the fold log), linked by element id, so the studio can show just what the feature touches."
 
 [[story]]
 id = "US-7"
@@ -168,7 +168,7 @@ statement = "THE tool SHALL show an Explorer in the side bar listing the stories
 id = "AC-3.3"
 kind = "functional"
 story = "US-3"
-statement = "WHEN the engineer presses Cmd+B, THE tool SHALL fold the side bar away."
+statement = "WHEN the engineer presses Cmd+B, THE tool SHALL hide the side bar."
 
 [[requirement]]
 id = "AC-4.1"
@@ -472,7 +472,7 @@ touches = ["component:foundry-studio", "component:event-log"]
 id = "AC-10.1"
 kind = "functional"
 story = "US-10"
-statement = "WHEN the engineer folds a feature, THE tool SHALL append the feature, the date, and a checksum of its elements to the fold log."
+statement = "WHEN the engineer folds a feature, THE tool SHALL append the feature, the date, a checksum of the feature's structure, and a checksum of the system model it was checked against to the fold log."
 touches = ["component:cli", "component:fold-log"]
 
 [[requirement]]
@@ -480,35 +480,69 @@ id = "AC-10.2"
 kind = "functional"
 story = "US-10"
 statement = "THE tool SHALL derive the system model from its snapshot and every folded feature's delta, in fold order."
-touches = ["component:system-model", "component:fold-log"]
+touches = ["component:system-snapshot", "component:fold-log"]
 
 [[requirement]]
 id = "AC-10.3"
 kind = "functional"
 story = "US-10"
-statement = "WHERE a feature is folded, THE tool SHALL check its model against the system model as it stood before its fold."
+statement = "WHILE a feature is folded, THE tool SHALL check its model against the system model as it stood before its fold."
 touches = ["component:fold-log"]
 
 [[requirement]]
 id = "AC-10.4"
 kind = "functional"
 story = "US-10"
-statement = "IF a folded feature's elements no longer match its fold's checksum, THEN THE tool SHALL reject the model, naming the feature and its fold date."
+statement = "IF a folded feature's structure, or the structure of the system model before its fold, no longer matches its fold's checksums, THEN THE tool SHALL reject the model, naming the feature and its fold date."
 touches = ["component:fold-log"]
 
 [[requirement]]
 id = "AC-10.5"
 kind = "functional"
 story = "US-10"
-statement = "IF the engineer folds a feature that is already folded, has no base, or does not load, THEN THE tool SHALL refuse and change nothing."
+statement = "IF the engineer folds a feature that has no base, does not load, or is folded but not the last fold, THEN THE tool SHALL refuse and change nothing."
 touches = ["component:cli"]
 
 [[requirement]]
 id = "AC-10.6"
 kind = "functional"
 story = "US-10"
-statement = "WHERE a feature is folded, THE tool SHALL show its fold date in the status bar."
+statement = "WHILE a feature is folded, THE tool SHALL show its fold date in the status bar."
 touches = ["component:foundry-studio"]
+
+[[requirement]]
+id = "AC-10.7"
+kind = "functional"
+story = "US-10"
+statement = "WHEN the engineer folds the feature that is the last fold, THE tool SHALL re-record its entry."
+touches = ["component:cli", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.8"
+kind = "functional"
+story = "US-10"
+statement = "WHERE a feature touches a component or an entity with change remove, THE tool SHALL show it as removed in the feature's views."
+touches = ["component:foundry-studio"]
+
+[[requirement]]
+id = "AC-10.9"
+kind = "functional"
+story = "US-10"
+statement = "WHEN a feature that removes an element is folded, THE tool SHALL drop the element and every edge to or from it from the system model."
+touches = ["component:fold-log"]
+
+[[requirement]]
+id = "AC-10.10"
+kind = "functional"
+story = "US-10"
+statement = "IF a touch with change remove names anything but a component or an entity, THEN THE tool SHALL reject the model, naming the touch."
+
+[[requirement]]
+id = "AC-10.11"
+kind = "functional"
+story = "US-10"
+statement = "IF a roadmap card is Done but its feature is missing from the fold log, THEN THE gate SHALL fail, naming the card."
+touches = ["component:gate-suite", "component:fold-log"]
 
 [[requirement]]
 id = "NFR-1"
@@ -591,11 +625,11 @@ name = "design-model.toml"
 kind = "store"
 summary = "the feature's design model: its delta on the system model, the single source for its spec"
 [[component.interaction]]
-to = "system-model"
+to = "system-snapshot"
 label = "base"
 
 [[component]]
-name = "system-model"
+name = "system-snapshot"
 kind = "store"
 summary = "knowledge/architecture/design-model.toml: the snapshot, the system model before any fold in the fold log"
 
@@ -654,7 +688,7 @@ title = "Check the page with Playwright in CI"
 status = "accepted"
 affects = ["component:foundry-studio"]
 question = "How are the behaviors only a browser shows checked?"
-context = "As of 2026-12-05, the criteria only a browser shows (drag, palette, Inspector, decorations, folding, …) had no committed check; scripts lived outside the repo."
+context = "As of 2026-12-05, the criteria only a browser shows (drag, palette, Inspector, decorations, hiding the side bar, …) had no committed check; scripts lived outside the repo."
 recommended = "playwright-in-ci"
 chosen = "playwright-in-ci"
 [[decision.option]]
@@ -716,9 +750,9 @@ affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "system-model-location"
-title = "The system model lives at knowledge/architecture/design-model.toml"
+title = "The system model's snapshot lives at knowledge/architecture/design-model.toml"
 status = "accepted"
-affects = ["component:system-model"]
+affects = ["component:system-snapshot"]
 
 [[decision]]
 id = "existing-element-edits"
@@ -730,7 +764,7 @@ affects = ["component:design-model.toml"]
 id = "fold-at-merge"
 title = "Fold a merged feature by appending it to the fold log; the system model is the snapshot plus every fold, in order"
 status = "accepted"
-affects = ["component:system-model", "component:fold-log"]
+affects = ["component:system-snapshot", "component:fold-log"]
 question = "When a feature merges, how does the system model learn what it added, and how does the feature's own model stay loadable?"
 context = "Copying a merged feature's elements into the system model makes the feature redefine elements its base now holds: the loader rejects it and the gate goes red, though nothing is wrong."
 recommended = "fold-log"
@@ -738,7 +772,7 @@ chosen = "fold-log"
 [[decision.option]]
 name = "fold-log"
 summary = "The merging PR appends the feature, its date, and a checksum to an ordered fold log; the system model is derived from the snapshot plus every fold; a folded feature is checked against the system before its fold."
-tradeoffs = "Loading a feature reads every folded model before it; squashing old folds is a later concern."
+tradeoffs = "Loading a feature reads every folded model before it; the snapshot's structure freezes once the first fold exists; squashing waits until loading slows (the fold metric)."
 [[decision.option]]
 name = "defer-to-a-card"
 summary = "Fold nothing in this roadmap card; design the mechanism in a follow-up roadmap card."
@@ -750,9 +784,9 @@ tradeoffs = "After the fold the feature's elements read as pre-existing: its dec
 
 [[decision]]
 id = "rename-policy"
-title = "Ids are names; a rename breaks feature links loudly, fixed in the same PR (no aliases)"
+title = "Ids are names; a rename breaks feature links loudly, fixed in the same PR (no aliases); a folded element is renamed by a feature that removes it and adds the new name"
 status = "accepted"
-affects = ["component:system-model"]
+affects = ["component:system-snapshot"]
 
 [[decision]]
 id = "decision-on-every-design-card"
@@ -931,7 +965,7 @@ fields = [
   { name = "decisions", type = "list[Decision]" },
   { name = "base", type = "str", optional = true },
   { name = "touches", type = "list[Touch]" },
-  { name = "system", type = "DesignModel (derived: the loaded base)", optional = true },
+  { name = "system", type = "DesignModel (derived: the system model as system_model derives it)", optional = true },
 ]
 [[entity.relationship]]
 to = "Story"
@@ -1004,7 +1038,7 @@ context = "Design model"
 summary = "an existing system element a feature modifies or uses, by element id"
 fields = [
   { name = "id", type = "str" },
-  { name = "change", type = "modify | use" },
+  { name = "change", type = "modify | use | remove" },
   { name = "note", type = "str", optional = true },
   { name = "interactions", type = "list[Interaction]", optional = true },
 ]
@@ -1161,8 +1195,9 @@ context = "Design model"
 summary = "one entry of the fold log: a merged feature whose delta the system model now includes"
 fields = [
   { name = "feature", type = "str (a roadmap/specs/ directory name)" },
-  { name = "folded_on", type = "ISO-8601 date" },
-  { name = "checksum", type = "sha256:<hex> of the element ids the feature defines" },
+  { name = "folded_on", type = "TOML local date (UTC)" },
+  { name = "checksum", type = "sha256:<hex> of the feature's structure" },
+  { name = "parent", type = "sha256:<hex> of the system model's structure before the fold" },
 ]
 
 [[entity]]

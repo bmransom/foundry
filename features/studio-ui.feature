@@ -76,9 +76,9 @@ Feature: The studio's page behaves like a design IDE
     Then the zoom changes to fit the group
 
   @AC-3.3
-  Scenario: Cmd+B folds the side bar away
+  Scenario: Cmd+B hides the side bar
     When the engineer presses Cmd+B
-    Then the side bar folds away, and Cmd+B brings it back
+    Then the side bar hides, and Cmd+B brings it back
 
   @AC-6.4
   Scenario: The scope toggle switches between Focus and System

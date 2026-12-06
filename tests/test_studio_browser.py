@@ -250,7 +250,7 @@ def test_a_thread_awaiting_the_agent_is_marked_until_the_agent_replies(tmp_path,
     assert s.errors == []
 
 
-def test_cmd_b_folds_the_side_bar_away(tmp_path, studio):
+def test_cmd_b_hides_the_side_bar(tmp_path, studio):
     """AC-3.3"""
     copy_sample(tmp_path)
     s = studio(tmp_path, "spec-studio")

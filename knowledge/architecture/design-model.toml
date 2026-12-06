@@ -1,7 +1,8 @@
 #:schema ../../src/foundry/studio/design-model.schema.json
-# foundry's system model: its current architecture and data model, kept current (evergreen).
-# A feature's design model is a delta on this file (`base`), linked by element id; when the
-# feature's card merges, its delta folds in here (spec-studio US-6).
+# The snapshot of foundry's system model: its architecture and data model before any fold.
+# The system model is this file plus every fold in folds.toml, in order (spec-studio US-10).
+# A feature's design model is a delta on it (`base`), linked by element id. Once the fold log
+# has a fold, this file's structure is frozen: change the system through a feature and a fold.
 
 feature = "architecture"
 title = "foundry"

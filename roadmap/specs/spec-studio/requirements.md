@@ -78,7 +78,7 @@ themselves when they need it.
   view.
 - AC-3.2 THE tool SHALL show an Explorer in the side bar listing the stories with their
   requirements, the components, the entities with their fields, and the decisions.
-- AC-3.3 WHEN the engineer presses Cmd+B, THE tool SHALL fold the side bar away.
+- AC-3.3 WHEN the engineer presses Cmd+B, THE tool SHALL hide the side bar.
 
 ### US-4 Align, then generate the spec
 Once the design is agreed, the spec should say the same thing, without anyone retyping it.
@@ -106,9 +106,9 @@ so they get the same review.
   the comment as it does for a functional one.
 
 ### US-6 Focus on a feature
-A feature's model is a delta on the repo's system model
-(`knowledge/architecture/design-model.toml`), linked by element id, so the studio can show
-just what the feature touches.
+A feature's model is a delta on the repo's system model (its snapshot
+`knowledge/architecture/design-model.toml` plus the fold log), linked by element id, so
+the studio can show just what the feature touches.
 - AC-6.1 IF a feature model touches an element id its base does not have, THEN THE tool
   SHALL reject the model, naming the id.
 - AC-6.2 IF a feature model defines an element its base already has, THEN THE tool SHALL
@@ -207,16 +207,28 @@ the agent listens to, and the engineer can see whether anyone is listening.
 When a feature merges, the system should learn what it added without anyone copying
 elements by hand, and the feature's own model should keep saying what it added.
 - AC-10.1 WHEN the engineer folds a feature, THE tool SHALL append the feature, the date,
-  and a checksum of its elements to the fold log.
+  a checksum of the feature's structure, and a checksum of the system model it was checked
+  against to the fold log.
 - AC-10.2 THE tool SHALL derive the system model from its snapshot and every folded
   feature's delta, in fold order.
-- AC-10.3 WHERE a feature is folded, THE tool SHALL check its model against the system
+- AC-10.3 WHILE a feature is folded, THE tool SHALL check its model against the system
   model as it stood before its fold.
-- AC-10.4 IF a folded feature's elements no longer match its fold's checksum, THEN THE
-  tool SHALL reject the model, naming the feature and its fold date.
-- AC-10.5 IF the engineer folds a feature that is already folded, has no base, or does not
-  load, THEN THE tool SHALL refuse and change nothing.
-- AC-10.6 WHERE a feature is folded, THE tool SHALL show its fold date in the status bar.
+- AC-10.4 IF a folded feature's structure, or the structure of the system model before its
+  fold, no longer matches its fold's checksums, THEN THE tool SHALL reject the model,
+  naming the feature and its fold date.
+- AC-10.5 IF the engineer folds a feature that has no base, does not load, or is folded
+  but not the last fold, THEN THE tool SHALL refuse and change nothing.
+- AC-10.6 WHILE a feature is folded, THE tool SHALL show its fold date in the status bar.
+- AC-10.7 WHEN the engineer folds the feature that is the last fold, THE tool SHALL
+  re-record its entry.
+- AC-10.8 WHERE a feature touches a component or an entity with change remove, THE tool
+  SHALL show it as removed in the feature's views.
+- AC-10.9 WHEN a feature that removes an element is folded, THE tool SHALL drop the
+  element and every edge to or from it from the system model.
+- AC-10.10 IF a touch with change remove names anything but a component or an entity, THEN
+  THE tool SHALL reject the model, naming the touch.
+- AC-10.11 IF a roadmap card is Done but its feature is missing from the fold log, THEN
+  THE gate SHALL fail, naming the card.
 <!-- /generated:functional-requirements -->
 
 ## Non-functional requirements
@@ -242,6 +254,6 @@ elements by hand, and the feature's own model should keep saying what it added.
 Real-time multi-user collaboration; anchoring to diagram regions (clusters) or prose
 sections; persisting ADRs from the UI; editing the model from the UI; auto-layout beyond
 Graphviz; rendering a live codebase's actual architecture (the conformance problem: the
-`design-conformance` roadmap card). Squashing old folds into the system snapshot waits
-until the fold log grows long. The first build reviews the *design*, not the running
-system.
+`design-conformance` roadmap card). Squashing old folds into the snapshot waits until
+loading a feature passes 1 s (the fold metric). The first build reviews the *design*, not
+the running system.
