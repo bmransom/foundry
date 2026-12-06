@@ -4,6 +4,12 @@
 
 Changes to the knowledge base, newest first. A reserved OKF file — no frontmatter.
 
+## 2026-12-05
+
+- **New** spec-studio's vocabulary joins the glossary: **spec-studio**, **Design model**, **System model**, **Feature delta**, **Touch**, **Element id**, **Design card**, **Scope**, **Focus set**, **Focus tier**, **depends-on**, **Explorer**, **Inspector**, **Workbench**, **Orphaned comment**, **Agent**, **Event log**, **Listening**, **Punch list**, **Name check**, **Generated block**, **SpecBundle**, **VocabularyFlag**, and **Decision** (design model), each with its prior art (`roadmap/specs/spec-studio/`).
+- **Update** **Open decision** now means a design-model decision with status `open`, settled with **Choose** in spec-studio; **Card** is the *roadmap card* where a **Design card** is in play; **Participant**'s debt entry narrows to "agent (in a deliberation)", since an **Agent** is the acting system (a language model in a harness session); **Seeded defect** also covers a fault planted to prove a test discriminates; the **Gate suite** gains the generated-block check.
+- **Retired** the `decision-ui` prototype: `foundry decide`, `src/foundry/decision/`, `roadmap/decisions/`, the **Decision outcome** and **Decision surface** rows, and the ADR `knowledge/decisions/surface.md`. Its two open decisions took spec-studio's answers — read-only (the tool never writes the model) and a soft vocabulary flag — recorded in `roadmap/specs/spec-studio/design.md` Decisions.
+
 ## 2026-11-17
 
 - **New** `decision-ui` prototype: `foundry decide` serves a derived read-only web surface of **Open decisions** (`roadmap/decisions/*.md`); the engineer picks an option + rationale and it lands as a glossary-wired `decision`-typed ADR (**Decision outcome**). Terms: Open decision, Decision outcome, Decision surface (MADR/DDD provenance).

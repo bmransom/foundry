@@ -30,34 +30,8 @@ the spec live in version-controlled files; the tool flags coined terms.
 
 ## Vocabulary and provenance
 
-To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
-
-| Term | Definition | Prior art | Replaces (now debt) |
-|---|---|---|---|
-| **spec-studio** | The local tool that reviews a feature's design model and generates the model-owned blocks of its spec. | "Studio" as an authoring environment (Android Studio, Sanity Studio). | decision-ui |
-| **Design model** | The authored `design-model.toml`: stories, requirements, components, entities, decisions — the single source views and specs derive from. | C4/Structurizr model-as-code: one model, many derived views; UML's model-vs-diagram split. | — |
-| **Element id** | The one string naming a model element — its `TargetRef`, its drawn element's id when drawn, and its Explorer entry when it has one. | DOM/SVG `id`; W3C Web Annotation target. | — |
-| **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
-| **Punch list** | What is left before a feature is ready — open decisions, open comments, names to spell out, out-of-date generated blocks, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. Empty means *ready to build*. That is not the board's Ready status, and nothing yet requires it before Ready (decision `gate-on-punch-list`). The Problems panel shows it (VS Code's name for that panel); `problems.changed` reports its counts. | Construction punch list: the items to finish before handover. | — |
-| **depends-on** | A relationship kind: one type uses or produces another without owning it or holding it in a field — a derivation, or the error it raises. Drawn dashed. | UML's dependency relationship (the dashed `..>` arrow). | — |
-| **Explorer** | The side bar's tree of the model — the requirements by story, each view's elements by bounded context, the decisions — derived on the server (`explorer_tree`), decorated A / M / U / I. | VS Code's Explorer view and TreeView API (`TreeItem`: id, label, description, children); source-control file decorations (A / M / U). | TOC, outline, left pane |
-| **Generated block** | A section of a spec file between `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` that `foundry studio <feature> --generate` rewrites from the model; every line outside it is hand-written and kept. | terraform-docs (`<!-- BEGIN_TF_DOCS -->`), doctoc, markdown-magic (`AUTO-GENERATED-CONTENT`): generated regions inside hand-written markdown. Distinct from the glossary's generated template class. | — |
-| **System model** | The repo's design model of the whole system (`knowledge/architecture/design-model.toml`); it has no base, and a feature model may be a delta on it. | Structurizr's workspace model, one model of the landscape that every view draws from. | — |
-| **Feature delta** | A feature's design model: its `base` (the system model), the elements it adds, and its **touches** — the base elements it modifies or uses, by element id. | A patch against a base (diff/patch); the added/modified decorations of a source-control view. | — |
-| **Focus set** | A feature's own elements plus the ones it touches (modifies or declares it uses). The Focus scope shows them, with their impact and context, and hides the rest. | Eclipse Mylyn's task-focused interface (a task's context filters the IDE); Nx `affected`. | — |
-| **Focus tier** | Where an element sits relative to a feature: `change` (it adds or modifies it), `impact` (it depends on a change, directly or transitively, but not past an element the feature declares `use`), or `context` (a change depends on it, or the feature declares it uses it). The first that fits wins — change, then impact, then context — so a declared use that depends on a change is impact (decorated I). In prose, always "focus tier", never bare "tier" (the glossary's **Session storage tier** is unrelated); `focus_tiers()` and a design card's `tier` key are short for it. | Change impact analysis (Bohner & Arnold): the change set and the estimated impact set; Bazel `rdeps`. | — |
-| **Event log** | A feature's append-only `events.jsonl` of review actions, gitignored; agents listen to it. Not a ledger: the repo's ledgers record a run's stages (**Run ledger**) or candidate and metric history (Candidate ledger), while this log streams actions to listeners; the engineer named it ("events.jsonl"). | Event sourcing's append-only log; activity streams. | — |
-| **Listening** | An agent is listening while its heartbeat file is under 60 s old; the UI says so. | Presence in chat protocols (XMPP presence); heartbeat leases (Kubernetes node leases). | — |
-| **Agent** | The acting system that answers review comments: a language model running in a harness session. Not the tool — the tool is the **Harness**. | Agent = Model + Harness (LangChain's harness-engineering series, 2026; Hugging Face's agent glossary). | — (T5 narrows the glossary's debt entries to "agent" for the tool and "agent" in a deliberation) |
-| **Design card** | A box the studio draws on the canvas for a component, an entity, or a decision that affects no component; a component's or entity's design card has rows for its fields and the decisions that affect it. Distinct from a **roadmap card** (the glossary's **Card**, a board row). | Card-style diagram nodes (C4 boxes, Miro and FigJam cards). | card (alone, for the drawn box) |
-| **Touch** | An element of the base that a feature modifies or declares it uses, named by element id (`[[touch]]`). | Terraform plan's per-resource actions (update, read); a patch's touched files. | — |
-| **Scope** | Which part of the model a view draws: **Focus** (the focus set with its impact and context) or **System** (everything, the feature's elements marked). | Eclipse Mylyn's task context; Nx `affected` versus the whole graph. | Focus view, System view |
-| **Workbench** | The studio's layout — activity bar, side bar (Explorer, Changes, Comments), editor tabs, Inspector, bottom panel (Problems, Impact, Activity), status bar, command palette. | VS Code's workbench and its region names. | — |
-| **Inspector** | The pane showing the selection: its definition, relations, traces, decisions, and comments. | The inspector panes of Xcode and Figma; browser DevTools. | — |
-| **SpecBundle** | The blocks `generate_specs` yields for one feature. | A code generator's output set (OpenAPI Generator). | — |
-| **VocabularyFlag** | One backticked, word-like term that neither the glossary nor the model defines. | A style linter's term rule (Vale). | — |
-| **Name check** | The punch-list check that flags a word in a name the feature defines that a reader must decode — a known abbreviation, or three letters or fewer with no vowel. | Linter identifier rules (ESLint `id-denylist`, `id-length`); Vale's substitution rules. | — |
-| **Decision** (studio) | A `[[decision]]` in a design model: an **open decision** (status `open`) may carry its question and options; the engineer picks one with **Choose**, and the agent records the choice. | ADRs (Nygard) for context and decision; MADR for the considered options. | — (T5 redefines the glossary's **Open decision**, today the prototype's `roadmap/decisions/<id>.md` file, to this) |
+spec-studio's canonical names and their prior art live in `knowledge/glossary.md`, in the
+spec-studio rows T5 moved there.
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model. Three
 senses of "context" stay distinct: a **bounded context** (`context` on a component or
@@ -686,14 +660,16 @@ classDiagram
 New package `src/foundry/studio/`. From the prototype (`src/foundry/decision/`) it reuses
 the stdlib `http.server` pattern; it reads the glossary itself (`names.glossary_terms`).
 The unshipped gut-check game is parked on `attic/decision-game`, a branch in the author's
-clone only. T5 retires the rest of the prototype: `foundry decide`, the
+clone only. T5 retired the rest of the prototype: `foundry decide`, the
 `src/foundry/decision/` package and its tests, `roadmap/decisions/` (after recording the
 two open decisions' outcomes, §Decisions), the **Decision outcome** and **Decision
 surface** glossary rows, and the prototype ADR `knowledge/decisions/surface.md` with its
-link in `knowledge/index.md`. The **Open decision** row stays, redefined to the studio's.
+link in `knowledge/index.md`. The **Open decision** row stayed, redefined to the studio's.
 
 ## Open questions
 
 ```json
-{"open_questions": []}
+{"open_questions": [
+  {"topic": "invariant", "question": "When the agent folds a feature's delta into the system model at merge, how does the feature's own model stay loadable, given it would then redefine elements its base holds: drop its base, mark it folded, or let the loader accept an element the base already holds unchanged?"}
+]}
 ```
