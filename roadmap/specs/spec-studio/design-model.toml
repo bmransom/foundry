@@ -22,7 +22,7 @@ title = "Select and comment on any part"
 
 [[story]]
 id = "US-3"
-title = "Two collapsible panes"
+title = "Panes that fold away"
 
 [[story]]
 id = "US-4"
@@ -104,19 +104,19 @@ statement = "WHEN the engineer resolves or reopens a comment, THE tool SHALL per
 id = "AC-3.1"
 kind = "functional"
 story = "US-3"
-statement = "THE tool SHALL show a collapsible right pane listing every comment with its status."
+statement = "THE tool SHALL list every comment with its status in the side bar's Comments view, which folds away."
 
 [[requirement]]
 id = "AC-3.2"
 kind = "functional"
 story = "US-3"
-statement = "THE tool SHALL show a collapsible left pane with a table of contents of the requirements, both views, and the decisions."
+statement = "THE tool SHALL show a side bar Explorer, which folds away, listing the requirements, both views, and the decisions."
 
 [[requirement]]
 id = "AC-4.1"
 kind = "functional"
 story = "US-4"
-statement = "WHEN the engineer generates the spec, THE tool SHALL write the blocks the model owns into `requirements.md` and `design.md`, and create any missing spec file, `tasks.md` included, from the spec format's skeleton."
+statement = "WHEN the engineer generates the spec, THE tool SHALL write the blocks the model owns into `requirements.md` and `design.md`."
 
 [[requirement]]
 id = "AC-4.2"
@@ -137,6 +137,13 @@ kind = "functional"
 story = "US-4"
 statement = "WHEN a generated block no longer matches the model, THE tool SHALL list it on the punch list and fail the gate."
 touches = ["component:spec-generator", "component:punch-list", "component:gate-suite"]
+
+[[requirement]]
+id = "AC-4.5"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer generates the spec and a spec file is missing, THE tool SHALL create it, `tasks.md` included, from the spec format's skeleton."
+touches = ["component:spec-generator", "component:spec-files"]
 
 [[requirement]]
 id = "AC-5.1"
@@ -289,7 +296,7 @@ statement = "WHEN the engineer selects an element, THE tool SHALL show its defin
 id = "AC-8.4"
 kind = "functional"
 story = "US-8"
-statement = "WHEN the engineer goes to an element's definition, THE tool SHALL show the model source at the element's line and offer to open it in their editor."
+statement = "WHEN the engineer goes to an element's definition, THE tool SHALL show the model source at the element's line."
 
 [[requirement]]
 id = "AC-8.5"
@@ -302,6 +309,12 @@ id = "AC-8.6"
 kind = "functional"
 story = "US-8"
 statement = "THE tool SHALL decorate every element in the explorer with its change (added, modified, uses, impact), as a source-control view does."
+
+[[requirement]]
+id = "AC-8.7"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer views an element's definition, THE tool SHALL link to the same line in their editor."
 
 [[requirement]]
 id = "AC-9.1"

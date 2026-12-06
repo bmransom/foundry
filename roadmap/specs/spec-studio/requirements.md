@@ -55,22 +55,23 @@ Generated from `design-model.toml`: edit the model, then run
 - AC-2.3 WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new
   status.
 
-### US-3 Two collapsible panes
-- AC-3.1 THE tool SHALL show a collapsible right pane listing every comment with its
-  status.
-- AC-3.2 THE tool SHALL show a collapsible left pane with a table of contents of the
+### US-3 Panes that fold away
+- AC-3.1 THE tool SHALL list every comment with its status in the side bar's Comments
+  view, which folds away.
+- AC-3.2 THE tool SHALL show a side bar Explorer, which folds away, listing the
   requirements, both views, and the decisions.
 
 ### US-4 Align, then generate the spec
 - AC-4.1 WHEN the engineer generates the spec, THE tool SHALL write the blocks the model
-  owns into `requirements.md` and `design.md`, and create any missing spec file,
-  `tasks.md` included, from the spec format's skeleton.
+  owns into `requirements.md` and `design.md`.
 - AC-4.2 THE spec files the tool writes SHALL pass the repo's deterministic spec checks:
   EARS criteria, the prose linter, and the generated-block check.
 - AC-4.3 WHEN the engineer regenerates the spec, THE tool SHALL rewrite only the blocks it
   marks as generated and keep every hand-written line.
 - AC-4.4 WHEN a generated block no longer matches the model, THE tool SHALL list it on the
   punch list and fail the gate.
+- AC-4.5 WHEN the engineer generates the spec and a spec file is missing, THE tool SHALL
+  create it, `tasks.md` included, from the spec format's skeleton.
 
 ### US-5 Review both requirement kinds
 - AC-5.1 THE tool SHALL show functional and non-functional requirements, each commentable.
@@ -138,11 +139,13 @@ with the model's source one keystroke from any element.
 - AC-8.3 WHEN the engineer selects an element, THE tool SHALL show its definition site,
   relations, traced requirements, decisions, and comments in the inspector.
 - AC-8.4 WHEN the engineer goes to an element's definition, THE tool SHALL show the model
-  source at the element's line and offer to open it in their editor.
+  source at the element's line.
 - AC-8.5 WHEN an element is impacted, THE tool SHALL show the dependency path from it to
   the change that impacts it.
 - AC-8.6 THE tool SHALL decorate every element in the explorer with its change (added,
   modified, uses, impact), as a source-control view does.
+- AC-8.7 WHEN the engineer views an element's definition, THE tool SHALL link to the same
+  line in their editor.
 
 ### US-9 Stay in the loop with the agent
 A comment is only useful if someone answers it. Every review action lands in an event log

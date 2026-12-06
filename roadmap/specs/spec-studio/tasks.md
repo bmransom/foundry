@@ -56,7 +56,7 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
   criteria they check. *Gate: pytest — each item kind appears in order and disappears
   when resolved; an untagged criterion is listed with its requirements.md line; `--check`
   exits 1, then 0 once the list is empty.*
-- **T3f** The **Punch list** tab (grouped, counts, rows link to the canvas, `N` /
+- **T3f** The punch list in the **Problems** panel (grouped, counts, rows link to the canvas, `N` /
   `Shift+N`, Scenario stub to copy) and the outline's "N left" / "Ready" line. *Gate: a
   scripted browser check steps through every item with `N` and lands on "Ready".*
 - **T3j** *(from review c7, c9)* The name check (AC-7.7, `names.py`, a `rename` punch

@@ -2,7 +2,7 @@ Feature: Generate the spec from the design model
   The model is the single source for the blocks it owns; everything else in a spec file is
   hand-written and kept.
 
-  @AC-4.1
+  @AC-4.1 @AC-4.5
   Scenario: Generating writes the spec files from the model
     Given a feature with a design model and no spec files
     When the engineer runs foundry studio <feature> --generate
