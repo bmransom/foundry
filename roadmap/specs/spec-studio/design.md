@@ -21,12 +21,13 @@ the spec live in version-controlled files; the tool flags coined terms.
 | ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` also needs a rationale; the studio `Decision` carries the question, options, and choice (AC-7.8), not the rationale |
 | Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may (the gate and the generator use each other: the gate's drift check calls the generator, which calls the gate's prose linter; their modules do not cycle) | data models carry back-references (Component ↔ Interaction) and recursion (TreeItem); a cycle collapses into one wave of `build_order` |
-| Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is kept as evergreen knowledge under `knowledge/architecture/`, and each feature's delta folds into it at merge |
-| Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
+| Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is kept as evergreen knowledge under `knowledge/architecture/`, and each feature is folded into it at merge (see Folding) |
+| Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; a merged feature is folded (see Folding); renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
 | Generate direction (2026-12-05) | **regenerate in place**: `write_specs` rewrites only the blocks it marks as generated (`<!-- generated:<name> -->` … `<!-- /generated:<name> -->`); hand-written sections between them are kept; `foundry studio <feature> --check` and the gate fail when a generated block no longer matches the model | the engineer's choice (review c5): the model stays the single source (NFR-2), and kept hand-written sections mean the model need not carry everything |
 | What the model generates (2026-12-05) | **hand-written sections**: the model generates the requirements (functional by story, non-functional) and both diagrams (components, classes); the vocabulary, the Public surface, invariants, metrics, and tasks stay hand-written sections `write_specs` keeps | the engineer approved the recommendation (`spec-feasibility`): rationale and other prose fit TOML poorly; a section moves into the model once its hand-written text starts repeating the model. No tool checks a hand-written section against the model; the spec review does |
-| Prototype decisions (2026-12-05) | the prototype's open `two-way-sync` is answered **read-only** (the tool never writes the model); its open `vocab-linter` is answered **a soft flag** (`vocabulary_flags`) plus the name check. T5 then deletes `roadmap/decisions/` | this row records both outcomes, so T5 can delete the files |
-| Unattended answers (2026-12-05) | **a follow-up card** (`studio-agent`); a listening session answers until then | the engineer approved the recommendation (`headless-agent`): answering with no session open needs its own spec for cost per comment and whether that agent may edit the model |
+| Folding (2026-12-06) | **a fold log**: the merging PR runs `foundry studio <feature> --fold`, which appends the feature, the date, and a checksum to `knowledge/architecture/folds.toml`. The system model is the authored snapshot (`design-model.toml`) plus every fold, in order; nobody copies elements. A folded feature is checked against the system model as it stood before its fold, so its spec does not drift; a later feature is checked against all folds. A changed checksum fails the load. Squashing old folds into the snapshot is out of scope until the log grows long | the engineer's choice (decision `fold-at-merge`): copying a merged feature's elements made it redefine its own base, so the gate went red on a correct merge. Event sourcing (state is a fold over immutable events), migration history tables (Flyway, Liquibase: each applied once, checksummed), and Git (a commit diffs against its parent) all keep history and derive the current state |
+| Prototype decisions (2026-12-05) | the prototype's open `two-way-sync` is answered **read-only** (the tool never writes the model); its open `vocab-linter` is answered **a soft flag** (`vocabulary_flags`) plus the name check. T5 then deleted `roadmap/decisions/` | this row records both outcomes, so T5 deleted the files |
+| Unattended answers (2026-12-05) | **a follow-up roadmap card** (`studio-agent`); a listening session answers until then | the engineer approved the recommendation (`headless-agent`): answering with no session open needs its own spec for cost per comment and whether that agent may edit the model |
 
 ## Vocabulary and provenance
 
@@ -50,12 +51,13 @@ now). The Focus and System **scopes** apply to both views.
 
 ## Public surface
 
-Structs first — the design model is the spine; views, comments, and the spec bundle derive
-from it. All structs are frozen dataclasses, and the authored ones are the schema: each
-field declares its TOML key, whether the parent table supplies it, and whether it is a
-**name** (story/requirement/decision id, component, entity, field, relationship label,
-decision option, touch id: non-empty, no whitespace). In the authored structs, enums are
-`Literal` types; the derived structs carry plain strings whose values are listed here.
+Structs first — the design model is the spine: views and the spec bundle derive from it,
+and comments anchor to its elements. All structs are frozen dataclasses, and the authored
+ones are the schema: each field declares its TOML key, whether the parent table supplies
+it, and whether it is a **name** (story/requirement/decision id, component, entity, field,
+relationship label, decision option, touch id: non-empty, no whitespace). In the authored
+structs, enums are `Literal` types; the derived structs carry plain strings whose values
+are listed here.
 
 - **`DesignModel`** — `feature` (equals the name of the directory holding the file; the
   system model's is `architecture`), `title`, `summary`, `stories` (list of `Story`),
@@ -63,11 +65,15 @@ decision option, touch id: non-empty, no whitespace). In the authored structs, e
   (list of `Entity`), `decisions` (list of `Decision`), `base` (optional path to the
   system model, relative to this file), `touches` (list of `Touch`), `system` (derived,
   never authored: the loaded base for a delta, else absent).
+- **`Fold`** — one entry of the fold log `knowledge/architecture/folds.toml`: `feature` (a
+  `roadmap/specs/` directory name, unique in the log), `folded_on` (ISO-8601 date),
+  `checksum` (`sha256:<hex>` over the sorted element ids the feature defines).
+  Append-only: entries are never edited or reordered.
 - **`Touch`** — an existing system element this feature changes or relies on: `id` (the
-  element id of a component, an entity, or a field; resolves in the base — an interaction
-  or a relationship changes through its owner), `change` (`modify` | `use`), `note`
-  (optional), `interactions` (new outgoing edges from a touched component; the merge
-  appends them).
+  element id of a component, an entity, or a field; unique among the touches; resolves in
+  the base — an interaction or a relationship changes through its owner), `change`
+  (`modify` | `use`), `note` (optional), `interactions` (new outgoing edges from a touched
+  component; the merge appends them).
 - **`Story`** — `id` (`US-<n>`, unique), `title`, `summary` (optional: the story's why,
   generated under its heading).
 - **`Requirement`** — `id` (unique; a functional one is `AC-<n>.<m>`, the only form a
@@ -141,10 +147,11 @@ decision option, touch id: non-empty, no whitespace). In the authored structs, e
   `design-comments.json` stays the versioned record; the log is what happened.
 - **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `rename` | `regenerate`
   | `check`), `target` (an element id, or `view:requirements` — the Spec tab — for a
-  `regenerate` item), `reason` (one line), `location` (`path:line` of its source: the
-  decision or the name in `design-model.toml`, the comment in `design-comments.json`, the
-  block's marker in its spec file — the bare path when the marker is missing — or the
-  criterion in `requirements.md`). Derived, never authored.
+  `regenerate` item), `reason` (one line), `location` (absent when no source line is
+  found; else `path:line` of its source: the decision or the name in `design-model.toml`,
+  the comment in `design-comments.json`, the block's marker in its spec file — the bare
+  path when the marker is missing — or the criterion in `requirements.md`, falling back to
+  its line in `design-model.toml`). Derived, never authored.
 - **`ModelError`** — a `design-model.toml` violation, naming the file and the element.
   **`RendererError`** — `dot` missing or too old (naming the install command), or failing
   (with dot's error). **`CommentError`** — a rejected review action: unknown target or
@@ -168,11 +175,21 @@ entry's id are the same string:
 
 **Interfaces**
 
-- **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`;
-  a `feature` that differs from the file's directory name is a `ModelError`. With a
-  `base`, it loads the system model too and returns the merge: the base's components,
-  entities, and decisions plus the feature's (the base's stories and requirements stay in
-  the base).
+- **`load_model(path) -> DesignModel`** — parse and validate one `design-model.toml`; a
+  `feature` that differs from the file's directory name is a `ModelError`. With a `base`,
+  it loads the system model too and returns the merge: the base's components, entities,
+  and decisions plus the feature's (the base's stories and requirements stay in the base).
+  The base is the system model as `system_model` derives it: everything folded before this
+  feature if it is folded, every fold if not.
+- **`fold_log(snapshot) -> list[Fold]`** — the fold log beside a snapshot, in fold order;
+  empty when there is no `folds.toml`. **`system_model(snapshot, specs_dir, before=None)
+  -> DesignModel`** — the snapshot plus each folded feature's delta in fold order,
+  stopping before the feature `before`; each folded model is loaded against the system as
+  it stood before it, and its checksum must match its fold's, or `ModelError` names the
+  feature and its fold date. **`checksum(model) -> str`** — `sha256:` over the sorted ids
+  `focus_set` marks `new`. **`fold(repo_root, feature) -> Fold`** — appends the entry;
+  `foundry studio <feature> --fold` runs it and exits 2, changing nothing, when the
+  feature is already folded, has no `base`, or does not load.
 - **`focus_set(model) -> dict[str, str]`** — element id → `new` | `modify` | `use`: every
   element the feature defines (and its fields, rows, edges) is `new`; each touch keeps its
   `change`. Empty for a model without a `base`.
@@ -208,8 +225,9 @@ entry's id are the same string:
   `context` (a change depends on it, or the feature declares `use`).
 - **`focus_tiers(model, kind) -> dict[str, str]`** — node id → `change` | `impact` |
   `context`, computed from the focus set over the view's graph: impact walks edges
-  backwards from the changes (stopping at a declared `use`, which is unchanged), context
-  walks them forward one step.
+  backwards from the changes (stopping at a declared `use`, which is unchanged —
+  interactions a `use` touch adds are the feature's additions, not a change to the
+  component), context walks them forward one step.
 - **`post_comment(feature_dir, model, target, body, actor="engineer", then=None) ->
   Comment`**, **`reply(feature_dir, id, author, body, then=None) -> Comment`** (`author`
   is its actor), **`resolve_comment(feature_dir, id, actor="engineer") -> Comment`**,
@@ -223,7 +241,7 @@ entry's id are the same string:
   (modifies it), `U` (declares it uses it), or `I` (impact); empty without a base. Fields
   and relationships take `A` from an added owner. Design-card badges, the Explorer, and
   the Inspector all read this one map (AC-8.6); the Changes view's Added, Modified, and
-  Impacted groups do too, and its Uses group reads the focus set, so a declared use that a
+  Impact groups do too, and its Uses group reads the focus set, so a declared use that a
   change impacts appears under both.
 - **`explorer_tree(model, scope, evidence) -> list[TreeItem]`** — the Explorer:
   Requirements (stories with their criteria, then Non-functional), Architecture and Data
@@ -231,7 +249,8 @@ entry's id are the same string:
   keeps the focus-tier components and entities and the feature's own decisions; `evidence`
   (from `punch.evidence`) sets `checked`.
 - **`changes_tree(model) -> list[TreeItem]`** — the Changes view: Added, Modified, Uses,
-  and Impacted (each with its dependency path); empty without a base.
+  and Impact (each with its dependency path); empty without a base. A touched field shows
+  through its entity: the entity carries the letter, the field row none.
 - **`EventLog(feature_dir)`** — `feature`, `directory` (`.foundry/studio/<feature>/`),
   `path` (`events.jsonl`), `heartbeat`; `append(event, actor, **fields)`,
   `append_all(events)` (several records in one write), `read(since=0) -> (events,
@@ -247,13 +266,12 @@ entry's id are the same string:
   `--timeout` it exits 124. `wait_for(feature_dir, since, timeout)` is the same in Python:
   the primitive any agent (a Claude Code session, a Codex run) loops on. `foundry studio
   <feature> --reply <comment> <text>` answers as the agent. `POST /api/events` takes the
-  page's settled `selected` events; `GET /api/events?since=N` serves the log; `GET
-  /api/version` returns `{version, agent: {listening, last_seen}}`; `GET
-  /api/events?since=N` returns `{events, next}`, at most the last 500 (400 when `since` is
-  not a line offset). `POST /api/decisions/<id>/choose {"option": name}` (AC-7.9) posts
-  "Chose <name>: <summary>" in the decision's open thread (a new one if none) and logs
-  `decision.chosen` in the same write; the agent then records `chosen` and `status` in the
-  model, so the tool still never writes it.
+  page's settled `selected` events; `GET /api/version` returns `{version, agent:
+  {listening, last_seen}}`; `GET /api/events?since=N` returns `{events, next}`, at most
+  the last 500 (400 when `since` is not a line offset). `POST /api/decisions/<id>/choose
+  {"option": name}` (AC-7.9) posts "Chose <name>: <summary>" in the decision's open thread
+  (a new one if none) and logs `decision.chosen` in the same write; the agent then records
+  `chosen` and `status` in the model, so the tool still never writes it.
 - **`punch_list(model, model_path, repo_root) -> list[PunchItem]`** — what is left, in
   order: open decisions (they unblock the design), open comments, names to spell out,
   out-of-date generated blocks, then acceptance criteria no Scenario checks, in
@@ -303,16 +321,19 @@ entry's id are the same string:
   block (add its markers) from a stale one, or on a model that does not load (so a
   criterion that is not EARS fails it too); the punch list lists a drifted block as
   `regenerate`.
-- **HTTP:** `GET /` (the page), `/api/version`, `/api/state`, `/api/source?path=`,
-  `/api/events?since=`; `POST /api/events`, `/api/comments`,
-  `/api/comments/<id>/{resolve,reopen,reply}`, `/api/decisions/<id>/choose` — JSON bodies
-  only, on 127.0.0.1, with a localhost `Host`. `/api/state` carries `feature`, `version`,
-  `title`, `summary`, `branch` (from `git`, when present), `repo_root` (for the editor
-  link), `files` (the model's and its base's paths), `has_focus`, the model (`stories`,
-  `requirements`, `decisions`, `touches`), the `views` and `focus_views` layouts, the
-  `explorer` and `changes` trees, `decorations`, `punch`, `evidence`, `definitions`,
-  `impact_paths`, `comments`, `anchors`, and `error`. The editor link is VS Code's
-  `vscode://file/<repo_root>/<path>:<line>`.
+- **HTTP:** requests: `POST /api/comments {target, body}`, `.../reply {body}`, `POST
+  /api/events {event: "selected", target}`; responses: a comment carries `orphaned`,
+  `/api/source` returns `{path, text}`, `GET /api/events?since=N` serves the log, and
+  every error is `{error}` with 400, 403, 404, or 415. Routes: `GET /` (the page),
+  `/api/version`, `/api/state`, `/api/source?path=`, `/api/events?since=`; `POST
+  /api/events`, `/api/comments`, `/api/comments/<id>/{resolve,reopen,reply}`,
+  `/api/decisions/<id>/choose` — JSON bodies only, on 127.0.0.1, with a localhost `Host`.
+  `/api/state` carries `feature`, `version`, `title`, `summary`, `branch` (from `git`,
+  when present), `repo_root` (for the editor link), `files` (the model's and its base's
+  paths), `has_focus`, the model (`stories`, `requirements`, `decisions`, `touches`), the
+  `views` and `focus_views` layouts, the `explorer` and `changes` trees, `decorations`,
+  `punch`, `evidence`, `definitions`, `impact_paths`, `comments`, `anchors`, and `error`.
+  The editor link is VS Code's `vscode://file/<repo_root>/<path>:<line>`.
 - **CLI:** `foundry studio <feature> [--port 8700]` serves the review UI; `foundry studio
   <feature> --generate` rewrites the generated blocks, then prints the files it changed,
   any vocabulary flags, and any banned filler in the generated text (exit 1 on banned
@@ -393,6 +414,9 @@ status = "accepted"
 affects = ["component:renderer"]
 ```
 
+`knowledge/architecture/folds.toml` — tool-written, append-only: one `[[fold]]` table per
+folded feature, in fold order, with `feature`, `folded_on`, and `checksum`.
+
 Generated blocks in `roadmap/specs/<feature>/*.md` — tool-written between hand-written
 text: `<!-- generated:<name> · edit design-model.toml, not this block -->` on one line,
 the body, then `<!-- /generated:<name> -->` on its own line. A marker never contains `--`
@@ -420,6 +444,12 @@ before its end, so CommonMark renderers keep it an HTML comment.
   target stops resolving shows as **orphaned** — never dropped.
 - A functional `Requirement` is EARS; the review surfaces functional and non-functional
   alike (US-5).
+- **Folding** (US-10): the system model is the snapshot plus every fold in the fold log,
+  in order; nobody copies a feature's elements into the snapshot. A folded feature is
+  checked against the system model as it stood before its fold, so its generated spec does
+  not drift. A fold is immutable: its checksum covers the element ids the feature defines,
+  and a change fails the load, naming the feature and its fold date. The fold log is
+  append-only, and a feature appears in it at most once.
 - **Feature deltas** (US-6): every `Touch.id` resolves in the base and names a component,
   an entity, or a field; a feature never redefines an element its base has (it touches it
   instead); a requirement's `touches` stay inside the focus set, and so do its decisions'
@@ -437,23 +467,24 @@ before its end, so CommonMark renderers keep it an HTML comment.
 - The data-model view shows **field names** (US-1); the architecture view shows
   interactions and decisions.
 - Model, comments, and generated specs are **version-controlled files** (NFR-3). The only
-  other state is per browser (dragged positions, open folders, folded panes, the scope,
-  the side-bar view, the panel tab) or under the gitignored `.foundry/studio/<feature>/`
-  (the event log, the agent's heartbeat, the comments lock), and none of it feeds the
-  model.
+  other state is per browser (dragged positions, open folders, folded panes, the open tab,
+  the Comments filter, the scope, the side-bar view, the panel tab) or under the
+  gitignored `.foundry/studio/<feature>/` (the event log, the agent's heartbeat, the
+  comments lock), and none of it feeds the model.
 - The served `version` changes whenever an input of `/api/state` changes — the model, its
-  base, the comments, the Scenarios, the spec files, the glossary — so the page never
-  shows a stale punch list. `/api/source` serves only the model and its base.
+  snapshot, the fold log and each folded model, the comments, the Scenarios, the spec
+  files, the glossary (the branch is only a label) — so the page never shows a stale punch
+  list. `/api/source` serves only the model and its base.
 - No comment write is lost: every read-modify-write of `design-comments.json` holds an
   advisory `flock` on `.foundry/studio/<feature>/comments.lock`, so the server and
   `foundry studio --reply`, separate processes, never overwrite each other.
 - A missing or too-old `dot` raises `RendererError` naming the install command, and a
   failing one raises it with dot's error — never a blank view.
-- `--generate` lints each model text it generates — before wrapping, so a phrase its own
-  wrap would split is still caught — with the gate's prose linter, and reports each banned
-  phrase with its element (AC-4.2); the loader keeps every criterion EARS, and the gate's
-  generated-block check keeps the blocks current. `SPEC_REVIEW: CLEAN` on the whole spec,
-  generated and hand-written, is the Spec acceptance metric, not a tool guarantee.
+- `--generate` lints each story and requirement text it generates — before wrapping, so a
+  phrase its own wrap would split is still caught — with the gate's prose linter, and
+  reports each banned phrase with its element (AC-4.2); the loader keeps every criterion
+  EARS, and the gate's generated-block check keeps the blocks current.  Diagram labels sit
+  in fenced blocks, which the prose linter skips.
 - Generation rewrites only the text between a block's markers; every other line of a spec
   file is the author's and survives (AC-4.3). A generated block equals what
   `generate_specs` yields for the current model, or the punch list and the gate say it
@@ -469,7 +500,7 @@ borrows the workbench the engineer already lives in, so nothing needs learning:
 | Activity bar + side bar | **Explorer** (the model as a tree, A / M / U / I decorations as in source control, ✓ / ○ per criterion), **Changes** (the delta: Added, Modified, Uses, Impacted with its path), **Comments** | ⌘B folds it, ⌘⇧E |
 | Editor tabs + breadcrumbs | **Architecture** and **Data model** canvases, the **Spec** tab, and the model **source** (line numbers, TOML highlighting, the selection's line marked; feature or system file) | F12 go to definition |
 | Inspector | the selection: definition (`path:line`, open in the editor), the comment composer (AC-2.1), why it is impacted, what the feature changes, depends on / used by, fields, traces, decisions, comments | Enter to comment, ⌘⌥B |
-| Bottom panel | **Problems** (the punch list and any model error, each with its `path:line` when it has one), **Impact** (every impacted element and its path), **Activity** (the event log) | F8 / ⇧F8 or N / ⇧N, ⌘J |
+| Bottom panel | **Problems** (the punch list and any model error, each with its `path:line` when it has one), **Impact** (every impacted element and its path), **Activity** (the event log; AC-9.8) | F8 / ⇧F8 or N / ⇧N, ⌘J |
 | Status bar | branch, model health, problem counts, the Focus / System scope, zoom, selection, whether an agent is listening | |
 | Command palette | every element and command by fuzzy name | ⌘K / ⌘P |
 
@@ -509,6 +540,7 @@ flowchart LR
   c_dot(["dot"])
   c_design_model_toml[("design-model.toml")]
   c_system_model[("system-model")]
+  c_fold_log[("fold-log")]
   c_event_log[("event-log")]
   c_design_comments_json[("design-comments.json")]
   c_punch_list["punch-list"]
@@ -529,19 +561,20 @@ flowchart LR
   c_cli -->|"studio --wait"| c_event_log
   c_cli -->|"studio --reply"| c_design_comments_json
   c_cli -->|"studio --check"| c_punch_list
+  c_cli -->|"studio --fold"| c_fold_log
   c_gate_suite -->|"board + prose"| c_roadmap
   c_gate_suite -->|"knowledge checks"| c_knowledge_base
   c_gate_suite -->|"drift"| c_spec_generator
   c_harness -->|"reads"| c_design_comments_json
   c_harness -->|"edits"| c_design_model_toml
-  c_harness -->|"folds the delta in at merge"| c_system_model
-  c_harness -->|"foundry studio --wait, --reply, --check"| c_cli
+  c_harness -->|"foundry studio --wait, --reply, --check, --fold"| c_cli
   c_foundry_studio -->|"reads"| c_design_model_toml
   c_foundry_studio -->|"DesignModel"| c_renderer
   c_foundry_studio -->|"writes comments"| c_design_comments_json
   c_foundry_studio -->|"appends events"| c_event_log
   c_foundry_studio -->|"what's left"| c_punch_list
   c_foundry_studio -->|"branch"| c_git
+  c_foundry_studio -->|"projects the system model"| c_fold_log
   c_renderer -->|"dot -Tjson0"| c_dot
   c_design_model_toml -->|"base"| c_system_model
   c_punch_list -->|"open threads"| c_design_comments_json
@@ -572,7 +605,8 @@ existing ones it uses or reaches.
 ```mermaid
 flowchart LR
   SRC["design-model.toml"] --> M["load_model"]
-  SYS["system model"] -->|base| M
+  SNAP["snapshot (design-model.toml)"] & FOLDS["fold log (folds.toml) + folded models"] --> SYS["system_model"]
+  SYS -->|base| M
   M --> AV["to_dot architecture → layout"]
   M --> DV["to_dot data-model (+fields) → layout"]
   M --> TREE["explorer_tree · changes_tree · decorations"]
@@ -582,6 +616,9 @@ flowchart LR
   UI -->|element id → TargetRef| CM["post_comment · reply · resolve · reopen · Choose"]
   UI -->|selected| LOG["events.jsonl (the event log)"]
   CM --> STORE["design-comments.json"]
+  STORE --> PL
+  FEAT["features/*.feature"] -->|evidence| PL
+  SPEC["spec files"] -->|drift| PL
   CM --> LOG
   LOG -.->|--wait| AG["the agent"]
   AG -.->|edits the model| SRC
@@ -607,6 +644,7 @@ classDiagram
   class Relationship
   class Decision
   class DecisionOption
+  class Fold
   class TargetRef
   class Comment
   class PunchItem
@@ -639,6 +677,7 @@ classDiagram
   DesignModel ..> ModelError : raises
   DesignModel ..> RendererError : layout
   DesignModel ..> CommentError : post_comment
+  DesignModel ..> Fold : folds
   Touch "1" *-- "*" Interaction : interactions
   Requirement --> Story : story
   Component "1" *-- "*" Interaction : interactions
@@ -677,7 +716,5 @@ link in `knowledge/index.md`. The **Open decision** row stayed, redefined to the
 ## Open questions
 
 ```json
-{"open_questions": [
-  {"topic": "invariant", "question": "When the agent folds a feature's delta into the system model at merge, how does the feature's own model stay loadable, given it would then redefine elements its base holds: drop its base, mark it folded, or let the loader accept an element the base already holds unchanged?"}
-]}
+{"open_questions": []}
 ```

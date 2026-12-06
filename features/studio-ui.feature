@@ -50,7 +50,7 @@ Feature: The studio's page behaves like a design IDE
     When the engineer clicks the copy on one design card
     Then every copy is highlighted
 
-  @AC-7.4 @AC-7.11
+  @AC-7.4 @AC-7.11 @AC-7.13
   Scenario: N moves the canvas to the next problem
     When the engineer presses N
     Then the first problem is current and its element is selected

@@ -21,18 +21,21 @@ Feature: foundry studio reviews a design model
     When I resolve comment "c1"
     Then "design-comments.json" holds comment "c1" with status "resolved"
 
+  @AC-2.4
   Scenario: A comment on an unknown element is rejected
     Given a repository with the spec-studio design model
     When I post a comment on "entity:Nope"
     Then the request fails with status 400
     And "design-comments.json" holds no comment
 
+  @AC-1.9
   Scenario: A broken model shows its error instead of a blank view
     Given a repository whose design model names an unknown component in an interaction
     When I fetch the review state
     Then the state carries an error naming the file and the dangling component
     And no view is served
 
+  @AC-2.5
   Scenario: A comment whose element disappears is orphaned, not dropped
     Given a stored comment on "entity:Reply"
     When the model no longer declares entity "Reply"

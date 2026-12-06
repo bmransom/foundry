@@ -60,7 +60,7 @@ Feature: spec-studio focuses on a feature and says what is left
     When the studio derives the punch list
     Then "AC-1.2" is not on it and its evidence is the Scenario's path and line
 
-  @AC-7.3 @AC-7.5 @AC-7.6
+  @AC-7.3 @AC-7.5 @AC-7.6 @AC-7.12
   Scenario: foundry studio --check prints the list and exits non-zero until ready
     Given a feature with one open decision and two unchecked criteria
     When I run "foundry studio demo --check"

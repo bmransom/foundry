@@ -10,8 +10,8 @@ spec** (the requirement lists here, the diagrams in `design.md`) that an agent b
 from. It reviews both **functional and non-functional** requirements. Dog-fooded: its own
 design (`design-model.toml` beside this file) is the first thing it reviews.
 
-This supersedes the decision-surface prototype and its "gut-check game" (`foundry
-decide`); its stdlib server pattern carries forward, and T5 retires the rest.
+This supersedes the decision-surface prototype (`foundry decide`) and its unshipped
+"gut-check game"; its stdlib server pattern carries forward, and T5 retired the rest.
 
 ## Persona and journey
 
@@ -36,6 +36,8 @@ Generated from `design-model.toml`: edit the model, then run
 
 <!-- generated:functional-requirements · edit design-model.toml, not this block -->
 ### US-1 See the design as two diagrams
+A reviewer understands a design from its shape: how the parts talk and what the data
+holds. Two views drawn from one model show both.
 - AC-1.1 THE tool SHALL render an architecture view of the components, interactions, and
   decisions, derived from the design model.
 - AC-1.2 WHEN the design model changes, THE tool SHALL redraw both views from it.
@@ -50,16 +52,28 @@ Generated from `design-model.toml`: edit the model, then run
   fit the group.
 - AC-1.8 WHEN the engineer resets the layout, THE tool SHALL return every design card to
   its laid-out place.
+- AC-1.9 IF the design model does not load, THEN THE tool SHALL show the error, naming the
+  file and the element, instead of a view.
+- AC-1.10 IF Graphviz dot is missing or older than 2.42, THEN THE tool SHALL name the
+  command that installs it.
 
 ### US-2 Select and comment on any part
+Feedback is only actionable when it points at something, so every comment anchors to one
+element and the agent knows exactly what to change.
 - AC-2.1 WHEN the engineer selects a diagram element or a requirement, THE tool SHALL show
   a comment composer anchored to that element.
 - AC-2.2 WHEN a comment is submitted, THE tool SHALL persist it in the feature's
   `design-comments.json`.
 - AC-2.3 WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new
   status.
+- AC-2.4 IF a comment names an element the model does not have, THEN THE tool SHALL reject
+  it and store nothing.
+- AC-2.5 WHILE a comment's element is no longer in the model, THE tool SHALL list the
+  comment flagged orphaned.
 
 ### US-3 A side bar for the model and its comments
+The engineer wants the whole model and every thread one click away, and the canvas to
+themselves when they need it.
 - AC-3.1 THE tool SHALL list every comment with its status in the side bar's Comments
   view.
 - AC-3.2 THE tool SHALL show an Explorer in the side bar listing the stories with their
@@ -67,6 +81,7 @@ Generated from `design-model.toml`: edit the model, then run
 - AC-3.3 WHEN the engineer presses Cmd+B, THE tool SHALL fold the side bar away.
 
 ### US-4 Align, then generate the spec
+Once the design is agreed, the spec should say the same thing, without anyone retyping it.
 - AC-4.1 WHEN the engineer generates the spec, THE tool SHALL write the blocks the model
   owns into `requirements.md` and `design.md`.
 - AC-4.2 WHEN the engineer generates the spec, THE tool SHALL report each phrase the
@@ -80,8 +95,12 @@ Generated from `design-model.toml`: edit the model, then run
   required headings, and the generated blocks.
 - AC-4.6 WHILE a generated block differs from the model, THE gate SHALL fail, naming the
   block.
+- AC-4.7 WHEN the engineer runs foundry studio with --schema, THE tool SHALL print the
+  JSON Schema of design-model.toml.
 
 ### US-5 Review both requirement kinds
+Performance, reliability, and the other qualities shape a design as much as features do,
+so they get the same review.
 - AC-5.1 THE tool SHALL show the functional and the non-functional requirements.
 - AC-5.2 WHEN the engineer comments on a non-functional requirement, THE tool SHALL accept
   the comment as it does for a functional one.
@@ -90,23 +109,23 @@ Generated from `design-model.toml`: edit the model, then run
 A feature's model is a delta on the repo's system model
 (`knowledge/architecture/design-model.toml`), linked by element id, so the studio can show
 just what the feature touches.
-- AC-6.1 WHEN a feature model names a base system model, THE tool SHALL resolve each
-  touched element id against it and reject an id that does not resolve.
-- AC-6.2 WHEN a feature model defines an element its base already has, THE tool SHALL
+- AC-6.1 IF a feature model touches an element id its base does not have, THEN THE tool
+  SHALL reject the model, naming the id.
+- AC-6.2 IF a feature model defines an element its base already has, THEN THE tool SHALL
   reject the redefinition and point to a touch instead.
 - AC-6.3 WHERE the model is a feature delta, THE tool SHALL show a Focus scope of the
   feature's changes, the elements that depend on them, the elements they depend on
   directly, and the elements the feature declares it uses, and hide the rest.
 - AC-6.4 WHEN the engineer switches to the System scope, THE tool SHALL show the whole
   system model with the feature's elements marked by change.
-- AC-6.5 WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id
-  outside the feature's focus set.
+- AC-6.5 IF a requirement lists an element id outside the feature's focus set, THEN THE
+  tool SHALL reject the model, naming the id.
 - AC-6.6 WHILE a decision affects several elements, THE tool SHALL show it on every
   affected design card.
-- AC-6.7 WHEN a decision names an affected element id that does not resolve, THE tool
-  SHALL reject it.
-- AC-6.8 WHEN a feature's decision affects an element outside the feature's focus set, THE
-  tool SHALL reject it.
+- AC-6.7 IF a decision names an affected element id that does not resolve, THEN THE tool
+  SHALL reject the model, naming the id.
+- AC-6.8 IF a feature's decision affects an element outside the feature's focus set, THEN
+  THE tool SHALL reject the model, naming the id.
 - AC-6.9 WHILE an element depends on a feature's change, directly or through other
   elements, THE tool SHALL mark it as impact, unless it reaches the change only through an
   element the feature declares it uses.
@@ -128,19 +147,22 @@ by hand.
 - AC-7.4 WHEN the engineer presses N, THE tool SHALL move the canvas to the next
   punch-list item.
 - AC-7.5 WHEN the engineer runs foundry studio with --check, THE tool SHALL print the
-  punch list and exit non-zero while it is not empty.
+  punch list grouped by kind.
 - AC-7.6 WHILE the punch list is empty, THE tool SHALL show the feature as ready to build.
 - AC-7.7 WHEN a name the feature defines contains a known abbreviation or a word of three
-  letters or fewer with no vowel, THE tool SHALL list it on the punch list, with a
-  suggested spelling for an abbreviation, unless the glossary or the allowlist defines it.
+  letters or fewer with no vowel, THE tool SHALL list the name on the punch list, with a
+  suggested spelling for an abbreviation, unless the glossary or the allowlist defines the
+  word.
 - AC-7.8 WHEN the engineer selects an open decision, THE tool SHALL show the question,
   context, options with their trade-offs, and recommendation it carries.
 - AC-7.9 WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in
   the decision's thread.
 - AC-7.10 WHEN the engineer chooses a decision's option, THE tool SHALL wake a listening
   agent with a decision.chosen event.
-- AC-7.11 THE tool SHALL link each punch-list item to its element and to its source
-  location.
+- AC-7.11 THE tool SHALL link each punch-list item to its element.
+- AC-7.12 WHEN the engineer runs foundry studio with --check, THE tool SHALL exit non-zero
+  while the punch list is not empty.
+- AC-7.13 THE tool SHALL link each punch-list item to its source location.
 
 ### US-8 Work in a design IDE
 The studio behaves like the IDE the engineer already uses: a workbench, keyboard-first,
@@ -159,6 +181,8 @@ with the model's source one keystroke from any element.
   Explorer with its change (added, modified, uses, impact), as a source-control view does.
 - AC-8.7 WHEN the engineer views an element's definition, THE tool SHALL link to the same
   line in their editor.
+- AC-8.8 WHERE the model is a feature delta, THE tool SHALL list the feature's added,
+  modified, used, and impacted elements in a Changes view.
 
 ### US-9 Stay in the loop with the agent
 A comment is only useful if someone answers it. Every review action lands in an event log
@@ -175,6 +199,24 @@ the agent listens to, and the engineer can see whether anyone is listening.
   engineer's, THE tool SHALL mark the thread as awaiting an answer.
 - AC-9.6 WHEN the punch list's counts change, THE tool SHALL append a problems.changed
   event to the feature's event log.
+- AC-9.7 WHEN the engineer posts, replies to, or reopens a comment, THE tool SHALL return
+  a listening agent's --wait with the event.
+- AC-9.8 THE tool SHALL show the feature's event log in an Activity panel.
+
+### US-10 Fold a merged feature into the system model
+When a feature merges, the system should learn what it added without anyone copying
+elements by hand, and the feature's own model should keep saying what it added.
+- AC-10.1 WHEN the engineer folds a feature, THE tool SHALL append the feature, the date,
+  and a checksum of its elements to the fold log.
+- AC-10.2 THE tool SHALL derive the system model from its snapshot and every folded
+  feature's delta, in fold order.
+- AC-10.3 WHERE a feature is folded, THE tool SHALL check its model against the system
+  model as it stood before its fold.
+- AC-10.4 IF a folded feature's elements no longer match its fold's checksum, THEN THE
+  tool SHALL reject the model, naming the feature and its fold date.
+- AC-10.5 IF the engineer folds a feature that is already folded, has no base, or does not
+  load, THEN THE tool SHALL refuse and change nothing.
+- AC-10.6 WHERE a feature is folded, THE tool SHALL show its fold date in the status bar.
 <!-- /generated:functional-requirements -->
 
 ## Non-functional requirements
@@ -198,7 +240,8 @@ the agent listens to, and the engineer can see whether anyone is listening.
 
 ## Out of scope (first build)
 Real-time multi-user collaboration; anchoring to diagram regions (clusters) or prose
-sections; persisting ADRs from the UI; editing the model from the UI; auto-layout
-beyond Graphviz; rendering a live codebase's actual architecture (the conformance problem:
-the `design-conformance` roadmap card). The first build reviews the *design*, not the
-running system.
+sections; persisting ADRs from the UI; editing the model from the UI; auto-layout beyond
+Graphviz; rendering a live codebase's actual architecture (the conformance problem: the
+`design-conformance` roadmap card). Squashing old folds into the system snapshot waits
+until the fold log grows long. The first build reviews the *design*, not the running
+system.

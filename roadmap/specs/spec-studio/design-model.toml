@@ -15,22 +15,27 @@ model-owned blocks of the foundry spec an agent builds from."""
 [[story]]
 id = "US-1"
 title = "See the design as two diagrams"
+summary = "A reviewer understands a design from its shape: how the parts talk and what the data holds. Two views drawn from one model show both."
 
 [[story]]
 id = "US-2"
 title = "Select and comment on any part"
+summary = "Feedback is only actionable when it points at something, so every comment anchors to one element and the agent knows exactly what to change."
 
 [[story]]
 id = "US-3"
 title = "A side bar for the model and its comments"
+summary = "The engineer wants the whole model and every thread one click away, and the canvas to themselves when they need it."
 
 [[story]]
 id = "US-4"
 title = "Align, then generate the spec"
+summary = "Once the design is agreed, the spec should say the same thing, without anyone retyping it."
 
 [[story]]
 id = "US-5"
 title = "Review both requirement kinds"
+summary = "Performance, reliability, and the other qualities shape a design as much as features do, so they get the same review."
 
 [[story]]
 id = "US-6"
@@ -51,6 +56,11 @@ summary = "The studio behaves like the IDE the engineer already uses: a workbenc
 id = "US-9"
 title = "Stay in the loop with the agent"
 summary = "A comment is only useful if someone answers it. Every review action lands in an event log the agent listens to, and the engineer can see whether anyone is listening."
+
+[[story]]
+id = "US-10"
+title = "Fold a merged feature into the system model"
+summary = "When a feature merges, the system should learn what it added without anyone copying elements by hand, and the feature's own model should keep saying what it added."
 
 [[requirement]]
 id = "AC-1.1"
@@ -101,6 +111,18 @@ story = "US-1"
 statement = "WHEN the engineer resets the layout, THE tool SHALL return every design card to its laid-out place."
 
 [[requirement]]
+id = "AC-1.9"
+kind = "functional"
+story = "US-1"
+statement = "IF the design model does not load, THEN THE tool SHALL show the error, naming the file and the element, instead of a view."
+
+[[requirement]]
+id = "AC-1.10"
+kind = "functional"
+story = "US-1"
+statement = "IF Graphviz dot is missing or older than 2.42, THEN THE tool SHALL name the command that installs it."
+
+[[requirement]]
 id = "AC-2.1"
 kind = "functional"
 story = "US-2"
@@ -117,6 +139,18 @@ id = "AC-2.3"
 kind = "functional"
 story = "US-2"
 statement = "WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new status."
+
+[[requirement]]
+id = "AC-2.4"
+kind = "functional"
+story = "US-2"
+statement = "IF a comment names an element the model does not have, THEN THE tool SHALL reject it and store nothing."
+
+[[requirement]]
+id = "AC-2.5"
+kind = "functional"
+story = "US-2"
+statement = "WHILE a comment's element is no longer in the model, THE tool SHALL list the comment flagged orphaned."
 
 [[requirement]]
 id = "AC-3.1"
@@ -177,6 +211,12 @@ statement = "WHILE a generated block differs from the model, THE gate SHALL fail
 touches = ["component:spec-generator", "component:gate-suite"]
 
 [[requirement]]
+id = "AC-4.7"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer runs foundry studio with --schema, THE tool SHALL print the JSON Schema of design-model.toml."
+
+[[requirement]]
 id = "AC-5.1"
 kind = "functional"
 story = "US-5"
@@ -192,13 +232,13 @@ statement = "WHEN the engineer comments on a non-functional requirement, THE too
 id = "AC-6.1"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a feature model names a base system model, THE tool SHALL resolve each touched element id against it and reject an id that does not resolve."
+statement = "IF a feature model touches an element id its base does not have, THEN THE tool SHALL reject the model, naming the id."
 
 [[requirement]]
 id = "AC-6.2"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a feature model defines an element its base already has, THE tool SHALL reject the redefinition and point to a touch instead."
+statement = "IF a feature model defines an element its base already has, THEN THE tool SHALL reject the redefinition and point to a touch instead."
 
 [[requirement]]
 id = "AC-6.3"
@@ -216,7 +256,7 @@ statement = "WHEN the engineer switches to the System scope, THE tool SHALL show
 id = "AC-6.5"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id outside the feature's focus set."
+statement = "IF a requirement lists an element id outside the feature's focus set, THEN THE tool SHALL reject the model, naming the id."
 
 [[requirement]]
 id = "AC-6.6"
@@ -228,13 +268,13 @@ statement = "WHILE a decision affects several elements, THE tool SHALL show it o
 id = "AC-6.7"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a decision names an affected element id that does not resolve, THE tool SHALL reject it."
+statement = "IF a decision names an affected element id that does not resolve, THEN THE tool SHALL reject the model, naming the id."
 
 [[requirement]]
 id = "AC-6.8"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a feature's decision affects an element outside the feature's focus set, THE tool SHALL reject it."
+statement = "IF a feature's decision affects an element outside the feature's focus set, THEN THE tool SHALL reject the model, naming the id."
 
 [[requirement]]
 id = "AC-6.9"
@@ -276,7 +316,7 @@ statement = "WHEN the engineer presses N, THE tool SHALL move the canvas to the 
 id = "AC-7.5"
 kind = "functional"
 story = "US-7"
-statement = "WHEN the engineer runs foundry studio with --check, THE tool SHALL print the punch list and exit non-zero while it is not empty."
+statement = "WHEN the engineer runs foundry studio with --check, THE tool SHALL print the punch list grouped by kind."
 
 [[requirement]]
 id = "AC-7.6"
@@ -288,7 +328,7 @@ statement = "WHILE the punch list is empty, THE tool SHALL show the feature as r
 id = "AC-7.7"
 kind = "functional"
 story = "US-7"
-statement = "WHEN a name the feature defines contains a known abbreviation or a word of three letters or fewer with no vowel, THE tool SHALL list it on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines it."
+statement = "WHEN a name the feature defines contains a known abbreviation or a word of three letters or fewer with no vowel, THE tool SHALL list the name on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines the word."
 
 [[requirement]]
 id = "AC-7.8"
@@ -315,7 +355,19 @@ touches = ["component:foundry-studio", "component:event-log"]
 id = "AC-7.11"
 kind = "functional"
 story = "US-7"
-statement = "THE tool SHALL link each punch-list item to its element and to its source location."
+statement = "THE tool SHALL link each punch-list item to its element."
+
+[[requirement]]
+id = "AC-7.12"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer runs foundry studio with --check, THE tool SHALL exit non-zero while the punch list is not empty."
+
+[[requirement]]
+id = "AC-7.13"
+kind = "functional"
+story = "US-7"
+statement = "THE tool SHALL link each punch-list item to its source location."
 
 [[requirement]]
 id = "AC-8.1"
@@ -360,6 +412,13 @@ story = "US-8"
 statement = "WHEN the engineer views an element's definition, THE tool SHALL link to the same line in their editor."
 
 [[requirement]]
+id = "AC-8.8"
+kind = "functional"
+story = "US-8"
+statement = "WHERE the model is a feature delta, THE tool SHALL list the feature's added, modified, used, and impacted elements in a Changes view."
+touches = ["component:foundry-studio"]
+
+[[requirement]]
 id = "AC-9.1"
 kind = "functional"
 story = "US-9"
@@ -394,6 +453,62 @@ id = "AC-9.6"
 kind = "functional"
 story = "US-9"
 statement = "WHEN the punch list's counts change, THE tool SHALL append a problems.changed event to the feature's event log."
+
+[[requirement]]
+id = "AC-9.7"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the engineer posts, replies to, or reopens a comment, THE tool SHALL return a listening agent's --wait with the event."
+touches = ["component:event-log"]
+
+[[requirement]]
+id = "AC-9.8"
+kind = "functional"
+story = "US-9"
+statement = "THE tool SHALL show the feature's event log in an Activity panel."
+touches = ["component:foundry-studio", "component:event-log"]
+
+[[requirement]]
+id = "AC-10.1"
+kind = "functional"
+story = "US-10"
+statement = "WHEN the engineer folds a feature, THE tool SHALL append the feature, the date, and a checksum of its elements to the fold log."
+touches = ["component:cli", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.2"
+kind = "functional"
+story = "US-10"
+statement = "THE tool SHALL derive the system model from its snapshot and every folded feature's delta, in fold order."
+touches = ["component:system-model", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.3"
+kind = "functional"
+story = "US-10"
+statement = "WHERE a feature is folded, THE tool SHALL check its model against the system model as it stood before its fold."
+touches = ["component:fold-log"]
+
+[[requirement]]
+id = "AC-10.4"
+kind = "functional"
+story = "US-10"
+statement = "IF a folded feature's elements no longer match its fold's checksum, THEN THE tool SHALL reject the model, naming the feature and its fold date."
+touches = ["component:fold-log"]
+
+[[requirement]]
+id = "AC-10.5"
+kind = "functional"
+story = "US-10"
+statement = "IF the engineer folds a feature that is already folded, has no base, or does not load, THEN THE tool SHALL refuse and change nothing."
+touches = ["component:cli"]
+
+[[requirement]]
+id = "AC-10.6"
+kind = "functional"
+story = "US-10"
+statement = "WHERE a feature is folded, THE tool SHALL show its fold date in the status bar."
+touches = ["component:foundry-studio"]
 
 [[requirement]]
 id = "NFR-1"
@@ -454,11 +569,14 @@ label = "what's left"
 [[component.interaction]]
 to = "git"
 label = "branch"
+[[component.interaction]]
+to = "fold-log"
+label = "projects the system model"
 
 [[component]]
 name = "renderer"
 kind = "module"
-summary = "to_graph, to_dot, layout: dot places the design cards; the page draws them"
+summary = "to_dot and layout (graph.py builds the view graph): dot places the design cards; the page draws them"
 [[component.interaction]]
 to = "dot"
 label = "dot -Tjson0"
@@ -479,7 +597,12 @@ label = "base"
 [[component]]
 name = "system-model"
 kind = "store"
-summary = "knowledge/architecture/design-model.toml: the repo's current architecture and data model, kept current"
+summary = "knowledge/architecture/design-model.toml: the snapshot, the system model before any fold in the fold log"
+
+[[component]]
+name = "fold-log"
+kind = "store"
+summary = "knowledge/architecture/folds.toml: the features folded into the system model, in order, each with its date and checksum (append-only)"
 
 [[component]]
 name = "event-log"
@@ -531,7 +654,7 @@ title = "Check the page with Playwright in CI"
 status = "accepted"
 affects = ["component:foundry-studio"]
 question = "How are the behaviors only a browser shows checked?"
-context = "As of 2026-12-05, fourteen criteria (drag, palette, Inspector, decorations, folding, …) had no committed check; scripts lived outside the repo."
+context = "As of 2026-12-05, the criteria only a browser shows (drag, palette, Inspector, decorations, folding, …) had no committed check; scripts lived outside the repo."
 recommended = "playwright-in-ci"
 chosen = "playwright-in-ci"
 [[decision.option]]
@@ -545,7 +668,7 @@ tradeoffs = "Regressions go unseen."
 
 [[decision]]
 id = "card-name"
-title = "Name the card spec-studio; CLI foundry studio"
+title = "Name the roadmap card spec-studio; CLI foundry studio"
 status = "accepted"
 affects = ["component:foundry-studio"]
 
@@ -605,9 +728,25 @@ affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "fold-at-merge"
-title = "The agent folds a merged feature's delta into the system model by hand, in the merging PR"
+title = "Fold a merged feature by appending it to the fold log; the system model is the snapshot plus every fold, in order"
 status = "accepted"
-affects = ["component:system-model"]
+affects = ["component:system-model", "component:fold-log"]
+question = "When a feature merges, how does the system model learn what it added, and how does the feature's own model stay loadable?"
+context = "Copying a merged feature's elements into the system model makes the feature redefine elements its base now holds: the loader rejects it and the gate goes red, though nothing is wrong."
+recommended = "fold-log"
+chosen = "fold-log"
+[[decision.option]]
+name = "fold-log"
+summary = "The merging PR appends the feature, its date, and a checksum to an ordered fold log; the system model is derived from the snapshot plus every fold; a folded feature is checked against the system before its fold."
+tradeoffs = "Loading a feature reads every folded model before it; squashing old folds is a later concern."
+[[decision.option]]
+name = "defer-to-a-card"
+summary = "Fold nothing in this roadmap card; design the mechanism in a follow-up roadmap card."
+tradeoffs = "Later features cannot touch spec-studio's elements until then."
+[[decision.option]]
+name = "accept-identical"
+summary = "Let a feature define an element its base already holds unchanged."
+tradeoffs = "After the fold the feature's elements read as pre-existing: its decorations vanish and its generated spec drifts."
 
 [[decision]]
 id = "rename-policy"
@@ -629,7 +768,7 @@ affects = ["component:design-model.toml"]
 
 [[decision]]
 id = "punch-list-panel"
-title = "The punch list is a Problems-style panel: the whole list grouped with file:line, N / Shift+N to step, the same list from foundry studio --check"
+title = "The punch list is a Problems-style panel: the whole list grouped with path:line, N / Shift+N to step, the same list from foundry studio --check"
 status = "accepted"
 affects = ["component:punch-list"]
 
@@ -647,7 +786,7 @@ affects = ["component:punch-list"]
 
 [[decision]]
 id = "punch-list-scope"
-title = "The punch list ignores source paths for now (that is the conformance card)"
+title = "The punch list ignores source paths for now (that is the design-conformance roadmap card)"
 status = "accepted"
 affects = ["component:punch-list"]
 
@@ -659,7 +798,7 @@ affects = ["component:event-log"]
 
 [[decision]]
 id = "headless-agent"
-title = "Unattended answers: foundry studio --agent"
+title = "Unattended answers: the studio-agent roadmap card"
 status = "accepted"
 chosen = "follow-up-card"
 affects = ["component:foundry-studio"]
@@ -668,11 +807,11 @@ context = "Today an agent answers only while a session runs 'foundry studio <fea
 recommended = "follow-up-card"
 [[decision.option]]
 name = "build-in-card"
-summary = "Build 'foundry studio <feature> --agent' in this card: it loops on --wait, asks a harness through the adapters 'foundry run' uses, and posts each reply."
-tradeoffs = "A harness run per comment; the edit-rights rule has to be settled now; widens this card."
+summary = "Build 'foundry studio <feature> --agent' in this roadmap card: it loops on --wait, asks a harness through the adapters 'foundry run' uses, and posts each reply."
+tradeoffs = "A harness run per comment; the edit-rights rule has to be settled now; widens this roadmap card."
 [[decision.option]]
 name = "follow-up-card"
-summary = "Make it a card of its own with its own spec; a listening session answers until then."
+summary = "Make it a roadmap card of its own with its own spec; a listening session answers until then."
 tradeoffs = "Comments wait until someone opens a session."
 
 [[decision]]
@@ -734,6 +873,9 @@ label = "studio --reply"
 [[touch.interaction]]
 to = "punch-list"
 label = "studio --check"
+[[touch.interaction]]
+to = "fold-log"
+label = "studio --fold"
 
 [[touch]]
 id = "component:engineer"
@@ -754,11 +896,8 @@ label = "reads"
 to = "design-model.toml"
 label = "edits"
 [[touch.interaction]]
-to = "system-model"
-label = "folds the delta in at merge"
-[[touch.interaction]]
 to = "cli"
-label = "foundry studio --wait, --reply, --check"
+label = "foundry studio --wait, --reply, --check, --fold"
 
 [[touch]]
 id = "component:scenarios"
@@ -854,6 +993,10 @@ label = "layout"
 to = "CommentError"
 kind = "depends-on"
 label = "post_comment"
+[[entity.relationship]]
+to = "Fold"
+kind = "depends-on"
+label = "folds"
 
 [[entity]]
 name = "Touch"
@@ -1010,6 +1153,16 @@ fields = [
   { name = "name", type = "str" },
   { name = "summary", type = "str" },
   { name = "tradeoffs", type = "str", optional = true },
+]
+
+[[entity]]
+name = "Fold"
+context = "Design model"
+summary = "one entry of the fold log: a merged feature whose delta the system model now includes"
+fields = [
+  { name = "feature", type = "str (a roadmap/specs/ directory name)" },
+  { name = "folded_on", type = "ISO-8601 date" },
+  { name = "checksum", type = "sha256:<hex> of the element ids the feature defines" },
 ]
 
 [[entity]]

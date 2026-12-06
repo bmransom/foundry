@@ -103,8 +103,8 @@ def explorer_tree(m: DesignModel, scope: str = "system", evidence: dict[str, str
 
 
 def changes_tree(m: DesignModel) -> list[TreeItem]:
-    """The Changes view: Added, Modified, Uses, Impacted (with each dependency path); empty
-    without a base. A used element that a change impacts shows under both Uses and Impacted."""
+    """The Changes view: Added, Modified, Uses, Impact (with each dependency path); empty
+    without a base. A used element that a change impacts shows under both Uses and Impact."""
     if m.system is None:
         return []
     deco, fs = decorations(m), focus_set(m)
