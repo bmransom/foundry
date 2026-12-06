@@ -223,7 +223,7 @@ copying elements by hand, and the feature's own model should keep saying what it
   change nothing.
 - AC-10.6 WHILE a feature is folded, THE tool SHALL show its fold date in the status bar.
 - AC-10.7 WHEN the engineer folds the feature that is the last fold, THE tool SHALL
-  re-record its entry from the system model before it, even when its structure or that
+  re-record its entry against the system model before it, even when its structure or that
   system changed.
 - AC-10.8 WHILE a feature touches a component or an entity with change remove, THE tool
   SHALL mark the element removed on the canvas, in the Explorer, and in the Changes view.
@@ -232,11 +232,13 @@ copying elements by hand, and the feature's own model should keep saying what it
   every decision's affects.
 - AC-10.10 IF a touch with change remove names anything but a component or an entity, or
   carries interactions, THEN THE tool SHALL reject the model, naming the touch.
-- AC-10.11 IF a Done roadmap card's Id names a spec directory whose design model has a
+- AC-10.11 IF a Done roadmap card's Spec names a spec directory whose design model has a
   base, and that feature is missing from the fold log, THEN THE gate SHALL fail, naming
   the card.
 - AC-10.12 IF a feature adds an edge to an element it removes, or touches a field of an
   entity it removes, THEN THE tool SHALL reject the model, naming the edge or the touch.
+- AC-10.13 WHILE a feature removes an element, THE tool SHALL mark the element removed in
+  the feature's generated diagrams.
 <!-- /generated:functional-requirements -->
 
 ## Non-functional requirements

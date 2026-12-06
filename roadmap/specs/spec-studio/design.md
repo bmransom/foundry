@@ -21,8 +21,8 @@ spec, and the fold log live in version-controlled files; the tool flags coined t
 | ADR persistence | out of scope; `Decision.adr_ref` is an authored pointer | the prototype's `persist_adr` also needs a rationale; the studio `Decision` carries the question, options, and choice (AC-7.8), not the rationale |
 | Validation | the dataclasses are the one schema: fields carry their TOML key, owner, and name rules; `schema.py` loads from them and emits JSON Schema | foundry-v2 NF-2 keeps runtime deps stdlib-only, so Pydantic is out; this keeps its two wins (declarative fields, an editor schema) — cross-struct rules are custom either way |
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may (the gate and the generator use each other: the gate's drift check calls the generator, which calls the gate's prose linter; their modules do not cycle) | data models carry back-references (Component ↔ Interaction) and recursion (TreeItem); a cycle collapses into one wave of `build_order` |
-| Feature focus | a feature model is a **delta** on the system model (its snapshot `knowledge/architecture/design-model.toml`, which `base` names, plus the fold log), naming the existing elements it modifies, uses, or removes by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model's snapshot lives under `knowledge/architecture/`, and each feature is folded into the system model at merge (see Folding) |
-| Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note, and a remove touch retires an element; a merged feature is folded (see §Folding); renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
+| Feature focus | a feature model is a **delta** on the system model (its snapshot `knowledge/architecture/design-model.toml`, which `base` names, plus the fold log), naming the existing elements it modifies, uses, or removes by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model's snapshot lives under `knowledge/architecture/`, and each feature is folded into the system model at the git merge (see Folding) |
+| Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; a merged feature is folded (see §Folding); renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
 | Generate direction (2026-12-05) | **regenerate in place**: `write_specs` rewrites only the blocks it marks as generated (`<!-- generated:<name> -->` … `<!-- /generated:<name> -->`); hand-written sections between them are kept; `foundry studio <feature> --check` and the gate fail when a generated block no longer matches the model | the engineer's choice (review c5): the model stays the single source (NFR-2), and kept hand-written sections mean the model need not carry everything |
 | What the model generates (2026-12-05) | **hand-written sections**: the model generates the requirements (functional by story, non-functional) and both diagrams (components, classes); the vocabulary, the Public surface, invariants, metrics, and tasks stay hand-written sections `write_specs` keeps | the engineer approved the recommendation (`spec-feasibility`): rationale and other prose fit TOML poorly; a section moves into the model once its hand-written text starts repeating the model. No tool checks a hand-written section against the model; the spec review does |
 | Folding (2026-12-06) | **a fold log**: a merged feature is recorded, never copied; the system model is the snapshot plus every fold, in order. The rules are in §Folding | the engineer's choice (decision `fold-at-merge`): copying a merged feature's elements made it redefine its own base, so the gate went red on a correct merge. Event sourcing (state is a fold over immutable events), migration history tables (Flyway, Liquibase: applied once, checksummed), and Git (a commit records its parent's hash) keep history and derive the current state |
@@ -76,7 +76,8 @@ are listed here.
   element id of a component, an entity, or a field; unique among the touches; resolves in
   the system model — an interaction or a relationship changes through its owner), `change`
   (`modify` | `use` | `remove`; `remove` is in §Folding), `note` (optional),
-  `interactions` (new outgoing edges from a touched component; the merge appends them).
+  `interactions` (new outgoing edges from a touched component; the merged model carries
+  them).
 - **`Story`** — `id` (`US-<n>`, unique), `title`, `summary` (optional: the story's why,
   generated under its heading).
 - **`Requirement`** — `id` (unique; a functional one is `AC-<n>.<m>`, the only form a
@@ -187,13 +188,15 @@ entry's id are the same string:
   specs directory is the parent of the feature's own directory.
 - **`fold_log(snapshot) -> list[Fold]`**, **`system_model(snapshot, specs_dir,
   before=None) -> DesignModel`**, **`fold_step(merged) -> DesignModel`**,
-  **`structure(model) -> dict`**, **`checksum(structure) -> str`**, **`fold(repo_root,
-  feature) -> Fold`** — the fold (§Folding). `fold_log` rejects a malformed entry, a
-  duplicate feature, or an unknown key with a `ModelError` naming `folds.toml`. They live
-  in `src/foundry/studio/fold.py`; `before` is a feature name; `load_model` calls
-  `system_model`, which parses folded features itself, so the two never recurse;
-  `checksum` is `sha256:` plus the hex digest of a structure's canonical JSON (Wire
-  formats).
+  **`structure(model) -> dict`**, (`structure` gives the feature form for a model with a
+  `base`, over its parsed, unmerged tables — `fold` and `system_model` both pass that —
+  and the system form for a model without one), **`checksum(structure) -> str`**,
+  **`fold(repo_root, feature) -> Fold`** — the fold (§Folding). `fold_log` rejects a
+  malformed entry, a duplicate feature, or an unknown key with a `ModelError` naming
+  `folds.toml`. They live in `src/foundry/studio/fold.py`; `before` is a feature name;
+  `load_model` calls `system_model`, which parses folded features itself, so the two never
+  recurse; `checksum` is `sha256:` plus the hex digest of a structure's canonical JSON
+  (Wire formats).
 - **`focus_set(model) -> dict[str, str]`** — element id → `new` | `modify` | `use` |
   `remove`: every element the feature defines (and its fields, rows, edges) is `new`; each
   touch keeps its `change` (`modify`, `use`, or `remove`). Empty for a model without a
@@ -436,9 +439,11 @@ label}]}]}`. The system model's is `{components, entities, decisions}` in the sa
 over all of it. Canonical JSON has sorted keys, no whitespace, UTF-8, and unescaped
 non-ASCII, as RFC 8785 (JCS) has for the strings, booleans, and nulls a structure holds; a
 checksum is `sha256:` plus the hex SHA-256 of those bytes. Prose — summaries, statements,
-titles, notes, a decision's status — and the order of tables are outside it. Story and
-requirement ids are in a feature's structure so its Scenario tags stay valid: a folded
-feature gains no new criterion.
+titles, notes, a decision's status — and the order of tables are outside it. Generated
+diagrams list elements in model order, so reordering tables in the snapshot or a folded
+model drifts later features' blocks until they regenerate. Story and requirement ids are
+in a feature's structure so its Scenario tags stay valid: a folded feature gains no new
+criterion.
 
 Generated blocks in `roadmap/specs/<feature>/*.md` — tool-written between hand-written
 text: `<!-- generated:<name> · edit design-model.toml, not this block -->` on one line,
@@ -455,69 +460,76 @@ These rules live here once; the Public surface, the Invariants, and the glossary
 here.
 
 **Recording.** The merging PR's last commit runs `foundry studio <feature> --fold`. It
-loads the feature, applies `fold_step` to check the next system model loads, appends a
-`Fold` to `knowledge/architecture/folds.toml` (creating the file when absent), prints
-`folded <feature> on <date>: <checksum>`, and exits 0; `fold()` raises `ModelError` with
-the reason when it refuses. It exits 2, changing nothing, when the feature has no `base`,
-does not load, or is folded but not the last fold.
+loads the feature with every check, appends a `Fold` to
+`knowledge/architecture/folds.toml` (creating the file when absent), prints `folded
+<feature> on <date>: <checksum>`, and exits 0; `fold()` raises `ModelError` with the
+reason when it refuses. It exits 2, changing nothing, when the feature has no `base`, does
+not load, or is folded but not the last fold.
 
 **Refolding.** Folding the last fold's feature again re-records its entry: `fold` loads
 that feature against the system model before it, checks every earlier fold, skips the
 entry's own `checksum` and `parent`, recomputes both, and records the refold's day as
 `folded_on`. The merging PR refolds after review findings, a rebase onto a newer fold, or
 a structural edit. Only that PR refolds its entry; with no git in the loop nothing detects
-a merge, so a merged fold refolded later is a known gap.
+a merge, so a merged fold refolded later is a known gap; so is a snapshot edit while the
+log has one fold, which a refold of that fold absorbs.
 
-**The fold step.** `fold_step(merged) -> DesignModel` turns one feature's merge into the
-next system model. It keeps the merge's components, entities, and decisions (touch
-interactions already sit on the touched components), applies each `remove` touch, and
-drops the feature's stories, requirements, and touches. A removed component leaves with
-every interaction to or from it; a removed entity leaves with its fields and every
-relationship to or from it; the removed element's id, and a removed entity's field ids,
-leave every decision's `affects`; a decision left affecting nothing becomes a design card
-of its own. The result keeps the snapshot's `feature`, `title`, and `summary`.
+**The fold step.** `fold_step(merged) -> DesignModel` turns one feature's merged model
+into the next system model. It keeps the merged model's components, entities, and
+decisions (touch interactions already sit on the touched components), applies each
+`remove` touch, and drops the feature's stories, requirements, and touches. A removed
+component leaves with every interaction to or from it; a removed entity leaves with its
+fields and every relationship to or from it; the removed element's id, and a removed
+entity's field ids, leave every decision's `affects`; a decision left affecting nothing
+becomes a design card of its own. The result keeps the snapshot's `feature`, `title`, and
+`summary`; a system model has no stories or requirements, and a snapshot with any is a
+`ModelError`.
 
 **Deriving the system model.** `system_model(snapshot, specs_dir, before=None)` starts
 from the snapshot and, for each fold in order until `before`, parses that feature's tables
 without the cross-struct checks, compares the fold's `parent` with the structure of the
 system so far and its `checksum` with the feature's structure, then applies `fold_step` to
-their merge. A fold is trusted by its checksums, as Flyway trusts an applied migration's;
-the full checks run when the feature folds and whenever it is loaded itself. A mismatch is
-a `ModelError` naming the feature and its fold date, or the snapshot when the first fold's
-`parent` no longer matches. A fold whose feature directory is gone, a folded model with no
-`base` or whose `base` names another snapshot, or a feature listed twice is a `ModelError`
-naming the fold. Results are cached by the stamps of the snapshot, the fold log, and the
-folded models, so the server and the gate derive each system model once.
+their merged model. A fold is trusted by its checksums, as Flyway trusts an applied
+migration's; the full checks run when the feature folds and whenever it is loaded itself.
+A mismatch is a `ModelError` naming the feature and its fold date, or the snapshot when
+the first fold's `parent` no longer matches. A fold whose feature directory is gone, a
+folded model with no `base` or whose `base` names another snapshot, or a feature listed
+twice is a `ModelError` naming the fold. Results are cached by the stamps of the snapshot,
+the fold log, and the folded models, so the server and the gate derive each system model
+once.
 
-**Loading a feature.** With a `base`, an in-flight feature merges with the system model
-after every fold. A folded feature merges with the system model before its own fold and
+**Loading a feature.** With a `base`, an in-flight feature loads against the system model
+after every fold. A folded feature loads against the system model before its own fold and
 checks its own fold, so a lone fold cannot change silently; its System scope shows the
-system as of its fold. The merge keeps everything the feature authored and the elements it
-removes.
+system as of its fold. Passing `system` (the internal path `fold` and `system_model` use)
+skips that own-fold check. The merged model keeps everything the feature authored and the
+elements it removes.
 
 **Removing.** A `remove` touch names a component or an entity of the system model and
 carries no interactions. It is a change: `focus_set` marks it `remove`, its focus tier is
 `change`, its dependents are impact, and `decorations` gives it, its fields, and every
 edge to or from it `D`; a decision row keeps its decision's own decoration. The canvas
 draws it struck red; the Explorer and the Changes view's Removed group list it; the
-generated diagrams mark it (`classDef removed`, `<<removed>>`). A feature may not add an
-edge to an element it removes or touch a field of an entity it removes. A rename is a
-feature that removes the old element and adds the new one. `definitions` points to the
-latest fold that defines an id, else the snapshot; a folded feature's `files` and
-`/api/source` cover the folds before it.
+generated diagrams mark it (`classDef removed`, `<<removed>>`, and a legend line: "Red,
+dashed: existing ones it removes"). A feature may not add an edge to an element it removes
+or touch a field of an entity it removes. A rename is a feature that removes the old
+element and adds the new one. `definitions` points to the latest fold that defines an id,
+else the snapshot; a folded feature's `files` and `/api/source` cover the folds before it.
 
 **Immutability and repair.** The snapshot's structure freezes once the log has a fold, so
-the system changes only through a feature and its fold. Only the last fold may be
-refolded, and only the last fold's merge may be reverted, which removes its entry; to undo
+the system changes only through a feature and its fold. `--fold` refolds only the last
+fold, and only the last fold's git merge may be reverted, which removes its entry; to undo
 an older fold, a new feature removes what it added. A folded feature's spec directory is
-permanent. A loader rule that rejects an already-folded model is a convention break and
-ships with its migration, re-recording the folds it affects.
+permanent. A loader rule that rejects an already-folded model ships with a fold migration
+in the same PR: a script that re-records the folds it affects, the one way to re-record a
+fold that is not the last.
 
-**The Done-card check.** `gate/generated.py` reads the board with
-`foundry.board.parse_board` and fails when a Done roadmap card's Id names a spec directory
-whose design model has a `base` and that feature is missing from the fold log beside that
-base (AC-10.11). A card is Done when its Status cell starts with `Done` or `**Done**`;
-Id-less rows and roadmap cards whose Id names no such directory are outside the check.
+**The Done-card check.** `gate/folds.py` reads the board with `foundry.board.parse_board`
+and fails when a Done roadmap card's Spec column names a spec directory whose design model
+has a `base` and that feature is missing from the fold log beside that base (AC-10.11). A
+card is Done when its Status cell starts with `Done` or `**Done**`; A roadmap card whose
+Spec names no such directory is outside the check; any Done card naming one requires its
+fold.
 
 **Out of scope.** Squashing folds into the snapshot waits until a feature's load passes 1
 s (the fold metric). Changing an existing element's structure, such as a new field on an
@@ -781,6 +793,7 @@ classDiagram
   DesignModel ..> ModelError : raises
   DesignModel ..> RendererError : layout
   DesignModel ..> CommentError : post_comment
+  DesignModel ..> Fold : system_model
   Touch "1" *-- "*" Interaction : interactions
   Requirement --> Story : story
   Component "1" *-- "*" Interaction : interactions
@@ -819,5 +832,7 @@ link in `knowledge/index.md`. The **Open decision** row stayed, redefined to the
 ## Open questions
 
 ```json
-{"open_questions": []}
+{"open_questions": [
+  {"topic": "evidence", "question": "Scenario tags are global (@AC-n.m); once a second design-model feature reuses AC ids, its criteria count as checked by another feature's Scenarios. Scope tags per feature (a feature tag, or by .feature file) in a follow-up roadmap card?"}
+]}
 ```

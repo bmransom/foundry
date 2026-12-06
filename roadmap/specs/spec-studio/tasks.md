@@ -160,26 +160,27 @@ card.
   --fold` (re-records only the last fold); `definitions`, `/api/source`, and `files` cover
   the snapshot and the folded models; the version, the view cache, and `model.reloaded`
   cover the fold inputs; `/api/state` carries `fold`, which the status bar shows; the gate
-  prints a `ModelError` whole, and fails when a Done roadmap card's feature is missing
-  from the fold log. *Gate: pytest — after feature A folds, feature B can touch A's
-  component and redefining it fails; A still loads, its focus set still marks its elements
-  `new`, and its generated blocks do not drift; a lone folded A fails when an element is
-  renamed or its kind changes, naming A and its date, and when the snapshot's structure
-  changes, naming the snapshot, while a prose edit passes; folds apply in order; folding
-  without a base, with a broken model, or a fold that is not the last changes nothing, and
-  refolding the last re-records it even after a structural edit or a rebase; `fold_log`
-  rejects a malformed entry, a duplicate feature, and an unknown key; a folded model whose
-  `base` names another snapshot fails; a Done card whose feature is unfolded fails the
-  gate, naming the card; the derived system model is cached by its inputs, and the version
-  and `model.reloaded` change when a fold input does; a missing folded feature names its
-  fold; F12 on a folded element opens its feature's file; 50 dog-food-sized synthetic
-  folds load in < 1 s; Playwright shows the fold date; Scenarios tagged AC-10.1–10.7 and
-  10.11.*
+  prints a `ModelError` whole, and `gate/folds.py` fails when a Done roadmap card's
+  feature is missing from the fold log; the loader rejects a duplicate touch id (AC-6.11)
+  and a snapshot with stories; the glossary's Gate suite row names the new check. *Gate:
+  pytest — after feature A folds, feature B can touch A's component and redefining it
+  fails; A still loads, its focus set still marks its elements `new`, and its generated
+  blocks do not drift; a lone folded A fails when an element is renamed or its kind
+  changes, naming A and its date, and when the snapshot's structure changes, naming the
+  snapshot, while a prose edit passes; folds apply in order; folding without a base, with
+  a broken model, or a fold that is not the last changes nothing, and refolding the last
+  re-records it even after a structural edit or a rebase; `fold_log` rejects a malformed
+  entry, a duplicate feature, and an unknown key; a folded model whose `base` names
+  another snapshot fails; a Done card whose feature is unfolded fails the gate, naming the
+  card; the derived system model is cached by its inputs, and the version and
+  `model.reloaded` change when a fold input does; a missing folded feature names its fold;
+  F12 on a folded element opens its feature's file; 50 dog-food-sized synthetic folds load
+  in < 1 s; Playwright shows the fold date; Scenarios tagged AC-10.1–10.7 and 10.11.*
 - **T9** Checks for criteria the spec review found unchecked: Playwright for the Changes
   view (AC-8.8) and the Activity panel (AC-9.8); a CLI test for `--schema` (AC-4.7);
   tagged Scenarios for the existing tests of `dot`'s install command (AC-1.10) and
-  `--wait` (AC-9.7); and the loader rejecting a duplicate touch id (AC-6.11). *Gate: each
-  new test fails when its behavior is removed.*
+  `--wait` (AC-9.7); and tagged Scenarios for the duplicate-touch rule T7 adds (AC-6.11).
+  *Gate: each new test fails when its behavior is removed.*
 
 ## Wave 17 — remove touches (US-10)
 - **T7b** `change = "remove"` on a component or an entity (§Folding, Removing): a change
@@ -193,10 +194,12 @@ card.
   left affecting nothing gets its own design card; Playwright sees it struck red and the
   generated diagrams mark it; a remove touch on a field, a remove touch with interactions,
   an edge to a removed element, and a touch on a removed entity's field are rejected;
-  Scenarios tagged AC-10.8–10.10 and 10.12.*
+  Scenarios tagged AC-10.8–10.10, 10.12, and 10.13.*
 
 ## Wave 18 — review
-- **T6** A fresh-context `code-review`; apply its findings. *Gate: `CODE_REVIEW: PASS`.*
+- **T6** A fresh-context `code-review`; apply its findings. *Gate: `CODE_REVIEW: PASS`.
+  Recorded: a first round ran 2026-12-05 over Waves 0–15 (fixes in 697bebe and 95523a5);
+  this round covers the fold.*
 
 ## Wave 19 — dog-food the fold
 - **T8** Fold spec-studio as its merging PR's last commit: `foundry studio spec-studio

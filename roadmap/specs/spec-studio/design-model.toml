@@ -520,7 +520,7 @@ touches = ["component:foundry-studio"]
 id = "AC-10.7"
 kind = "functional"
 story = "US-10"
-statement = "WHEN the engineer folds the feature that is the last fold, THE tool SHALL re-record its entry from the system model before it, even when its structure or that system changed."
+statement = "WHEN the engineer folds the feature that is the last fold, THE tool SHALL re-record its entry against the system model before it, even when its structure or that system changed."
 touches = ["component:cli", "component:fold-log"]
 
 [[requirement]]
@@ -547,7 +547,7 @@ statement = "IF a touch with change remove names anything but a component or an 
 id = "AC-10.11"
 kind = "functional"
 story = "US-10"
-statement = "IF a Done roadmap card's Id names a spec directory whose design model has a base, and that feature is missing from the fold log, THEN THE gate SHALL fail, naming the card."
+statement = "IF a Done roadmap card's Spec names a spec directory whose design model has a base, and that feature is missing from the fold log, THEN THE gate SHALL fail, naming the card."
 touches = ["component:gate-suite", "component:fold-log"]
 
 [[requirement]]
@@ -555,6 +555,12 @@ id = "AC-10.12"
 kind = "functional"
 story = "US-10"
 statement = "IF a feature adds an edge to an element it removes, or touches a field of an entity it removes, THEN THE tool SHALL reject the model, naming the edge or the touch."
+
+[[requirement]]
+id = "AC-10.13"
+kind = "functional"
+story = "US-10"
+statement = "WHILE a feature removes an element, THE tool SHALL mark the element removed in the feature's generated diagrams."
 
 [[requirement]]
 id = "NFR-1"
@@ -1042,6 +1048,10 @@ label = "layout"
 to = "CommentError"
 kind = "depends-on"
 label = "post_comment"
+[[entity.relationship]]
+to = "Fold"
+kind = "depends-on"
+label = "system_model"
 
 [[entity]]
 name = "Touch"
