@@ -61,9 +61,11 @@ Generated from `design-model.toml`: edit the model, then run
   requirements, both views, and the decisions.
 
 ### US-4 Align, then generate the spec
-- AC-4.1 WHEN the engineer generates the spec, THE tool SHALL write `requirements.md`,
-  `design.md`, and `tasks.md` from the model in the repo's spec format.
-- AC-4.2 THE generated spec SHALL pass the repo's spec-stage gate.
+- AC-4.1 WHEN the engineer generates the spec, THE tool SHALL write the blocks the model
+  owns into `requirements.md` and `design.md`, and create any missing spec file,
+  `tasks.md` included, from the spec format's skeleton.
+- AC-4.2 THE spec files the tool writes SHALL pass the repo's deterministic spec checks:
+  EARS criteria, the prose linter, and the generated-block check.
 - AC-4.3 WHEN the engineer regenerates the spec, THE tool SHALL rewrite only the blocks it
   marks as generated and keep every hand-written line.
 - AC-4.4 WHEN a generated block no longer matches the model, THE tool SHALL list it on the
@@ -156,7 +158,7 @@ the agent listens to, and the engineer can see whether anyone is listening.
 - NFR-1 **Local & self-contained** (operability) — runs from one command (`foundry studio
   <feature>`) against the current repo with no external service: stdlib plus the system
   Graphviz `dot` (≥ 2.42).
-- NFR-2 **Derived / single-source** (reliability) — every view and the generated spec
+- NFR-2 **Derived / single-source** (reliability) — every view and every generated block
   derive from one design model; the UI cannot desync from it.
 - NFR-3 **Durable, inspectable state** (maintainability) — the model (`design-model.toml`)
   and its comments (`design-comments.json`) persist as version-controlled files in the

@@ -37,9 +37,16 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 | **Element id** | The one string naming a model element — its drawn element's id, its `TargetRef`, and its TOC anchor. | DOM/SVG `id`; W3C Web Annotation target. | — |
 | **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
 | **Punch list** | What is left before a feature is ready — open decisions, open comments, names to spell out, out-of-date generated blocks, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. | Construction punch list: the items to finish before handover. | — |
-
 | **depends-on** | A relationship kind: one type uses or produces another without owning it or holding it in a field — a derivation, or the error it raises. Drawn dashed. | UML's dependency relationship (the dashed `..>` arrow). | — |
 | **Generated block** | A section of a spec file between `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` that `foundry studio --generate` rewrites from the model; every line outside it is hand-written and kept. | terraform-docs (`<!-- BEGIN_TF_DOCS -->`), doctoc, markdown-magic (`AUTO-GENERATED-CONTENT`): generated regions inside hand-written markdown. | — |
+| **System model** | The repo's design model of the whole system (`knowledge/architecture/design-model.toml`); it has no base, and every feature model is a delta on it. | Structurizr's workspace model, one model of the landscape that every view draws from. | — |
+| **Feature delta** | A feature's design model: its `base` (the system model), the elements it adds, and its **touches** — the base elements it modifies or uses, by element id. | A patch against a base (diff/patch); the added/modified decorations of a source-control view. | — |
+| **Focus set** | A feature's own elements plus the ones it touches; the Focus view shows them and hides the rest. | Eclipse Mylyn's task-focused interface (a task's context filters the IDE); Nx `affected`. | — |
+| **Focus tier** | Where an element sits relative to a feature: `change` (it adds or modifies it), `impact` (it depends on a change, directly or transitively), or `context` (a change depends on it). Always "focus tier", never bare "tier" (the glossary's **Session storage tier** is unrelated). | Change impact analysis (Bohner & Arnold): the change set and the estimated impact set; Bazel `rdeps`. | — |
+| **Event log** | A feature's append-only `events.jsonl` of review actions, gitignored; agents listen to it. Distinct from the **Run ledger**, which records `foundry run` stages. | Event sourcing's append-only log; activity streams. | — |
+| **Listening** | An agent is listening while its heartbeat file is under 60 s old; the UI says so. | Presence in chat protocols (XMPP presence); heartbeat leases (Kubernetes node leases). | — |
+| **Decision** (studio) | A `[[decision]]` in a design model: an open one carries its question and options, and the engineer settles it with **Choose**. | ADRs (Nygard): context, options, decision. | **Open decision** (the prototype's `roadmap/decisions/<id>.md` file) |
+
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model.
 
@@ -64,7 +71,8 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`DesignModel`** — `feature` (equals the spec directory name), `title`, `summary`, `stories`
   (list of `Story`), `requirements` (list of `Requirement`), `components` (list of
   `Component`), `entities` (list of `Entity`), `decisions` (list of `Decision`), `base`
-  (optional path to the system model, relative to this file), `touches` (list of `Touch`).
+  (optional path to the system model, relative to this file), `touches` (list of `Touch`),
+  `system` (derived, never authored: the loaded base for a delta, else absent).
 - **`Touch`** — an existing system element this feature changes or relies on: `id` (an
   element id; resolves in the base), `change` (`modify` | `use`), `note` (optional),
   `interactions` (new outgoing edges from a touched component; the merge appends them).
@@ -153,7 +161,7 @@ same string:
 | requirement | `requirement:AC-1.1` | TOC |
 | component | `component:<name>` | architecture |
 | interaction | `interaction:<from>-><to>` | architecture |
-| decision | `decision:<id>` | architecture + TOC + Spec view |
+| decision | `decision:<id>` | architecture + TOC + Spec view; also a row on each entity card it affects |
 | entity | `entity:<name>` | data-model |
 | field | `field:<entity>.<name>` | data-model |
 | relationship | `relationship:<entity>.<label>` | data-model |
@@ -219,16 +227,18 @@ same string:
   (AC-7.9) posts "Chose <name>: <summary>" in the decision's open thread (a new one if none)
   and logs `decision.chosen`; the agent then records `chosen` and `status` in the model, so
   the tool still never writes it.
-- **`punch_list(model, comments, scenarios_dir) -> list[PunchItem]`** — what is left, in
-  order: open decisions (they unblock the design), open comments, then acceptance criteria
-  no Scenario checks, in `build_order` of the elements they touch. A criterion is checked
+- **`punch_list(model, model_path, repo_root) -> list[PunchItem]`** — what is left, in
+  order: open decisions (they unblock the design), open comments, names to spell out,
+  out-of-date generated blocks, then acceptance criteria no Scenario checks, in
+  `build_order` of the elements they touch. A criterion is checked
   when a `features/*.feature` Scenario carries its id as a tag (`@AC-7.1`); the checking
   Scenario's `path:line` is its evidence. Scoped to the focus set for a feature delta.
 - **Name check** (`names.py`, AC-7.7): every name the feature defines (components,
   entities, fields, relationship labels, decision ids) is split into words; a word is
   flagged when it is a known abbreviation (`ts` → timestamp, `cfg` → config, `ctx` →
   context, …) or three letters or fewer with no vowel — unless the glossary defines it or
-  it is on a short allowlist (`id`, `url`, `api`, `cli`, `ui`, `io`, `ok`). Each flag is a
+  it is on the allowlist of fluent terms (`id`, `url`, `api`, `cli`, … — `names.ALLOWED`); a
+  final `y` counts as a vowel (`by`, `try`). Each flag is a
   `rename` punch item, after the comments and before the unchecked criteria, with the
   suggested spelling and the name's `path:line`.
 - **CLI:** `foundry studio <feature> --check` prints the punch list grouped by kind, one
@@ -276,7 +286,7 @@ unknown or missing required key is a `ModelError`. The parent table supplies
 | `[[entity]]` | `Entity` | `name`, `summary` | `fields` (inline tables), `relationship` (array), `context` |
 | `fields` item | `Field` | `name`, `type` | `optional` (default false) |
 | `[[entity.relationship]]` | `Relationship` | `to` → `to_entity`, `kind`, `label` | — |
-| `[[decision]]` | `Decision` | `id`, `title`, `status` | `affects` (default empty), `adr_ref`, `question`, `context`, `recommended`, `chosen` |
+| `[[decision]]` | `Decision` | `id`, `title`, `status` | `affects` (default empty), `adr_ref`, `question`, `context`, `recommended`, `chosen`, `option` (array of tables) |
 | `[[decision.option]]` | `DecisionOption` | `name`, `summary` | `tradeoffs` |
 
 ```toml
@@ -362,7 +372,9 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
   hidden store.
 - A missing, too-old, or failing `dot` raises `RendererError` with the install command —
   never a blank view.
-- A generated `SpecBundle` meets the spec format's deterministic obligations (AC-4.2).
+- The spec files `--generate` writes pass the deterministic spec checks — EARS criteria,
+  the prose linter, the generated-block check (AC-4.2). `SPEC_REVIEW: CLEAN` on the whole
+  spec, generated and hand-written, is the Spec acceptance metric, not a tool guarantee.
 - Generation rewrites only the text between a block's markers; every other line of a spec
   file is the author's and survives (AC-4.3). A generated block equals what
   `generate_specs` yields for the current model, or the punch list and the gate say it
@@ -417,7 +429,6 @@ flowchart LR
   c_design_model_toml[("design-model.toml")]
   c_system_model[("system-model")]
   c_event_log[("event-log")]
-  c_headless_agent("headless-agent")
   c_design_comments_json[("design-comments.json")]
   c_punch_list["punch-list"]
   c_spec_generator["spec-generator"]
@@ -442,9 +453,6 @@ flowchart LR
   c_foundry_studio -->|"what's left"| c_punch_list
   c_renderer -->|"dot -Tjson0"| c_dot
   c_design_model_toml -->|"base"| c_system_model
-  c_headless_agent -->|"listens (--wait)"| c_event_log
-  c_headless_agent -->|"asks for an answer"| c_harness
-  c_headless_agent -->|"replies (--reply)"| c_design_comments_json
   c_punch_list -->|"open threads"| c_design_comments_json
   c_punch_list -->|"AC tags"| c_scenarios
   c_spec_generator -->|"writes"| c_spec_files
@@ -471,6 +479,9 @@ flowchart LR
   AV & DV & TOC --> UI["foundry studio: TOC · canvas · comments"]
   UI -->|click element id → TargetRef| CM["post_comment / reply / resolve"]
   CM --> STORE["design-comments.json"]
+  CM --> LOG["events.jsonl (the event log)"]
+  M --> PL["punch_list"]
+  GEN -. drift .-> GATE["foundry gate"]
   STORE -. agent edits the model .-> SRC
   M -->|aligned, --generate| GEN["generate_specs → write_specs: the generated blocks in roadmap/specs/#lt;feature#gt;/"]
 ```
@@ -494,6 +505,7 @@ classDiagram
   class TargetRef
   class Comment
   class PunchItem
+  class EventLog
   class StudioEvent
   class Reply
   class Section
@@ -520,6 +532,8 @@ classDiagram
   DesignModel ..> SpecBundle : generate_specs
   DesignModel ..> VocabularyFlag : vocabulary_flags
   DesignModel ..> ModelError : raises
+  DesignModel ..> RendererError : layout
+  Touch "1" *-- "*" Interaction : interactions
   Requirement --> Story : story
   Component "1" *-- "*" Interaction : interactions
   Interaction --> Component : to_component
@@ -530,11 +544,11 @@ classDiagram
   Comment "1" *-- "1" TargetRef : target
   Comment "1" *-- "*" Reply : thread
   Comment ..> CommentError : raises
+  EventLog ..> StudioEvent : appends
   StudioEvent --> Comment : comment
   Section "1" *-- "*" Section : children
   Graph "1" *-- "*" Node : nodes
   Graph "1" *-- "*" Edge : edges
-  Graph ..> RendererError : raises
   Edge --> Node : source
   Edge --> Node : target
   SpecBundle "1" *-- "*" GeneratedBlock : blocks
@@ -545,7 +559,7 @@ classDiagram
 ## Reuse and retirement
 
 New package `src/foundry/studio/`. From the prototype (`src/foundry/decision/`) it reuses
-`capture.glossary_terms` (NFR-5) and the stdlib `http.server` pattern. The unshipped
+the stdlib `http.server` pattern; it reads the glossary itself (`names.glossary_terms`). The unshipped
 gut-check game is parked on the local branch `attic/decision-game`. T5 retires the rest of
 the prototype: `foundry decide`, the `src/foundry/decision/` package and its tests,
 `roadmap/decisions/`, the **Open decision** / **Decision outcome** / **Decision surface**

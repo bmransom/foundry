@@ -3,8 +3,7 @@
 # spec-studio — tasks
 
 Waves ordered; each task is TDD (its test lands red first) and names its gate. New code
-lives in `src/foundry/studio/`; reuse the prototype's `glossary_terms` and server pattern;
-T5 retires the rest.
+lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires the rest.
 
 ## Wave 0 — settle the source + a sample
 - **T0** Record the source, renderer, anchoring, and name decisions (design.md
@@ -95,10 +94,7 @@ T5 retires the rest.
   gate` fail; a file without markers is refused with nothing written.*
 - **T4d** Dog-food: put the markers into this spec's requirements.md and design.md,
   generate, and pass the gate. *Gate: `foundry gate`; a fresh-context spec-review of the
-  regenerated spec returns `SPEC_REVIEW: CLEAN`.* *Gate: pytest — the
-  generated bundle carries the status header, EARS criteria, Public surface, Invariants,
-  Metrics, and both diagrams, and passes the prose linter; a fresh-context spec-review of
-  the dog-food bundle returns `SPEC_REVIEW: CLEAN`.*
+  regenerated spec returns `SPEC_REVIEW: CLEAN`.*
 
 ## Wave 4 — close
 - **T5** Knowledge: the design.md §Vocabulary and provenance rows into

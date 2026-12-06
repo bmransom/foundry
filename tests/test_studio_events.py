@@ -111,3 +111,16 @@ def test_a_selection_does_not_wake_the_listener_but_rides_along(feature):
     post_comment(feature_dir, model, "entity:User", "why is this here?")
     t.join(5)
     assert [e["event"] for e in out["r"][0]] == ["selected", "comment.posted"], "the selection is the comment's context"
+
+
+def test_an_event_line_is_a_studio_event(tmp_path):
+    """events.jsonl lines are StudioEvent records (design.md §Public surface); an unknown
+    field is a programming error, not a silent extra key."""
+    from foundry.studio.events import StudioEvent
+    feature_dir = tmp_path / "roadmap" / "specs" / "demo"
+    feature_dir.mkdir(parents=True)
+    log = EventLog(feature_dir)
+    written = log.append("selected", "engineer", target="component:api")
+    assert StudioEvent(**written).target == "component:api" and "comment" not in written
+    with pytest.raises(TypeError):
+        log.append("selected", "engineer", element="component:api")

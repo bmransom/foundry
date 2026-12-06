@@ -9,6 +9,7 @@ the CLI, and a script log alike. An agent listens with `wait_for` (`foundry stud
 from __future__ import annotations
 
 import json
+from dataclasses import asdict, dataclass
 import os
 import threading
 import time
@@ -26,6 +27,21 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+@dataclass(frozen=True)
+class StudioEvent:
+    """One line of events.jsonl; `None` fields are left out of the line."""
+    occurred_at: str  # when the action happened, ISO-8601 UTC
+    feature: str
+    event: str
+    actor: str
+    target: str | None = None  # an element id
+    comment: str | None = None  # a comment id
+    detail: dict | None = None  # the body, the error, the counts
+
+    def line(self) -> dict:
+        return {k: v for k, v in asdict(self).items() if v is not None}
+
+
 class EventLog:
     """The log for one feature, found from its spec directory (`roadmap/specs/<feature>`)."""
 
@@ -39,8 +55,7 @@ class EventLog:
     def append(self, event: str, actor: str, **fields) -> dict:
         if actor not in ACTORS:
             raise ValueError(f"actor '{actor}' not one of {', '.join(ACTORS)}")
-        record = {"occurred_at": _now(), "feature": self.feature, "event": event, "actor": actor}
-        record.update({k: v for k, v in fields.items() if v is not None})
+        record = StudioEvent(_now(), self.feature, event, actor, **fields).line()
         line = json.dumps(record, ensure_ascii=False) + "\n"
         with _LOCK:
             self.dir.mkdir(parents=True, exist_ok=True)

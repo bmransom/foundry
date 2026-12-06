@@ -110,13 +110,13 @@ statement = "THE tool SHALL show a collapsible left pane with a table of content
 id = "AC-4.1"
 kind = "functional"
 story = "US-4"
-statement = "WHEN the engineer generates the spec, THE tool SHALL write `requirements.md`, `design.md`, and `tasks.md` from the model in the repo's spec format."
+statement = "WHEN the engineer generates the spec, THE tool SHALL write the blocks the model owns into `requirements.md` and `design.md`, and create any missing spec file, `tasks.md` included, from the spec format's skeleton."
 
 [[requirement]]
 id = "AC-4.2"
 kind = "functional"
 story = "US-4"
-statement = "THE generated spec SHALL pass the repo's spec-stage gate."
+statement = "THE spec files the tool writes SHALL pass the repo's deterministic spec checks: EARS criteria, the prose linter, and the generated-block check."
 
 [[requirement]]
 id = "AC-4.3"
@@ -326,7 +326,7 @@ id = "NFR-2"
 kind = "non-functional"
 category = "reliability"
 title = "Derived / single-source"
-statement = "every view and the generated spec derive from one design model; the UI cannot desync from it."
+statement = "every view and every generated block derive from one design model; the UI cannot desync from it."
 
 [[requirement]]
 id = "NFR-3"
@@ -404,20 +404,6 @@ summary = "knowledge/architecture/design-model.toml: the repo's current architec
 name = "event-log"
 kind = "store"
 summary = ".foundry/studio/<feature>/events.jsonl: append-only wide events (who did what, when), gitignored like the run ledger"
-
-[[component]]
-name = "headless-agent"
-kind = "service"
-summary = "foundry studio <feature> --agent (a follow-up, not built): answers each new comment through a harness with no session open, using the event log to listen"
-[[component.interaction]]
-to = "event-log"
-label = "listens (--wait)"
-[[component.interaction]]
-to = "harness"
-label = "asks for an answer"
-[[component.interaction]]
-to = "design-comments.json"
-label = "replies (--reply)"
 
 [[component]]
 name = "design-comments.json"
@@ -567,7 +553,7 @@ id = "headless-agent"
 title = "Unattended answers: foundry studio --agent"
 status = "accepted"
 chosen = "follow-up-card"
-affects = ["component:headless-agent"]
+affects = ["component:foundry-studio"]
 question = "Should comments get answered when no agent session is open?"
 context = "Today an agent answers only while a session runs 'foundry studio <feature> --wait', as this one does. Answering unattended costs a harness run per comment and needs a rule on whether that agent may edit the model or only reply."
 recommended = "follow-up-card"
@@ -728,6 +714,10 @@ label = "vocabulary_flags"
 to = "ModelError"
 kind = "depends-on"
 label = "raises"
+[[entity.relationship]]
+to = "RendererError"
+kind = "depends-on"
+label = "layout"
 
 [[entity]]
 name = "Touch"
@@ -737,7 +727,12 @@ fields = [
   { name = "id", type = "str" },
   { name = "change", type = "modify | use" },
   { name = "note", type = "str", optional = true },
+  { name = "interactions", type = "list[Interaction]", optional = true },
 ]
+[[entity.relationship]]
+to = "Interaction"
+kind = "has-many"
+label = "interactions"
 
 [[entity]]
 name = "Story"
@@ -834,7 +829,7 @@ summary = "a directed data-model edge"
 fields = [
   { name = "from_entity", type = "str" },
   { name = "to_entity", type = "str" },
-  { name = "kind", type = "has-one | has-many | references" },
+  { name = "kind", type = "has-one | has-many | references | depends-on" },
   { name = "label", type = "str" },
 ]
 [[entity.relationship]]
@@ -918,6 +913,20 @@ fields = [
 ]
 
 [[entity]]
+name = "EventLog"
+context = "Review"
+summary = "one feature's append-only event log and the agent's heartbeat, under .foundry/studio/<feature>/"
+fields = [
+  { name = "feature", type = "str" },
+  { name = "path", type = "Path (events.jsonl)" },
+  { name = "heartbeat", type = "Path (agent.heartbeat)" },
+]
+[[entity.relationship]]
+to = "StudioEvent"
+kind = "depends-on"
+label = "appends"
+
+[[entity]]
 name = "StudioEvent"
 context = "Review"
 summary = "one line of the event log; wide and append-only"
@@ -976,10 +985,6 @@ label = "nodes"
 to = "Edge"
 kind = "has-many"
 label = "edges"
-[[entity.relationship]]
-to = "RendererError"
-kind = "depends-on"
-label = "raises"
 
 [[entity]]
 name = "Node"
@@ -1001,7 +1006,7 @@ fields = [
   { name = "source", type = "str" },
   { name = "target", type = "str" },
   { name = "label", type = "str" },
-  { name = "kind", type = "interaction | has-one | has-many | references" },
+  { name = "kind", type = "interaction | has-one | has-many | references | depends-on" },
   { name = "source_row", type = "str", optional = true },
 ]
 [[entity.relationship]]
