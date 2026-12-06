@@ -426,7 +426,7 @@ flowchart LR
     c_knowledge_base[("knowledge-base")]
     c_scenarios[("scenarios")]
   end
-  c_engineer -->|"foundry <command>"| c_cli
+  c_engineer -->|"foundry #lt;command#gt;"| c_cli
   c_engineer -->|"reviews + comments"| c_foundry_studio
   c_cli -->|"studio"| c_foundry_studio
   c_harness -->|"reads + replies"| c_design_comments_json
@@ -472,7 +472,7 @@ flowchart LR
   UI -->|click element id → TargetRef| CM["post_comment / reply / resolve"]
   CM --> STORE["design-comments.json"]
   STORE -. agent edits the model .-> SRC
-  M -->|aligned, --generate| GEN["generate_specs → write_specs: the generated blocks in roadmap/specs/<feature>/"]
+  M -->|aligned, --generate| GEN["generate_specs → write_specs: the generated blocks in roadmap/specs/#lt;feature#gt;/"]
 ```
 
 ## Class model

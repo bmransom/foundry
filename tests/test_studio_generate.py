@@ -194,3 +194,10 @@ def test_generation_is_the_same_in_every_process(tmp_path):
     outs = {subprocess.run([sys.executable, "-c", code, str(path)], env={**os.environ, "PYTHONHASHSEED": seed},
                            capture_output=True, text=True, check=True).stdout for seed in ("1", "2", "3", "4", "5", "6")}
     assert len(outs) == 1
+
+
+def test_angle_brackets_in_a_label_survive_mermaid(tmp_path):
+    """Mermaid reads <…> in a label as HTML and drops it; the generator escapes it."""
+    text = MINIMAL.replace('label = "reads"', 'label = "foundry <command>"')
+    arch = _body(generate_specs(load_model(write_model(tmp_path, text))), "architecture")
+    assert '-->|"foundry #lt;command#gt;"|' in arch and "<command>" not in arch

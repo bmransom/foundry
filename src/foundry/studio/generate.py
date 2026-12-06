@@ -94,7 +94,8 @@ def _ids(names: list[str], prefix: str) -> dict[str, str]:
 
 
 def _quote(label: str) -> str:
-    return '"' + label.replace('"', "#quot;") + '"'
+    """A quoted Mermaid label; entity codes keep `"` and `<…>` (read as HTML) literal."""
+    return '"' + label.replace('"', "#quot;").replace("<", "#lt;").replace(">", "#gt;") + '"'
 
 
 def _scope(m: DesignModel, kind: str, elements: list, targets) -> tuple[list[str], dict[str, str]]:
