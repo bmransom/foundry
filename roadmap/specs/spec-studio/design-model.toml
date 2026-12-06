@@ -232,7 +232,7 @@ statement = "WHEN the engineer comments on a non-functional requirement, THE too
 id = "AC-6.1"
 kind = "functional"
 story = "US-6"
-statement = "IF a feature model touches an element id its base does not have, THEN THE tool SHALL reject the model, naming the id."
+statement = "IF a feature model touches an element id the system model does not have, THEN THE tool SHALL reject the model, naming the id."
 
 [[requirement]]
 id = "AC-6.2"
@@ -403,7 +403,7 @@ statement = "WHEN the engineer selects an impacted element, THE tool SHALL show 
 id = "AC-8.6"
 kind = "functional"
 story = "US-8"
-statement = "WHERE the model is a feature delta, THE tool SHALL decorate every element in the Explorer with its change (added, modified, uses, impact), as a source-control view does."
+statement = "WHERE the model is a feature delta, THE tool SHALL decorate every element in the Explorer with its change (added, modified, used, removed, impact), as a source-control view does."
 
 [[requirement]]
 id = "AC-8.7"
@@ -415,7 +415,7 @@ statement = "WHEN the engineer views an element's definition, THE tool SHALL lin
 id = "AC-8.8"
 kind = "functional"
 story = "US-8"
-statement = "WHERE the model is a feature delta, THE tool SHALL list the feature's added, modified, used, and impacted elements in a Changes view."
+statement = "WHERE the model is a feature delta, THE tool SHALL list the feature's added, modified, removed, used, and impacted elements in a Changes view."
 touches = ["component:foundry-studio"]
 
 [[requirement]]
@@ -472,7 +472,7 @@ touches = ["component:foundry-studio", "component:event-log"]
 id = "AC-10.1"
 kind = "functional"
 story = "US-10"
-statement = "WHEN the engineer folds a feature, THE tool SHALL append the feature, the date, a checksum of the feature's structure, and a checksum of the system model it was checked against to the fold log."
+statement = "WHEN the engineer folds a feature, THE tool SHALL append to the fold log the feature, the date, and checksums of the feature's structure and of the system model it was checked against."
 touches = ["component:cli", "component:fold-log"]
 
 [[requirement]]
@@ -493,7 +493,7 @@ touches = ["component:fold-log"]
 id = "AC-10.4"
 kind = "functional"
 story = "US-10"
-statement = "IF a folded feature's structure, or the structure of the system model before its fold, no longer matches its fold's checksums, THEN THE tool SHALL reject the model, naming the feature and its fold date."
+statement = "IF a folded feature's structure, or the structure of the system model before its fold, no longer matches its fold's checksums, THEN THE tool SHALL reject the model, naming the feature and its fold date, or the snapshot when the snapshot changed."
 touches = ["component:fold-log"]
 
 [[requirement]]
@@ -514,35 +514,41 @@ touches = ["component:foundry-studio"]
 id = "AC-10.7"
 kind = "functional"
 story = "US-10"
-statement = "WHEN the engineer folds the feature that is the last fold, THE tool SHALL re-record its entry."
+statement = "WHEN the engineer folds the feature that is the last fold, THE tool SHALL re-record its entry from the system model before it, even when its structure or that system changed."
 touches = ["component:cli", "component:fold-log"]
 
 [[requirement]]
 id = "AC-10.8"
 kind = "functional"
 story = "US-10"
-statement = "WHERE a feature touches a component or an entity with change remove, THE tool SHALL show it as removed in the feature's views."
+statement = "WHILE a feature touches a component or an entity with change remove, THE tool SHALL mark the element removed on the canvas, in the Explorer, and in the Changes view."
 touches = ["component:foundry-studio"]
 
 [[requirement]]
 id = "AC-10.9"
 kind = "functional"
 story = "US-10"
-statement = "WHEN a feature that removes an element is folded, THE tool SHALL drop the element and every edge to or from it from the system model."
+statement = "WHEN a feature that removes an element is folded, THE tool SHALL drop the element, every edge to or from it, and its id from every decision's affects, from the system model."
 touches = ["component:fold-log"]
 
 [[requirement]]
 id = "AC-10.10"
 kind = "functional"
 story = "US-10"
-statement = "IF a touch with change remove names anything but a component or an entity, THEN THE tool SHALL reject the model, naming the touch."
+statement = "IF a touch with change remove names anything but a component or an entity, or carries interactions, THEN THE tool SHALL reject the model, naming the touch."
 
 [[requirement]]
 id = "AC-10.11"
 kind = "functional"
 story = "US-10"
-statement = "IF a roadmap card is Done but its feature is missing from the fold log, THEN THE gate SHALL fail, naming the card."
+statement = "IF a Done roadmap card's Id names a spec directory whose design model has a base, and that feature is missing from the fold log, THEN THE gate SHALL fail, naming the card."
 touches = ["component:gate-suite", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.12"
+kind = "functional"
+story = "US-10"
+statement = "IF a feature adds an edge to an element it removes, or touches a field of an entity it removes, THEN THE tool SHALL reject the model, naming the edge or the touch."
 
 [[requirement]]
 id = "NFR-1"
@@ -563,7 +569,7 @@ id = "NFR-3"
 kind = "non-functional"
 category = "maintainability"
 title = "Durable, inspectable state"
-statement = "the model (`design-model.toml`) and its comments (`design-comments.json`) persist as version-controlled files in the spec directory."
+statement = "the model, its comments, and the fold log persist as version-controlled files: the model (`design-model.toml`) and its comments (`design-comments.json`) in the spec directory, the fold log in `knowledge/architecture/`."
 
 [[requirement]]
 id = "NFR-4"
@@ -636,7 +642,7 @@ summary = "knowledge/architecture/design-model.toml: the snapshot, the system mo
 [[component]]
 name = "fold-log"
 kind = "store"
-summary = "knowledge/architecture/folds.toml: the features folded into the system model, in order, each with its date and checksum (append-only)"
+summary = "knowledge/architecture/folds.toml: the features folded into the system model, in order, each with its date and two checksums; appended by --fold, and only the last entry is ever re-recorded"
 
 [[component]]
 name = "event-log"
@@ -771,7 +777,7 @@ recommended = "fold-log"
 chosen = "fold-log"
 [[decision.option]]
 name = "fold-log"
-summary = "The merging PR appends the feature, its date, and a checksum to an ordered fold log; the system model is derived from the snapshot plus every fold; a folded feature is checked against the system before its fold."
+summary = "The merging PR appends the feature, its date, and two checksums to an ordered fold log; the system model is derived from the snapshot plus every fold; a folded feature is checked against the system before its fold."
 tradeoffs = "Loading a feature reads every folded model before it; the snapshot's structure freezes once the first fold exists; squashing waits until loading slows (the fold metric)."
 [[decision.option]]
 name = "defer-to-a-card"
@@ -884,6 +890,9 @@ tradeoffs = "A bigger schema to learn and author; rationale and other prose fit 
 id = "component:gate-suite"
 change = "modify"
 note = "runs the generated-block check (gate/generated.py)"
+[[touch.interaction]]
+to = "fold-log"
+label = "Done roadmap cards folded"
 [[touch.interaction]]
 to = "spec-generator"
 label = "drift"
@@ -1294,7 +1303,7 @@ fields = [
   { name = "label", type = "str" },
   { name = "kind", type = "story | requirement | component | entity | field | decision | group | context" },
   { name = "description", type = "str", optional = true },
-  { name = "decoration", type = "A | M | U | I", optional = true },
+  { name = "decoration", type = "A | M | U | D | I", optional = true },
   { name = "checked", type = "bool", optional = true },
   { name = "children", type = "list[TreeItem]" },
 ]
