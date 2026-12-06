@@ -109,9 +109,9 @@ def _scope(m: DesignModel, kind: str, elements: list, targets) -> tuple[list[str
     reached = {t for e in elements if change[e.name] == "new" for t in targets(e)}
     if kind == "component":
         reached |= {i.to_component for t in m.touches for i in t.interactions}
-    keep = inside | reached
+    keep = [n for n in names if n in inside or n in reached]  # model order: sets iterate per-process
     marks = {n: ("modify" if change[n] == "modify" else "use") for n in keep if change[n] != "new"}
-    return [n for n in names if n in keep], marks
+    return keep, marks
 
 
 _SHAPES = {"service": ("(", ")"), "module": ("[", "]"), "store": ("[(", ")]"), "external": ("([", "])")}
@@ -150,7 +150,7 @@ def _architecture(m: DesignModel) -> str:
     return "\n".join(lines) + "\n"
 
 
-_ARROWS = {"has-many": ('"1" *-- "*"'), "has-one": ('"1" *-- "1"'), "references": "-->"}
+_ARROWS = {"has-many": '"1" *-- "*"', "has-one": '"1" *-- "1"', "references": "-->", "depends-on": "..>"}
 
 
 def _class_model(m: DesignModel) -> str:

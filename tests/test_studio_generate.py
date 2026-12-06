@@ -87,7 +87,7 @@ def test_the_dog_food_class_model_names_every_own_entity_and_no_field(tmp_path):
     classes = _body(generate_specs(model), "class-model")
     own = [e.name for e in model.entities if e.name not in {x.name for x in model.system.entities}]
     assert own and all(f"class {n}\n" in classes for n in own)
-    allowed = re.compile(r'^(```(mermaid)?|classDiagram|  class \w+|  <<\w+>> \w+|  \w+ ("[^"]+" )?(\*--|-->) ("[^"]+" )?\w+ : .+)$')
+    allowed = re.compile(r'^(```(mermaid)?|classDiagram|  class \w+|  <<\w+>> \w+|  \w+ ("[^"]+" )?(\*--|-->|\.\.>) ("[^"]+" )?\w+ : .+)$')
     assert all(allowed.match(line) for line in classes.rstrip("\n").split("\n")), "no class bodies, so no fields"
 
 
@@ -176,3 +176,21 @@ def test_the_generate_command_writes_and_reports(tmp_path, monkeypatch, capsys):
     assert "wrote roadmap/specs/demo/requirements.md" in out
     assert main(["studio", "demo", "--generate"]) == 0
     assert "demo: the spec is up to date" in capsys.readouterr().out
+
+
+def test_a_dependency_is_a_dashed_arrow_in_the_class_model(tmp_path):
+    text = MINIMAL.replace('[[entity]]\nname = "Team"', '[[entity.relationship]]\nto = "Team"\nkind = "depends-on"\nlabel = "audits"\n\n[[entity]]\nname = "Team"')
+    assert "User ..> Team : audits" in _body(generate_specs(load_model(write_model(tmp_path, text))), "class-model")
+
+
+def test_generation_is_the_same_in_every_process(tmp_path):
+    """String hashing differs per process; the blocks must not (or the gate flaps)."""
+    import os
+    import subprocess
+    import sys
+    path = copy_sample(tmp_path)
+    code = ("import sys; from foundry.studio.generate import generate_specs; from foundry.studio.load import load_model; "
+            "print(''.join(b.body for b in generate_specs(load_model(sys.argv[1])).blocks))")
+    outs = {subprocess.run([sys.executable, "-c", code, str(path)], env={**os.environ, "PYTHONHASHSEED": seed},
+                           capture_output=True, text=True, check=True).stdout for seed in ("1", "2", "3", "4", "5", "6")}
+    assert len(outs) == 1

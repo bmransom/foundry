@@ -38,6 +38,7 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 | **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
 | **Punch list** | What is left before a feature is ready — open decisions, open comments, names to spell out, out-of-date generated blocks, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. | Construction punch list: the items to finish before handover. | — |
 
+| **depends-on** | A relationship kind: one type uses or produces another without owning it or holding it in a field — a derivation, or the error it raises. Drawn dashed. | UML's dependency relationship (the dashed `..>` arrow). | — |
 | **Generated block** | A section of a spec file between `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` that `foundry studio --generate` rewrites from the model; every line outside it is hand-written and kept. | terraform-docs (`<!-- BEGIN_TF_DOCS -->`), doctoc, markdown-magic (`AUTO-GENERATED-CONTENT`): generated regions inside hand-written markdown. | — |
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model.
@@ -88,7 +89,7 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`Field`** — `name` (unique within its entity), `type` (free text, e.g. `list[Story]`),
   `optional` (bool, default false).
 - **`Relationship`** — `from_entity` (the owning entity), `to_entity` (resolves to an
-  `Entity`), `kind` (`has-one` | `has-many` | `references`), `label` (unique within its
+  `Entity`), `kind` (`has-one` | `has-many` | `references` | `depends-on`), `label` (unique within its
   entity).
 - **`Decision`** — a design decision on the canvas. `id` (unique), `title`, `status`
   (`open` | `accepted` | `superseded`), `affects` (element ids in either view — components,
@@ -115,7 +116,7 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`Node`** — `id` (the element id), `label`, `kind` (a component kind, or `entity`),
   `context`.
 - **`Edge`** — `id` (the element id), `source`, `target` (node ids; the source depends on
-  the target), `label`, `kind` (`interaction` | `has-one` | `has-many` | `references`),
+  the target), `label`, `kind` (`interaction` | `has-one` | `has-many` | `references` | `depends-on`),
   `source_row` (the field the edge leaves from, if its label names one).
 - **`VocabularyFlag`** — `term`, `where` (the element id whose text uses it). NFR-5.
 - **`SpecBundle`** — `feature`, `blocks` (list of `GeneratedBlock`). Derived from the
@@ -402,6 +403,64 @@ the workbench the engineer already lives in, so nothing needs learning:
 
 ## Architecture
 
+The components this feature adds, and the existing ones it touches or reaches:
+
+<!-- generated:architecture · edit design-model.toml, not this block -->
+```mermaid
+flowchart LR
+  c_engineer(["engineer"])
+  c_cli["cli"]
+  c_harness(["harness"])
+  c_foundry_studio("foundry-studio")
+  c_renderer["renderer"]
+  c_dot(["dot"])
+  c_design_model_toml[("design-model.toml")]
+  c_system_model[("system-model")]
+  c_event_log[("event-log")]
+  c_headless_agent("headless-agent")
+  c_design_comments_json[("design-comments.json")]
+  c_punch_list["punch-list"]
+  c_spec_generator["spec-generator"]
+  c_spec_files[("spec-files")]
+  subgraph g_Repo_state["Repo state"]
+    c_knowledge_base[("knowledge-base")]
+    c_scenarios[("scenarios")]
+  end
+  c_engineer -->|"foundry <command>"| c_cli
+  c_engineer -->|"reviews + comments"| c_foundry_studio
+  c_cli -->|"studio"| c_foundry_studio
+  c_harness -->|"reads + replies"| c_design_comments_json
+  c_harness -->|"edits"| c_design_model_toml
+  c_harness -->|"folds the delta in at merge"| c_system_model
+  c_harness -->|"--check --json"| c_punch_list
+  c_harness -->|"--wait (listens)"| c_event_log
+  c_foundry_studio -->|"reads"| c_design_model_toml
+  c_foundry_studio -->|"DesignModel"| c_renderer
+  c_foundry_studio -->|"writes comments"| c_design_comments_json
+  c_foundry_studio -->|"appends events"| c_event_log
+  c_foundry_studio -->|"--generate"| c_spec_generator
+  c_foundry_studio -->|"what's left"| c_punch_list
+  c_renderer -->|"dot -Tjson0"| c_dot
+  c_design_model_toml -->|"base"| c_system_model
+  c_headless_agent -->|"listens (--wait)"| c_event_log
+  c_headless_agent -->|"asks for an answer"| c_harness
+  c_headless_agent -->|"replies (--reply)"| c_design_comments_json
+  c_punch_list -->|"open threads"| c_design_comments_json
+  c_punch_list -->|"AC tags"| c_scenarios
+  c_spec_generator -->|"writes"| c_spec_files
+  classDef modified stroke-width:3px
+  classDef base stroke-dasharray:4 3
+  class c_engineer base
+  class c_cli modified
+  class c_knowledge_base modified
+  class c_scenarios base
+  class c_harness base
+```
+Solid: this feature's components. Thick border: existing ones it modifies. Dashed: existing ones it uses or reaches.
+<!-- /generated:architecture -->
+
+### Data flow
+
 ```mermaid
 flowchart LR
   SRC["design-model.toml"] --> M["load_model"]
@@ -413,40 +472,75 @@ flowchart LR
   UI -->|click element id → TargetRef| CM["post_comment / reply / resolve"]
   CM --> STORE["design-comments.json"]
   STORE -. agent edits the model .-> SRC
-  M -->|aligned, --generate| GEN["generate_specs → roadmap/specs/<feature>/"]
+  M -->|aligned, --generate| GEN["generate_specs → write_specs: the generated blocks in roadmap/specs/<feature>/"]
 ```
 
 ## Class model
 
+<!-- generated:class-model · edit design-model.toml, not this block -->
 ```mermaid
 classDiagram
-  DesignModel "1" --> "*" Story
-  DesignModel "1" --> "*" Requirement
-  DesignModel "1" --> "*" Component
-  DesignModel "1" --> "*" Entity
-  DesignModel "1" --> "*" Decision
-  DesignModel "1" --> "*" Touch
-  DesignModel ..> DesignModel : base
-  Requirement --> "0..1" Story : story
-  Component "1" --> "*" Interaction
-  Entity "1" --> "*" Field
-  Entity "1" --> "*" Relationship
-  Decision --> "*" Component : affects
-  Comment --> TargetRef
-  Comment "1" --> "*" Reply
-  DesignModel ..> PunchItem : punch_list
-  Section "1" --> "*" Section : children
+  class DesignModel
+  class Touch
+  class Story
+  class Requirement
+  class Component
+  class Interaction
+  class Entity
+  class Field
+  class Relationship
+  class Decision
+  class DecisionOption
+  class TargetRef
+  class Comment
+  class PunchItem
+  class StudioEvent
+  class Reply
+  class Section
+  class Graph
+  class Node
+  class Edge
+  class SpecBundle
+  class GeneratedBlock
+  class GenerateError
+  class ModelError
+  class CommentError
+  class RendererError
+  class VocabularyFlag
+  DesignModel "1" *-- "*" Story : stories
+  DesignModel "1" *-- "*" Requirement : requirements
+  DesignModel "1" *-- "*" Component : components
+  DesignModel "1" *-- "*" Entity : entities
+  DesignModel "1" *-- "*" Decision : decisions
+  DesignModel "1" *-- "*" Touch : touches
+  DesignModel --> DesignModel : system
   DesignModel ..> Graph : to_graph
-  Graph "1" --> "*" Node
-  Graph "1" --> "*" Edge
-  Edge --> Node : source, target
+  DesignModel ..> PunchItem : punch_list
   DesignModel ..> Section : toc
-  DesignModel ..> VocabularyFlag : flags
-  DesignModel ..> SpecBundle : generates
-  DesignModel ..> ModelError : invalid source
-  Graph ..> RendererError : dot unavailable
-  Comment ..> CommentError : rejected action
+  DesignModel ..> SpecBundle : generate_specs
+  DesignModel ..> VocabularyFlag : vocabulary_flags
+  DesignModel ..> ModelError : raises
+  Requirement --> Story : story
+  Component "1" *-- "*" Interaction : interactions
+  Interaction --> Component : to_component
+  Entity "1" *-- "*" Field : fields
+  Entity "1" *-- "*" Relationship : relationships
+  Relationship --> Entity : to_entity
+  Decision "1" *-- "*" DecisionOption : options
+  Comment "1" *-- "1" TargetRef : target
+  Comment "1" *-- "*" Reply : thread
+  Comment ..> CommentError : raises
+  StudioEvent --> Comment : comment
+  Section "1" *-- "*" Section : children
+  Graph "1" *-- "*" Node : nodes
+  Graph "1" *-- "*" Edge : edges
+  Graph ..> RendererError : raises
+  Edge --> Node : source
+  Edge --> Node : target
+  SpecBundle "1" *-- "*" GeneratedBlock : blocks
+  SpecBundle ..> GenerateError : raises
 ```
+<!-- /generated:class-model -->
 
 ## Reuse and retirement
 

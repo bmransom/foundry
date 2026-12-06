@@ -22,7 +22,7 @@ TARGET_KINDS = (
 RequirementKind = Literal["functional", "non-functional"]
 NfrCategory = Literal["performance", "security", "reliability", "operability", "maintainability", "cost", "usability"]
 ComponentKind = Literal["service", "module", "store", "external"]
-RelationshipKind = Literal["has-one", "has-many", "references"]
+RelationshipKind = Literal["has-one", "has-many", "references", "depends-on"]
 DecisionStatus = Literal["open", "accepted", "superseded"]
 TouchChange = Literal["modify", "use"]
 

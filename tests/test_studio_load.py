@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import re
-import tomllib
-
 import pytest
 
+from foundry.studio.generate import drift, generate_specs
 from foundry.studio.load import anchor_ids, load_model
 from foundry.studio.model import ModelError, TargetRef
-from studio_fixtures import MINIMAL, REPO, SAMPLE, write_model
+from studio_fixtures import MINIMAL, SAMPLE, write_model
 
 
 def test_minimal_model_loads_with_owners_from_parent_tables(tmp_path):
@@ -109,18 +107,10 @@ def test_the_dog_food_sample_loads():
     assert "field:DesignModel.entities" in anchor_ids(m)
 
 
-def _norm(s: str) -> str:
-    return " ".join(s.replace("`", "").split())
-
-
-def test_requirements_md_does_not_drift_from_the_model():
-    md = (REPO / "roadmap/specs/spec-studio/requirements.md").read_text(encoding="utf-8")
-    criteria = {
-        m.group(1): _norm(m.group(2))
-        for m in re.finditer(r"^- (AC-\d+\.\d+) (.+?)(?=^- |^#|\Z)", md, re.M | re.S)
-    }
-    model = tomllib.loads(SAMPLE.read_text(encoding="utf-8"))
-    statements = {r["id"]: _norm(r["statement"]) for r in model["requirement"] if r["kind"] == "functional"}
-    assert set(criteria) == set(statements)
-    drifted = [k for k in statements if criteria[k] != statements[k]]
-    assert not drifted, f"requirements.md drifted from design-model.toml: {drifted}"
+def test_the_dog_food_spec_is_generated_from_the_model_and_current():
+    """The spec's requirement lists and diagrams are generated blocks (AC-4.3), and none
+    has drifted from design-model.toml (AC-4.4): edit the model, then --generate."""
+    spec_dir = SAMPLE.parent
+    for name in ("functional-requirements", "non-functional-requirements"):
+        assert f"<!-- generated:{name} " in (spec_dir / "requirements.md").read_text(encoding="utf-8")
+    assert drift(generate_specs(load_model(SAMPLE)), spec_dir) == []

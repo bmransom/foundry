@@ -700,6 +700,34 @@ label = "decisions"
 to = "Touch"
 kind = "has-many"
 label = "touches"
+[[entity.relationship]]
+to = "DesignModel"
+kind = "references"
+label = "system"
+[[entity.relationship]]
+to = "Graph"
+kind = "depends-on"
+label = "to_graph"
+[[entity.relationship]]
+to = "PunchItem"
+kind = "depends-on"
+label = "punch_list"
+[[entity.relationship]]
+to = "Section"
+kind = "depends-on"
+label = "toc"
+[[entity.relationship]]
+to = "SpecBundle"
+kind = "depends-on"
+label = "generate_specs"
+[[entity.relationship]]
+to = "VocabularyFlag"
+kind = "depends-on"
+label = "vocabulary_flags"
+[[entity.relationship]]
+to = "ModelError"
+kind = "depends-on"
+label = "raises"
 
 [[entity]]
 name = "Touch"
@@ -873,6 +901,10 @@ label = "target"
 to = "Reply"
 kind = "has-many"
 label = "thread"
+[[entity.relationship]]
+to = "CommentError"
+kind = "depends-on"
+label = "raises"
 
 [[entity]]
 name = "PunchItem"
@@ -898,6 +930,10 @@ fields = [
   { name = "comment", type = "str", optional = true },
   { name = "detail", type = "dict", optional = true },
 ]
+[[entity.relationship]]
+to = "Comment"
+kind = "references"
+label = "comment"
 
 [[entity]]
 name = "Reply"
@@ -940,6 +976,10 @@ label = "nodes"
 to = "Edge"
 kind = "has-many"
 label = "edges"
+[[entity.relationship]]
+to = "RendererError"
+kind = "depends-on"
+label = "raises"
 
 [[entity]]
 name = "Node"
@@ -985,6 +1025,10 @@ fields = [
 to = "GeneratedBlock"
 kind = "has-many"
 label = "blocks"
+[[entity.relationship]]
+to = "GenerateError"
+kind = "depends-on"
+label = "raises"
 
 [[entity]]
 name = "GeneratedBlock"

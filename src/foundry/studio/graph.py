@@ -30,7 +30,7 @@ class Edge:
     source: str  # node id; the source depends on the target
     target: str
     label: str
-    kind: str  # interaction | has-one | has-many | references
+    kind: str  # interaction | has-one | has-many | references | depends-on
     source_row: str | None = None  # the field the edge leaves from, if it names one
 
 

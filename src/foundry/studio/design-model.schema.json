@@ -204,7 +204,8 @@
                   "enum": [
                     "has-one",
                     "has-many",
-                    "references"
+                    "references",
+                    "depends-on"
                   ]
                 },
                 "label": {
