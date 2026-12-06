@@ -164,47 +164,83 @@ def _parse(path: Path) -> dict:
         raise ModelError(f"{path}: cannot read: {e.strerror}") from e
 
 
-def load_model(path: Path | str, *, _as_base: bool = False) -> DesignModel:
-    """Load one design model. With a `base`, load the system model too and return the merge
-    — the base's elements plus the feature's — with the base kept as `system`."""
-    path = Path(path)
-    data = _parse(path)
-    problems = Problems()
-    model = read(DesignModel, data, "model", problems)
-    model = dataclasses.replace(model, touches=tuple(  # a touch's edges belong to the component it names
+def _read(path: Path, problems: Problems) -> DesignModel:
+    model = read(DesignModel, _parse(path), "model", problems)
+    return dataclasses.replace(model, touches=tuple(  # a touch's edges belong to the component it names
         dataclasses.replace(t, interactions=tuple(dataclasses.replace(i, from_component=t.id.partition(":")[2])
                                                   for i in t.interactions)) for t in model.touches))
+
+
+def _raise(path: Path, problems: Problems) -> None:
+    if problems.items:
+        raise ModelError(f"{path}:\n  " + "\n  ".join(problems.items))
+
+
+def parse_model(path: Path | str) -> DesignModel:
+    """A model's tables, schema-checked only: not overlaid, no cross-struct checks."""
+    path, problems = Path(path), Problems()
+    model = _read(path, problems)
+    _raise(path, problems)
+    return model
+
+
+def overlay(system: DesignModel, feature: DesignModel) -> DesignModel:
+    """The overlaid model: the system model with the feature's elements and its component
+    touches' interactions laid over it, the system kept as `system`."""
+    added: dict[str, tuple] = {}
+    for t in feature.touches:
+        kind, _, name = t.id.partition(":")
+        if kind == "component" and t.interactions:
+            added[name] = added.get(name, ()) + t.interactions
+    components = tuple(dataclasses.replace(c, interactions=c.interactions + added.get(c.name, ()))
+                       for c in system.components)
+    return dataclasses.replace(
+        feature, components=components + feature.components, entities=system.entities + feature.entities,
+        decisions=system.decisions + feature.decisions, system=system)
+
+
+def _check_overlay(feature: DesignModel, system: DesignModel, problems: Problems) -> None:
+    for kind, own, theirs in (("component", feature.components, system.components),
+                              ("entity", feature.entities, system.entities)):
+        names = {x.name for x in theirs}
+        for x in own:
+            if x.name in names:
+                problems.add("model", f"{kind} '{x.name}' is already in the system model; touch it instead "
+                                      f"([[touch]] id = \"{kind}:{x.name}\")")
+    for t in feature.touches:
+        if t.interactions and t.id.partition(":")[0] != "component":
+            problems.add(f"touch '{t.id}'", "only a component touch may add interactions")
+
+
+def _system_for(path: Path, model: DesignModel, problems: Problems) -> DesignModel:
+    """The system model a feature loads against: after every fold while it is in flight;
+    before its own fold once folded, whose checksums it then checks (§Folding)."""
+    from foundry.studio import fold as folds  # fold builds on this module
+    base_path = Path(os.path.normpath(path.parent / model.base))
+    try:
+        log = folds.fold_log(base_path)
+        own = next((f for f in log if f.feature == path.parent.name), None)
+        system = folds.system_model(base_path, path.parent.parent, before=own.feature if own else None)
+    except ModelError as e:
+        raise ModelError(f"{path}:\n  model: base {base_path}: {e}") from e
+    if own is not None:
+        for message in folds.check_fold(own, model, system, base_path, first=own == log[0]):
+            problems.add("model", message)
+    return system
+
+
+def load_model(path: Path | str, system: DesignModel | None = None) -> DesignModel:
+    """Load one design model with every check. With a `base`, return the overlaid model, with
+    the system model kept as `system`; `system` (internal: the fold path) supplies that system
+    model and skips the feature's own-fold check."""
+    path, problems = Path(path), Problems()
+    model = _read(path, problems)
     own_decisions = {d.id for d in model.decisions}
-    if model.base and _as_base:
-        raise ModelError(f"{path}: a base model may not have its own base ('{model.base}')")
     if model.base:
-        base_path = Path(os.path.normpath(path.parent / model.base))
-        try:
-            system = load_model(base_path, _as_base=True)
-        except ModelError as e:
-            raise ModelError(f"{path}:\n  model: base {base_path}: {e}") from e
-        for kind, own, theirs in (("component", model.components, system.components),
-                                  ("entity", model.entities, system.entities)):
-            names = {x.name for x in theirs}
-            for x in own:
-                if x.name in names:
-                    problems.add("model", f"{kind} '{x.name}' is already in the system model; touch it instead "
-                                          f"([[touch]] id = \"{kind}:{x.name}\")")
-        # A component touch may add outgoing interactions to the component it names.
-        added: dict[str, tuple] = {}
-        for t in model.touches:
-            if t.interactions:
-                kind, _, name = t.id.partition(":")
-                if kind != "component":
-                    problems.add(f"touch '{t.id}'", "only a component touch may add interactions")
-                    continue
-                added[name] = added.get(name, ()) + tuple(
-                    dataclasses.replace(i, from_component=name) for i in t.interactions)
-        base_components = tuple(dataclasses.replace(c, interactions=c.interactions + added.get(c.name, ()))
-                                for c in system.components)
-        model = dataclasses.replace(
-            model, components=base_components + model.components, entities=system.entities + model.entities,
-            decisions=system.decisions + model.decisions, system=system)
+        if system is None:
+            system = _system_for(path, model, problems)
+        _check_overlay(model, system, problems)
+        model = overlay(system, model)
     _check_requirements(model, problems)
     _check_references(model, problems)
     seen: set[str] = set()
@@ -217,6 +253,5 @@ def load_model(path: Path | str, *, _as_base: bool = False) -> DesignModel:
     _check_ownership(model, problems)
     if model.system is not None:
         _check_delta(model, own_decisions, problems)
-    if problems.items:
-        raise ModelError(f"{path}:\n  " + "\n  ".join(problems.items))
+    _raise(path, problems)
     return model

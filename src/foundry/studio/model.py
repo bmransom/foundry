@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
 TARGET_KINDS = (
@@ -155,6 +156,16 @@ class DesignModel:
     base: str | None = toml(None, doc="path of the system model this feature is a delta on, relative to this file")
     touches: tuple[Touch, ...] = toml((), key="touch")
     system: DesignModel | None = toml(None, derived=True)  # the loaded base, for a delta
+
+
+@dataclass(frozen=True)
+class Fold:
+    """One entry of the fold log (`folds.toml` beside the snapshot): a merged feature the
+    system model now includes, trusted by its checksums (design.md §Folding)."""
+    feature: str  # its roadmap/specs/ directory name, unique in the log
+    folded_on: date  # the UTC day of the fold
+    checksum: str  # the checksum of the feature's structure
+    parent: str  # the checksum of the system model's structure before the fold
 
 
 @dataclass(frozen=True)

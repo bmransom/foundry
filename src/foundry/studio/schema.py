@@ -9,6 +9,7 @@ shape as JSON Schema for editors (`#:schema` in a TOML file). Stdlib only (found
 from __future__ import annotations
 
 import dataclasses
+import functools
 import re
 import types
 import typing
@@ -28,6 +29,12 @@ class Problems:
 
     def add(self, where: str, problem: str) -> None:
         self.items.append(f"{where}: {problem}")
+
+
+@functools.cache
+def _hints(cls) -> dict:
+    """A struct's resolved field types; resolved once per struct, since every row reads them."""
+    return typing.get_type_hints(cls)
 
 
 def _key(f: dataclasses.Field) -> str:
@@ -72,7 +79,7 @@ def _blank(tp):
 
 def read(cls, table: object, where: str, problems: Problems, owner: str | None = None):
     """Build `cls` from one TOML table; problems go to `problems`, never raised."""
-    hints = typing.get_type_hints(cls)
+    hints = _hints(cls)
     if not isinstance(table, dict):
         problems.add(where, f"expected a [[{_table_name(cls)}]] table")
         table = {}
@@ -162,7 +169,7 @@ def _schema_for(tp, f=None) -> dict:
 
 
 def _object(cls) -> dict:
-    hints = typing.get_type_hints(cls)
+    hints = _hints(cls)
     fields = _authored(cls)
     out = {"type": "object", "additionalProperties": False,
            "properties": {_key(f): _schema_for(hints[f.name], f) for f in fields},
