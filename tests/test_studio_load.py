@@ -123,3 +123,9 @@ def test_the_wire_format_example_in_the_design_loads(tmp_path):
     example = re.search(r"\*\*Wire formats\*\*.*?```toml\n(.*?)```", design, re.S).group(1)
     model = load_model(write_model(tmp_path, example, feature="spec-studio"))
     assert model.components and model.entities and model.decisions
+
+
+def test_a_functional_criterion_id_is_ac_story_dot_n(tmp_path):
+    """Only AC-<n>.<m> can be a Scenario tag, so only it can ever be checked (AC-7.2)."""
+    with pytest.raises(ModelError, match=r"'R1' .*AC-<n>\.<m>"):
+        load_model(write_model(tmp_path, MINIMAL.replace('id = "AC-1.1"', 'id = "R1"')))

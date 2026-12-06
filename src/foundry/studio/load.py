@@ -31,11 +31,16 @@ def _unique(kind: str, names: list[str], problems: Problems, scope: str = "model
         seen.add(n)
 
 
+_CRITERION_ID = re.compile(r"^AC-\d+\.\d+$")  # the form punch.scenario_tags reads
+
+
 def _check_requirements(m: DesignModel, problems: Problems) -> None:
     stories = {s.id for s in m.stories}
     for r in m.requirements:
         where = f"requirement '{r.id}'"
         if r.kind == "functional":
+            if not _CRITERION_ID.match(r.id):
+                problems.add(where, f"'{r.id}' is not AC-<n>.<m>; only that form can be a Scenario tag (AC-7.2)")
             if r.category is not None:
                 problems.add(where, "a functional requirement takes no category")
             if r.story is None:
@@ -76,6 +81,8 @@ def _check_references(m: DesignModel, problems: Problems) -> None:
     anchors = set(element_ids(m))
     for d in m.decisions:
         names = {o.name for o in d.options}
+        for dup in sorted({o.name for o in d.options if [x.name for x in d.options].count(o.name) > 1}):
+            problems.add(f"decision '{d.id}'", f"option '{dup}' appears twice; recommended, chosen, and Choose find an option by name")
         for key, value in (("recommended", d.recommended), ("chosen", d.chosen)):
             if value is not None and value not in names:
                 problems.add(f"decision '{d.id}'", f"{key} '{value}' is not one of its options")

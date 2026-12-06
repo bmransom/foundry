@@ -9,9 +9,11 @@ whose target stops resolving after a model change is orphaned — reported, neve
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -72,6 +74,20 @@ def load_comments(feature_dir: Path | str) -> list[Comment]:
         raise CommentError(f"{path}: malformed comments file: {e}") from e
 
 
+@contextmanager
+def _locked(feature_dir: Path | str):
+    """Serialize every read-modify-write of design-comments.json across processes (the
+    server and `foundry studio --reply`): an advisory flock on a file beside the event log."""
+    lock = EventLog(feature_dir).directory / "comments.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
 def _save(feature_dir: Path | str, comments: list[Comment]) -> None:
     path = comments_path(feature_dir)
     ordered = sorted(comments, key=lambda c: _number(c.id))
@@ -99,10 +115,11 @@ def post_comment(feature_dir: Path | str, model: DesignModel, target: TargetRef 
     if target_id not in anchor_ids(model):
         raise CommentError(f"'{target_id}' is not an element of the {model.feature} design model")
     text = _body(body)
-    comments = load_comments(feature_dir)
-    next_id = f"c{max((_number(c.id) for c in comments), default=0) + 1}"
-    comment = Comment(next_id, TargetRef.parse(target_id), text, "open", _now())
-    _save(feature_dir, comments + [comment])
+    with _locked(feature_dir):
+        comments = load_comments(feature_dir)
+        next_id = f"c{max((_number(c.id) for c in comments), default=0) + 1}"
+        comment = Comment(next_id, TargetRef.parse(target_id), text, "open", _now())
+        _save(feature_dir, comments + [comment])
     _log(feature_dir, "comment.posted", actor, target_id, next_id, {"body": text}, then)
     return comment
 
@@ -115,14 +132,17 @@ def _log(feature_dir, event: str, actor: str, target: str, comment: str, detail,
 
 
 def _update(feature_dir: Path | str, comment_id: str, change, event: str, actor: str, detail=None, then=None) -> Comment:
-    comments = load_comments(feature_dir)
-    for i, c in enumerate(comments):
-        if c.id == comment_id:
-            comments[i] = change(c)
-            _save(feature_dir, comments)
-            _log(feature_dir, event, actor, str(c.target), c.id, detail, then)
-            return comments[i]
-    raise CommentError(f"no comment '{comment_id}'")
+    with _locked(feature_dir):
+        comments = load_comments(feature_dir)
+        for i, c in enumerate(comments):
+            if c.id == comment_id:
+                comments[i] = change(c)
+                _save(feature_dir, comments)
+                break
+        else:
+            raise CommentError(f"no comment '{comment_id}'")
+    _log(feature_dir, event, actor, str(c.target), c.id, detail, then)
+    return comments[i]
 
 
 def reply(feature_dir: Path | str, comment_id: str, author: str, body: str, then: tuple[str, dict] | None = None) -> Comment:

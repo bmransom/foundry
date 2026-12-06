@@ -82,7 +82,7 @@ class Component:
 
 @dataclass(frozen=True)
 class Field:
-    """One entity field, shown as a row of its card."""
+    """One entity field, shown as a row of its entity's design card."""
     name: str = toml(name=True)
     type: str = toml(doc="free text, e.g. list[Story]")
     optional: bool = toml(False)
@@ -117,12 +117,12 @@ class DecisionOption:
 
 @dataclass(frozen=True)
 class Decision:
-    """A design decision, shown on every card it affects; an open one carries its question
+    """A design decision, shown on every design card it affects; an open one carries its question
     and options so the engineer can choose in the studio."""
     id: str = toml(name=True)
     title: str = toml()
     status: DecisionStatus = toml()
-    affects: tuple[str, ...] = toml((), doc="element ids of the cards it affects: components, entities, fields")
+    affects: tuple[str, ...] = toml((), doc="element ids of the design cards it affects: components, entities, fields")
     adr_ref: str | None = toml(None, doc="path of an ADR")
     question: str | None = toml(None, doc="what needs deciding, as a question")
     context: str | None = toml(None, doc="why it needs deciding now")

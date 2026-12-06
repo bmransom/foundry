@@ -36,7 +36,10 @@ def test_the_sample_architecture_builds_in_waves():
     waves = build_order(g)
     wave_of = {n: i for i, w in enumerate(waves) for n in w}
     assert sum(len(w) for w in waves) == len(g.nodes)
-    for e in g.edges:  # every dependency lands in an earlier wave than its dependent
+    cyclic = {n for group in strongly_connected(g) if len(group) > 1 for n in group}
+    for e in g.edges:  # a dependency builds first, unless both ends share a cycle (one wave)
+        if e.source in cyclic and e.target in cyclic and wave_of[e.source] == wave_of[e.target]:
+            continue
         assert wave_of[e.target] < wave_of[e.source], e.id
     leaves = {n.id for n in g.nodes if not any(e.source == n.id for e in g.edges)}
     assert "component:dot" in leaves and set(waves[0]) == leaves, "leaves build first"

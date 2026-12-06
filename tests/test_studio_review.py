@@ -93,3 +93,20 @@ def test_the_comments_file_is_readable_like_any_repo_file(feature):
     post_comment(feature_dir, model, "entity:User", "?")
     mode = stat.S_IMODE(os.stat(comments_path(feature_dir)).st_mode)
     assert mode & 0o044, f"group/other cannot read it (mode {oct(mode)})"
+
+
+def test_two_processes_writing_comments_lose_nothing(tmp_path):
+    """The server and `foundry studio --reply` are separate processes; each read-modify-write
+    of design-comments.json must see the other's (design.md Invariants)."""
+    import subprocess
+    import sys
+    from foundry.studio.load import load_model
+    from foundry.studio.review import load_comments, post_comment
+    from studio_fixtures import write_model
+    path = write_model(tmp_path)
+    post_comment(path.parent, load_model(path), "component:api", "start")
+    code = ("import sys; from foundry.studio.review import reply\n"
+            "for i in range(25): reply(sys.argv[1], 'c1', sys.argv[2], f'{sys.argv[2]} {i}')")
+    procs = [subprocess.Popen([sys.executable, "-c", code, str(path.parent), who]) for who in ("engineer", "agent")]
+    assert all(p.wait(timeout=60) == 0 for p in procs)
+    assert len(load_comments(path.parent)[0].thread) == 50

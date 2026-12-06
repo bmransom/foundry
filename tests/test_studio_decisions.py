@@ -98,3 +98,10 @@ def test_choosing_writes_its_comment_event_and_decision_chosen_together(tmp_path
     events = [e for e in EventLog(path.parent).read()[0] if e["actor"] == "engineer"]
     assert [e["event"] for e in events[-2:]] == ["comment.posted", "decision.chosen"]
     assert events[-1]["comment"] == events[-2]["comment"] and events[-1]["occurred_at"] == events[-2]["occurred_at"]
+
+
+def test_option_names_are_unique_within_a_decision(tmp_path):
+    """recommended, chosen, and Choose all find an option by name."""
+    text = DECIDED.replace('name = "postgres"', 'name = "sqlite"').replace('recommended = "sqlite"\n', "")
+    with pytest.raises(ModelError, match=r"option 'sqlite' appears twice"):
+        load_model(write_model(tmp_path, text))

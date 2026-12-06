@@ -10,8 +10,8 @@ spec** (the requirement lists here, the diagrams in `design.md`) that an agent b
 from. It reviews both **functional and non-functional** requirements. Dog-fooded: its own
 design (`design-model.toml` beside this file) is the first thing it reviews.
 
-This supersedes the decision-card / "gut-check game" prototype (`foundry decide`); its
-stdlib server pattern carries forward, and T5 retires the rest.
+This supersedes the **Decision surface** prototype and its "gut-check game" (`foundry
+decide`); its stdlib server pattern carries forward, and T5 retires the rest.
 
 ## Persona and journey
 
@@ -57,27 +57,27 @@ Generated from `design-model.toml`: edit the model, then run
 - AC-2.3 WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new
   status.
 
-### US-3 Panes that fold away
+### US-3 A side bar for the model and its comments
 - AC-3.1 THE tool SHALL list every comment with its status in the side bar's Comments
   view.
-- AC-3.2 THE tool SHALL show an Explorer in the side bar listing the requirements, both
-  views' elements, and the decisions.
+- AC-3.2 THE tool SHALL show an Explorer in the side bar listing the stories with their
+  requirements, the components, the entities with their fields, and the decisions.
 - AC-3.3 WHEN the engineer presses Cmd+B, THE tool SHALL fold the side bar away.
 
 ### US-4 Align, then generate the spec
 - AC-4.1 WHEN the engineer generates the spec, THE tool SHALL write the blocks the model
   owns into `requirements.md` and `design.md`.
-- AC-4.2 WHEN the tool writes a spec file, THE tool SHALL report each phrase the repo's
-  prose linter bans in the text it generated.
+- AC-4.2 WHEN the engineer generates the spec, THE tool SHALL report each phrase the
+  repo's prose linter bans in the text it generated.
 - AC-4.3 WHEN the engineer regenerates the spec, THE tool SHALL rewrite only the blocks it
   marks as generated and keep every hand-written line.
-- AC-4.4 WHEN a generated block no longer matches the model, THE tool SHALL list it on the
+- AC-4.4 WHILE a generated block differs from the model, THE tool SHALL list it on the
   punch list.
 - AC-4.5 WHEN the engineer generates the spec and a spec file is missing, THE tool SHALL
   create it, `tasks.md` included, from a skeleton: the status header, the spec format's
   required headings, and the generated blocks.
-- AC-4.6 WHEN a generated block no longer matches the model, THE gate SHALL fail, naming
-  the block.
+- AC-4.6 WHILE a generated block differs from the model, THE gate SHALL fail, naming the
+  block.
 
 ### US-5 Review both requirement kinds
 - AC-5.1 THE tool SHALL show the functional and the non-functional requirements.
@@ -99,13 +99,13 @@ just what the feature touches.
   system model with the feature's elements marked by change.
 - AC-6.5 WHEN a requirement lists the element ids it touches, THE tool SHALL reject an id
   outside the feature's focus set.
-- AC-6.6 WHEN a decision affects several elements, THE tool SHALL show it on every
+- AC-6.6 WHERE a decision affects several elements, THE tool SHALL show it on every
   affected design card.
 - AC-6.7 WHEN a decision names an affected element id that does not resolve, THE tool
   SHALL reject it.
 - AC-6.8 WHEN a feature's decision affects an element outside the feature's focus set, THE
   tool SHALL reject it.
-- AC-6.9 WHEN an element depends on a feature's change, directly or through other
+- AC-6.9 WHILE an element depends on a feature's change, directly or through other
   elements, THE tool SHALL mark it as impact, unless it reaches the change only through an
   element the feature declares it uses.
 - AC-6.10 WHEN the engineer selects one copy of a decision, THE tool SHALL highlight every
@@ -126,10 +126,10 @@ comments, and the Scenarios, never maintained by hand.
   punch-list item.
 - AC-7.5 WHEN the engineer runs foundry studio with --check, THE tool SHALL print the
   punch list and exit non-zero while it is not empty.
-- AC-7.6 WHEN the punch list is empty, THE tool SHALL show the feature as ready.
-- AC-7.7 WHEN a name the feature defines contains a known abbreviation or a short word
-  with no vowel, THE tool SHALL list it on the punch list, with a suggested spelling for
-  an abbreviation, unless the glossary or the allowlist defines it.
+- AC-7.6 WHILE the punch list is empty, THE tool SHALL show the feature as ready to build.
+- AC-7.7 WHEN a name the feature defines contains a known abbreviation or a word of three
+  letters or fewer with no vowel, THE tool SHALL list it on the punch list, with a
+  suggested spelling for an abbreviation, unless the glossary or the allowlist defines it.
 - AC-7.8 WHEN the engineer selects an open decision, THE tool SHALL show the question,
   context, options with their trade-offs, and recommendation it carries.
 - AC-7.9 WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in
@@ -150,8 +150,8 @@ with the model's source one keystroke from any element.
   relations, traced requirements, decisions, and comments in the Inspector.
 - AC-8.4 WHEN the engineer goes to an element's definition, THE tool SHALL show the model
   source at the element's line.
-- AC-8.5 WHEN an element is impacted, THE tool SHALL show the dependency path from it to
-  the change that impacts it.
+- AC-8.5 WHEN the engineer selects an impacted element, THE tool SHALL show the dependency
+  path from it to the change that impacts it.
 - AC-8.6 WHERE the model is a feature delta, THE tool SHALL decorate every element in the
   Explorer with its change (added, modified, uses, impact), as a source-control view does.
 - AC-8.7 WHEN the engineer views an element's definition, THE tool SHALL link to the same
@@ -164,12 +164,12 @@ the agent listens to, and the engineer can see whether anyone is listening.
   THE tool SHALL append the event, with its actor, to the feature's event log.
 - AC-9.2 WHEN the model reloads, THE tool SHALL append a model.reloaded event to the
   feature's event log.
-- AC-9.3 WHEN the engineer's selection settles on an element, THE tool SHALL append a
-  selected event to the feature's event log.
+- AC-9.3 WHEN the engineer's selection rests on an element for 800 ms, THE tool SHALL
+  append a selected event to the feature's event log.
 - AC-9.4 THE tool SHALL show whether an agent is listening, from the age of the agent's
   heartbeat.
-- AC-9.5 WHEN an engineer's comment on an open thread has no agent reply after it, THE
-  tool SHALL mark the thread as awaiting an answer.
+- AC-9.5 WHILE an open thread's last reply is the engineer's, THE tool SHALL mark the
+  thread as awaiting an answer.
 - AC-9.6 WHEN the punch list's counts change, THE tool SHALL append a problems.changed
   event to the feature's event log.
 <!-- /generated:functional-requirements -->
@@ -185,16 +185,17 @@ the agent listens to, and the engineer can see whether anyone is listening.
 - NFR-3 **Durable, inspectable state** (maintainability) — the model (`design-model.toml`)
   and its comments (`design-comments.json`) persist as version-controlled files in the
   spec directory.
-- NFR-4 **Responsive** (performance) — a view renders in under 1 s and a comment
-  round-trips in under 300 ms at tens of elements.
-- NFR-5 **Honest provenance** (maintainability) — generated specs flag each backticked
-  term the glossary does not define, and the punch list flags each name a reader must
-  decode.
+- NFR-4 **Responsive** (performance) — a view lays out in under 1 s, and a comment
+  round-trips through the server (post, persist, serve the new state) in under 300 ms, at
+  the dog-food model's size.
+- NFR-5 **Honest provenance** (maintainability) — `--generate` flags each backticked,
+  word-like term that neither the glossary nor the model defines, and the punch list flags
+  each name a reader must decode.
 <!-- /generated:non-functional-requirements -->
 
 ## Out of scope (first build)
 Real-time multi-user collaboration; anchoring to diagram regions (clusters) or prose
-sections; persisting ADRs from the UI; two-way editing of code from the UI; auto-layout
+sections; persisting ADRs from the UI; editing the model from the UI; auto-layout
 beyond Graphviz; rendering a live codebase's actual architecture (the conformance problem:
 the `design-conformance` roadmap card). The first build reviews the *design*, not the
 running system.

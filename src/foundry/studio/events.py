@@ -1,7 +1,7 @@
 """The studio's event log (spec-studio US-9): what happened in a review, and who did it.
 
-One wide JSON object per line in `.foundry/studio/<feature>/events.jsonl`, append-only and
-gitignored like the run ledger. Every review action appends through `EventLog`, so the UI,
+One JSON object per review action, one per line, in
+`.foundry/studio/<feature>/events.jsonl`, append-only and gitignored like the run ledger. Every review action appends through `EventLog`, so the UI,
 the CLI, and a script log alike. An agent listens with `wait_for` (`foundry studio <feature>
 --wait`), which beats a heartbeat the UI reads as presence. Stdlib only.
 """

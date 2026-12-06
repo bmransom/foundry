@@ -106,7 +106,7 @@ class Studio:
 
     def _features_stamp(self) -> str:
         """The Scenarios and the feature's spec files: they decide the punch list too."""
-        files = sorted((self.repo_root / "features").glob("*.feature")) + [self.dir / f for f in SPEC_FILES]
+        files = sorted((self.repo_root / "features").rglob("*.feature"))  # as punch.scenario_tags reads them + [self.dir / f for f in SPEC_FILES]
         return str(hash(tuple((f.name, self._stamp(f)) for f in files)))
 
     def version(self) -> str:

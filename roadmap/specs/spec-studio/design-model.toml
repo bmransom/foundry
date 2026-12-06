@@ -22,7 +22,7 @@ title = "Select and comment on any part"
 
 [[story]]
 id = "US-3"
-title = "Panes that fold away"
+title = "A side bar for the model and its comments"
 
 [[story]]
 id = "US-4"
@@ -122,7 +122,7 @@ statement = "THE tool SHALL list every comment with its status in the side bar's
 id = "AC-3.2"
 kind = "functional"
 story = "US-3"
-statement = "THE tool SHALL show an Explorer in the side bar listing the requirements, both views' elements, and the decisions."
+statement = "THE tool SHALL show an Explorer in the side bar listing the stories with their requirements, the components, the entities with their fields, and the decisions."
 
 [[requirement]]
 id = "AC-3.3"
@@ -140,7 +140,7 @@ statement = "WHEN the engineer generates the spec, THE tool SHALL write the bloc
 id = "AC-4.2"
 kind = "functional"
 story = "US-4"
-statement = "WHEN the tool writes a spec file, THE tool SHALL report each phrase the repo's prose linter bans in the text it generated."
+statement = "WHEN the engineer generates the spec, THE tool SHALL report each phrase the repo's prose linter bans in the text it generated."
 
 [[requirement]]
 id = "AC-4.3"
@@ -153,7 +153,7 @@ touches = ["component:spec-generator", "component:roadmap"]
 id = "AC-4.4"
 kind = "functional"
 story = "US-4"
-statement = "WHEN a generated block no longer matches the model, THE tool SHALL list it on the punch list."
+statement = "WHILE a generated block differs from the model, THE tool SHALL list it on the punch list."
 touches = ["component:spec-generator", "component:punch-list"]
 
 [[requirement]]
@@ -167,7 +167,7 @@ touches = ["component:spec-generator", "component:roadmap"]
 id = "AC-4.6"
 kind = "functional"
 story = "US-4"
-statement = "WHEN a generated block no longer matches the model, THE gate SHALL fail, naming the block."
+statement = "WHILE a generated block differs from the model, THE gate SHALL fail, naming the block."
 touches = ["component:spec-generator", "component:gate-suite"]
 
 [[requirement]]
@@ -216,7 +216,7 @@ statement = "WHEN a requirement lists the element ids it touches, THE tool SHALL
 id = "AC-6.6"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a decision affects several elements, THE tool SHALL show it on every affected design card."
+statement = "WHERE a decision affects several elements, THE tool SHALL show it on every affected design card."
 
 [[requirement]]
 id = "AC-6.7"
@@ -234,7 +234,7 @@ statement = "WHEN a feature's decision affects an element outside the feature's 
 id = "AC-6.9"
 kind = "functional"
 story = "US-6"
-statement = "WHEN an element depends on a feature's change, directly or through other elements, THE tool SHALL mark it as impact, unless it reaches the change only through an element the feature declares it uses."
+statement = "WHILE an element depends on a feature's change, directly or through other elements, THE tool SHALL mark it as impact, unless it reaches the change only through an element the feature declares it uses."
 
 [[requirement]]
 id = "AC-6.10"
@@ -276,13 +276,13 @@ statement = "WHEN the engineer runs foundry studio with --check, THE tool SHALL 
 id = "AC-7.6"
 kind = "functional"
 story = "US-7"
-statement = "WHEN the punch list is empty, THE tool SHALL show the feature as ready."
+statement = "WHILE the punch list is empty, THE tool SHALL show the feature as ready to build."
 
 [[requirement]]
 id = "AC-7.7"
 kind = "functional"
 story = "US-7"
-statement = "WHEN a name the feature defines contains a known abbreviation or a short word with no vowel, THE tool SHALL list it on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines it."
+statement = "WHEN a name the feature defines contains a known abbreviation or a word of three letters or fewer with no vowel, THE tool SHALL list it on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines it."
 
 [[requirement]]
 id = "AC-7.8"
@@ -339,7 +339,7 @@ statement = "WHEN the engineer goes to an element's definition, THE tool SHALL s
 id = "AC-8.5"
 kind = "functional"
 story = "US-8"
-statement = "WHEN an element is impacted, THE tool SHALL show the dependency path from it to the change that impacts it."
+statement = "WHEN the engineer selects an impacted element, THE tool SHALL show the dependency path from it to the change that impacts it."
 
 [[requirement]]
 id = "AC-8.6"
@@ -369,7 +369,7 @@ statement = "WHEN the model reloads, THE tool SHALL append a model.reloaded even
 id = "AC-9.3"
 kind = "functional"
 story = "US-9"
-statement = "WHEN the engineer's selection settles on an element, THE tool SHALL append a selected event to the feature's event log."
+statement = "WHEN the engineer's selection rests on an element for 800 ms, THE tool SHALL append a selected event to the feature's event log."
 
 [[requirement]]
 id = "AC-9.4"
@@ -381,7 +381,7 @@ statement = "THE tool SHALL show whether an agent is listening, from the age of 
 id = "AC-9.5"
 kind = "functional"
 story = "US-9"
-statement = "WHEN an engineer's comment on an open thread has no agent reply after it, THE tool SHALL mark the thread as awaiting an answer."
+statement = "WHILE an open thread's last reply is the engineer's, THE tool SHALL mark the thread as awaiting an answer."
 
 [[requirement]]
 id = "AC-9.6"
@@ -415,14 +415,14 @@ id = "NFR-4"
 kind = "non-functional"
 category = "performance"
 title = "Responsive"
-statement = "a view renders in under 1 s and a comment round-trips in under 300 ms at tens of elements."
+statement = "a view lays out in under 1 s, and a comment round-trips through the server (post, persist, serve the new state) in under 300 ms, at the dog-food model's size."
 
 [[requirement]]
 id = "NFR-5"
 kind = "non-functional"
 category = "maintainability"
 title = "Honest provenance"
-statement = "generated specs flag each backticked term the glossary does not define, and the punch list flags each name a reader must decode."
+statement = "`--generate` flags each backticked, word-like term that neither the glossary nor the model defines, and the punch list flags each name a reader must decode."
 
 # ── Architecture ──────────────────────────────────────────────────────────────
 
@@ -445,11 +445,14 @@ label = "appends events"
 [[component.interaction]]
 to = "punch-list"
 label = "what's left"
+[[component.interaction]]
+to = "git"
+label = "branch"
 
 [[component]]
 name = "renderer"
 kind = "module"
-summary = "to_graph, to_dot, layout: dot places the cards; the page draws them"
+summary = "to_graph, to_dot, layout: dot places the design cards; the page draws them"
 [[component.interaction]]
 to = "dot"
 label = "dot -Tjson0"
@@ -475,7 +478,7 @@ summary = "knowledge/architecture/design-model.toml: the repo's current architec
 [[component]]
 name = "event-log"
 kind = "store"
-summary = ".foundry/studio/<feature>/events.jsonl: append-only wide events (who did what, when), gitignored like the run ledger"
+summary = ".foundry/studio/<feature>/events.jsonl: append-only, one JSON object per review action (who did what, when), gitignored like the run ledger"
 
 [[component]]
 name = "design-comments.json"
@@ -512,6 +515,9 @@ label = "writes generated blocks"
 [[component.interaction]]
 to = "knowledge-base"
 label = "glossary terms"
+[[component.interaction]]
+to = "gate-suite"
+label = "prose lint"
 
 [[decision]]
 id = "browser-checks"
@@ -604,8 +610,8 @@ status = "accepted"
 affects = ["component:system-model"]
 
 [[decision]]
-id = "decision-on-every-card"
-title = "A decision shows on every card it affects; selecting one copy selects all"
+id = "decision-on-every-design-card"
+title = "A decision shows on every design design card it affects; selecting one copy selects all"
 status = "accepted"
 affects = ["component:renderer"]
 
@@ -871,7 +877,7 @@ fields = [
   { name = "kind", type = "functional | non-functional" },
   { name = "statement", type = "str" },
   { name = "story", type = "str", optional = true },
-  { name = "category", type = "str", optional = true },
+  { name = "category", type = "performance | security | reliability | operability | maintainability | cost | usability", optional = true },
   { name = "title", type = "str", optional = true },
   { name = "touches", type = "list[str]", optional = true },
 ]
@@ -999,7 +1005,7 @@ name = "TargetRef"
 context = "Review"
 summary = "what a comment anchors to; str() is the element id"
 fields = [
-  { name = "kind", type = "str" },
+  { name = "kind", type = "story | requirement | component | interaction | entity | field | relationship | decision" },
   { name = "ref", type = "str" },
 ]
 
@@ -1053,7 +1059,7 @@ label = "appends"
 [[entity]]
 name = "StudioEvent"
 context = "Review"
-summary = "one line of the event log; wide and append-only"
+summary = "one line of the event log; one review action, append-only"
 fields = [
   { name = "occurred_at", type = "str" },
   { name = "feature", type = "str" },
@@ -1168,7 +1174,7 @@ name = "GeneratedBlock"
 context = "Emit"
 summary = "one generated section of a spec file, between its markers"
 fields = [
-  { name = "file", type = "requirements.md | design.md | tasks.md" },
+  { name = "file", type = "requirements.md | design.md" },
   { name = "name", type = "str" },
   { name = "body", type = "str" },
 ]

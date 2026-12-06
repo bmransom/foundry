@@ -77,3 +77,13 @@ def test_check_prints_the_list_and_exits_nonzero_until_ready(tmp_path, monkeypat
     (tmp_path / "features" / "demo.feature").write_text(FEATURE.replace("@AC-1.2", "@AC-1.1 @AC-1.2"))
     assert main(["studio", "demo", "--check"]) == 0
     assert "demo: ready" in capsys.readouterr().out
+
+
+def test_an_unchecked_criterion_points_at_its_requirements_md_line(tmp_path):
+    """T3e: the location is the criterion's line in requirements.md when it is there."""
+    from studio_delta_fixtures import write_delta
+    path = write_delta(tmp_path)
+    (path.parent / "requirements.md").write_text("# demo\n\n- AC-1.1 WHEN asked, THE tool SHALL report.\n", encoding="utf-8")
+    items = {i.target: i.location for i in punch_list(load_model(path), path, tmp_path) if i.kind == "check"}
+    assert items["requirement:AC-1.1"] == "roadmap/specs/demo/requirements.md:3"
+    assert items["requirement:AC-1.2"].startswith("roadmap/specs/demo/design-model.toml:"), "falls back to the model"

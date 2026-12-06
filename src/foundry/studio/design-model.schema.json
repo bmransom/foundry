@@ -167,7 +167,7 @@
           "fields": {
             "type": "array",
             "items": {
-              "description": "One entity field, shown as a row of its card.",
+              "description": "One entity field, shown as a row of its entity's design card.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -235,7 +235,7 @@
     "decision": {
       "type": "array",
       "items": {
-        "description": "A design decision, shown on every card it affects; an open one carries its question\n    and options so the engineer can choose in the studio.",
+        "description": "A design decision, shown on every design card it affects; an open one carries its question\n    and options so the engineer can choose in the studio.",
         "type": "object",
         "additionalProperties": false,
         "properties": {

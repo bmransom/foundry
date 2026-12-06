@@ -85,3 +85,8 @@ Feature: The studio's page behaves like a design IDE
     When the engineer switches to the System scope
     Then the ledger, which the feature does not reach, is drawn
     And switching back to the Focus scope hides it
+
+  @AC-2.1
+  Scenario: Selecting an element offers a comment composer anchored to it
+    When the engineer selects the renderer design card and presses Enter
+    Then the composer is focused, and the posted comment targets component:renderer

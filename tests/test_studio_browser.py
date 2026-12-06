@@ -285,3 +285,46 @@ def test_the_scope_toggle_switches_between_focus_and_system(tmp_path, studio):
     s.page.click('[data-scope="focus"]')
     expect(s.page.locator(outside)).to_have_count(0)
     assert s.errors == []
+
+
+def test_selecting_an_element_offers_a_comment_composer_anchored_to_it(tmp_path, studio):
+    """AC-2.1"""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    s.card("component:renderer").click()
+    composer = s.page.locator("#new-body")
+    expect(composer).to_be_visible()
+    s.page.keyboard.press("Enter")
+    expect(composer).to_be_focused()
+    composer.fill("why a separate renderer?")
+    s.page.keyboard.press("ControlOrMeta+Enter")
+    expect(s.page.locator("#insp .thread")).to_contain_text("why a separate renderer?")
+    assert [c["target"] for c in s.state()["comments"]] == ["component:renderer"]
+    assert s.errors == []
+
+
+def test_double_clicking_a_design_card_fits_its_neighbors_too(tmp_path, studio):
+    """AC-1.4: renderer's neighbour dot ends up on screen with it."""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    s.page.keyboard.press("0")
+    s.card("component:renderer").dblclick()
+    s.page.wait_for_timeout(400)
+    board = s.page.locator("#view-architecture svg").first.bounding_box()
+    for element_id in ("component:renderer", "component:dot"):
+        box = s.box(element_id)
+        assert board["x"] <= box["x"] and box["x"] + box["width"] <= board["x"] + board["width"], element_id
+        assert board["y"] <= box["y"] and box["y"] + box["height"] <= board["y"] + board["height"], element_id
+    assert s.errors == []
+
+
+def test_reset_puts_a_dragged_design_card_back(tmp_path, studio):
+    """AC-1.5: positions persist until the engineer resets the layout."""
+    copy_sample(tmp_path)
+    s = studio(tmp_path, "spec-studio")
+    home = s.card("component:renderer").get_attribute("transform")  # board coordinates, not screen
+    _drag(s.page, s.box("component:renderer"), 120, 80)
+    assert s.card("component:renderer").get_attribute("transform") != home
+    s.page.click('[data-zoom="reset"]')
+    expect(s.card("component:renderer")).to_have_attribute("transform", home)
+    assert s.errors == []

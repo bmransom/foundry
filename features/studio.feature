@@ -13,8 +13,8 @@ Feature: foundry studio reviews a design model
     And the data-model layout places every entity, field, and relationship id
     And the Explorer holds every story, requirement, and decision
 
-  @AC-2.1 @AC-2.2 @AC-2.3
-  Scenario: A comment on a clicked element persists, then resolves
+  @AC-2.2 @AC-2.3
+  Scenario: A comment on an element persists, then resolves
     Given a repository with the spec-studio design model
     When I post a comment "why a store?" on "component:design-comments.json"
     Then "design-comments.json" holds comment "c1" on that target with status "open"
