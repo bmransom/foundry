@@ -29,7 +29,7 @@ from foundry.studio.generate import FILES as SPEC_FILES
 from foundry.studio.events import EventLog
 from foundry.studio.focus import impact_paths
 from foundry.studio.locate import definitions, model_files
-from foundry.studio.punch import evidence, punch_list
+from foundry.studio.punch import GROUPS, evidence, punch_list
 from foundry.studio.render import RendererError, VIEW_KINDS, layout
 from foundry.studio.review import (
     CommentError, comments_path, load_comments, orphaned_ids, post_comment, reopen_comment, reply,
@@ -168,7 +168,7 @@ class Studio:
             touches=[asdict(x) for x in model.touches],
             comments=[_comment_json(c, c.id in orphaned) for c in comments],
         )
-        counts = {k: sum(1 for i in out["punch"] if i["kind"] == k) for k in ("decide", "resolve", "rename", "check")}
+        counts = {k: sum(1 for i in out["punch"] if i["kind"] == k) for k, _ in GROUPS}
         if self.log and counts != self._logged_counts:
             self._logged_counts = counts
             self.log.append("problems.changed", "studio", detail={"total": sum(counts.values()), **counts})

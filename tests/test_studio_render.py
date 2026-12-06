@@ -161,3 +161,12 @@ def test_the_focus_scope_keeps_only_tiered_cards(tmp_path):
     system = layout(model, "architecture", scope="system")
     other = next(n for n in system["nodes"] if n["id"] == "component:other")
     assert other["tier"] is None, "the system scope keeps everything, untiered where unrelated"
+
+
+@needs_dot
+def test_a_decision_that_affects_only_entities_still_has_a_place_in_the_architecture_view(tmp_path):
+    from studio_fixtures import MINIMAL
+    text = MINIMAL.replace('affects = ["component:api"]', 'affects = ["entity:User"]')
+    model = load_model(write_model(tmp_path, text))
+    assert missing_anchors(model, "architecture", layout(model, "architecture")) == set()
+    assert missing_anchors(model, "data-model", layout(model, "data-model")) == set()

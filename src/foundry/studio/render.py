@@ -107,9 +107,10 @@ def _cards(m: DesignModel, kind: str) -> list[dict]:
     if kind == "architecture":
         cards = [_component_card(c, m, t.get(f"component:{c.name}"), fs.get(f"component:{c.name}"))
                  for c in m.components]
-        # A decision that affects nothing gets a card of its own.
+        # A decision that affects no component gets a card of its own, so every decision is
+        # clickable here (one that affects entities also shows on their data-model cards).
         for d in m.decisions:
-            if not d.affects:
+            if not any(a.startswith("component:") for a in d.affects):
                 cards.append({"id": f"decision:{d.id}", "title": d.id, "subtitle": "decision", "style": "decision",
                               "status": d.status, "tooltip": d.title, "context": None, "rows": [], "tier": None,
                               "change": None, "badge": None,

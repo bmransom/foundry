@@ -207,3 +207,29 @@ def test_version_carries_the_agents_presence(tmp_path, studio):
     assert json.loads(_get(base + "/api/version")[1])["agent"]["listening"] is False
     EventLog(path.parent).beat()
     assert json.loads(_get(base + "/api/version")[1])["agent"]["listening"] is True
+
+
+def test_problems_changed_counts_every_punch_kind(tmp_path, studio):
+    from foundry.studio.events import EventLog
+    from foundry.studio.punch import GROUPS
+    path = write_model(tmp_path)
+    base = studio(tmp_path, "demo")
+    json.loads(_get(base + "/api/state")[1])
+    changed = [e for e in EventLog(path.parent).read()[0] if e["event"] == "problems.changed"]
+    assert set(changed[-1]["detail"]) == {"total", *(kind for kind, _ in GROUPS)}
+
+
+@needs_dot
+def test_a_comment_round_trips_in_under_300_ms(tmp_path, studio):
+    """NFR-4 / the Comment round-trip metric: post, persist, and the refreshed state that
+    carries it, at the dog-food model's size."""
+    import time
+    copy_sample(tmp_path)
+    base = studio(tmp_path, "spec-studio")
+    json.loads(_get(base + "/api/state")[1])  # the first state lays out; later ones reuse it
+    start = time.perf_counter()
+    status, comment = _post(base + "/api/comments", {"target": "component:renderer", "body": "timed"})
+    state = json.loads(_get(base + "/api/state")[1])
+    elapsed = time.perf_counter() - start
+    assert status == 201 and any(c["id"] == comment["id"] for c in state["comments"])
+    assert elapsed < 0.3, f"comment round-trip took {elapsed * 1000:.0f} ms"

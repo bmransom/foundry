@@ -130,7 +130,7 @@ id = "AC-4.4"
 kind = "functional"
 story = "US-4"
 statement = "WHEN a generated block no longer matches the model, THE tool SHALL list it on the punch list and fail the gate."
-touches = ["component:spec-generator", "component:punch-list"]
+touches = ["component:spec-generator", "component:punch-list", "component:gate-suite"]
 
 [[requirement]]
 id = "AC-5.1"
@@ -599,6 +599,14 @@ tradeoffs = "A bigger schema to learn and author; rationale and other prose fit 
 # ── Touches: the existing system elements this feature modifies or uses ─────────
 
 [[touch]]
+id = "component:gate-suite"
+change = "modify"
+note = "runs the generated-block check (gate/generated.py)"
+[[touch.interaction]]
+to = "spec-generator"
+label = "drift"
+
+[[touch]]
 id = "component:cli"
 change = "modify"
 note = "adds the foundry studio subcommand"
@@ -1063,7 +1071,7 @@ summary = "a rejected review action: unknown target or comment, empty body, bad 
 [[entity]]
 name = "RendererError"
 context = "Rendering"
-summary = "dot missing, too old, or failing, naming the install command"
+summary = "dot missing or too old (naming the install command), or failing (with dot's error)"
 
 [[entity]]
 name = "VocabularyFlag"

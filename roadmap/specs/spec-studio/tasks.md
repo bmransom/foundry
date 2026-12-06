@@ -77,6 +77,13 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
 - **T3i** *(moved to the `studio-agent` card)* `foundry studio <feature> --agent`: answer
   each new comment through a harness with no session open (decision `headless-agent`).
 
+## Wave 2e — work in a design IDE (US-8)
+- **T3k** *(built alongside Wave 2d)* The workbench: an activity bar; a side bar (Explorer
+  with A/M/U/I decorations, Changes, Comments); tabs with breadcrumbs; the Inspector; a
+  bottom panel (Problems, Impact, Activity); a status bar; the command palette (Cmd+K); go
+  to definition (F12) with the model source. *Gate: a scripted browser check drives it by
+  keyboard; Scenarios tagged `@AC-8.4` and `@AC-8.5`.*
+
 ## Wave 3 — compile to spec
 - **T4a** The model carries what generation needs: `Story.summary`, `Requirement.title`
   (an NFR's name); the dog-food model takes its stories' summaries, NFR titles, and
@@ -97,7 +104,8 @@ lives in `src/foundry/studio/`; reuse the prototype's server pattern; T5 retires
   regenerated spec returns `SPEC_REVIEW: CLEAN`.*
 
 ## Wave 4 — close
-- **T5** Knowledge: the design.md §Vocabulary and provenance rows into
+- **T5** Knowledge: update the glossary's **Gate suite** row (it now runs the
+  generated-block check) and redefine **Open decision**; the design.md §Vocabulary and provenance rows into
   `knowledge/glossary.md`; board row. Retire the prototype surfaces listed in design.md
   §Reuse and retirement. Dog-food: review this tool's own design in the tool and generate
   its next spec. *Gate: `foundry gate`.*

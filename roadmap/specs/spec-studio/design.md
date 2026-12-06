@@ -45,7 +45,7 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 | **Focus tier** | Where an element sits relative to a feature: `change` (it adds or modifies it), `impact` (it depends on a change, directly or transitively), or `context` (a change depends on it). Always "focus tier", never bare "tier" (the glossary's **Session storage tier** is unrelated). | Change impact analysis (Bohner & Arnold): the change set and the estimated impact set; Bazel `rdeps`. | — |
 | **Event log** | A feature's append-only `events.jsonl` of review actions, gitignored; agents listen to it. Distinct from the **Run ledger**, which records `foundry run` stages. | Event sourcing's append-only log; activity streams. | — |
 | **Listening** | An agent is listening while its heartbeat file is under 60 s old; the UI says so. | Presence in chat protocols (XMPP presence); heartbeat leases (Kubernetes node leases). | — |
-| **Decision** (studio) | A `[[decision]]` in a design model: an open one carries its question and options, and the engineer settles it with **Choose**. | ADRs (Nygard): context, options, decision. | **Open decision** (the prototype's `roadmap/decisions/<id>.md` file) |
+| **Decision** (studio) | A `[[decision]]` in a design model: an **open decision** (status `open`) carries its question and options, and the engineer settles it with **Choose**. | ADRs (Nygard): context, options, decision. | — (T5 redefines the glossary's **Open decision**, today the prototype's `roadmap/decisions/<id>.md` file, to this) |
 
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model.
@@ -146,7 +146,8 @@ non-empty, no whitespace). Enums are `Literal` types.
   spec file, the criterion in `requirements.md`). A `regenerate` item targets `view:requirements` (the Spec tab).
   Derived, never authored.
 - **`ModelError`** — a `design-model.toml` violation, naming the file and the element.
-  **`RendererError`** — `dot` missing, too old, or failing, naming the install command.
+  **`RendererError`** — `dot` missing or too old (naming the install command), or failing
+  (with dot's error).
   **`CommentError`** — a rejected review action: unknown target or comment, empty body, bad
   author. **`GenerateError`** — a spec file lacks a block's markers; names the file and the
   block, and nothing is written.
@@ -161,7 +162,7 @@ same string:
 | requirement | `requirement:AC-1.1` | TOC |
 | component | `component:<name>` | architecture |
 | interaction | `interaction:<from>-><to>` | architecture |
-| decision | `decision:<id>` | architecture + TOC + Spec view; also a row on each entity card it affects |
+| decision | `decision:<id>` | architecture (a row on each component card it affects, else a card of its own) + TOC + Spec view; also a row on each entity card it affects |
 | entity | `entity:<name>` | data-model |
 | field | `field:<entity>.<name>` | data-model |
 | relationship | `relationship:<entity>.<label>` | data-model |
@@ -182,8 +183,9 @@ same string:
   decision affecting several elements appears on each); an entity card lists its fields
   first.
 - **`to_graph(model, kind, kinds=None) -> Graph`** — the view's graph; `kinds` keeps only
-  those edge kinds. **`strongly_connected(graph) -> list[list[str]]`** — every cycle (a
-  group of more than one node). **`build_order(graph) -> list[list[str]]`** — waves, a
+  those edge kinds. **`strongly_connected(graph) -> list[list[str]]`** — every strongly
+  connected group, single nodes included (Tarjan); the caller reads a group of more than one
+  node as a cycle. **`build_order(graph) -> list[list[str]]`** — waves, a
   target before its source, a cycle whole in one wave (stdlib `graphlib`).
 - **`json_schema() -> dict`** — the JSON Schema of `design-model.toml`, generated from the
   dataclasses; `foundry studio --schema` prints it, and the committed
@@ -209,8 +211,8 @@ same string:
   **`reopen_comment(feature_dir, id) -> Comment`** — the review loop over
   `<feature_dir>/design-comments.json`; `post_comment` checks the target against
   `anchor_ids(model)`.
-- **`toc(model) -> list[Section]`** — the left-pane navigation: requirements by story,
-  then NFRs, the two views, the decisions.
+- **`toc(model) -> list[Section]`** — the left-pane navigation: the two views, then the
+  requirements by story with the NFRs, then the decisions.
 - **`EventLog(feature_dir)`** — `append(event, actor, **fields)`, `read(since=0)` (events
   from a line offset), `beat()` (the listener's heartbeat: touch
   `.foundry/studio/<feature>/agent.heartbeat`), `listening()` (a heartbeat under 60 s old).
@@ -250,8 +252,8 @@ same string:
 - **`generate_specs(model) -> SpecBundle`** — the blocks the model owns (US-4).
   `requirements.md`: `functional-requirements` (each story's heading, summary, and
   criteria) and `non-functional-requirements`. `design.md`: `architecture` (a Mermaid
-  component diagram; in a feature, its own components plus the base ones it touches or
-  reaches, dashed) and `class-model` (every entity in the same scope and its
+  component diagram; in a feature, its own components plus the base ones it modifies
+  (thick border) or uses or reaches (dashed)) and `class-model` (every entity in the same scope and its
   relationships, no fields). Pure; prose wraps at 90 columns.
 - **`write_specs(bundle, spec_dir) -> list[Path]`** — rewrites each block between its
   markers and touches nothing else (AC-4.3). A missing file is created from a skeleton:
@@ -328,7 +330,7 @@ label = "owner"
 id = "graphviz-delivery"
 title = "System dot binary"
 status = "accepted"
-affects = ["renderer"]
+affects = ["component:renderer"]
 ```
 
 Generated blocks in `roadmap/specs/<feature>/*.md` — tool-written between hand-written
@@ -349,8 +351,9 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
   element.
 - Ownership edges (`has-one` / `has-many`) never form a cycle except a type containing
   itself; a loop is a `ModelError` naming it. Other edges may cycle.
-- Each view's layout places, as a card, row, or edge, every id of the kinds the element-id table
-  marks clickable in that view — a model element the engineer cannot click is a bug.
+- Each view's system-scope layout places, as a card, row, or edge, every id of the kinds the
+  element-id table marks clickable in that view — a model element the engineer cannot click
+  is a bug. The Focus scope hides the rest on purpose (AC-6.3).
   `toc(model)` anchors every story, requirement, and decision.
 - `post_comment` rejects a target absent from `anchor_ids(model)`. A stored comment whose
   target stops resolving shows as **orphaned** — never dropped.
@@ -370,8 +373,8 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
   interactions and decisions.
 - Model, comments, and generated specs are **version-controlled files** (NFR-3) — no
   hidden store.
-- A missing, too-old, or failing `dot` raises `RendererError` with the install command —
-  never a blank view.
+- A missing or too-old `dot` raises `RendererError` naming the install command, and a
+  failing one raises it with dot's error — never a blank view.
 - The spec files `--generate` writes pass the deterministic spec checks — EARS criteria,
   the prose linter, the generated-block check (AC-4.2). `SPEC_REVIEW: CLEAN` on the whole
   spec, generated and hand-written, is the Spec acceptance metric, not a tool guarantee.
@@ -410,7 +413,7 @@ the workbench the engineer already lives in, so nothing needs learning:
 |---|---|---|
 | Anchor coverage | 100% of each view's clickable ids placed in its layout | T2 test, per view |
 | Layout latency | < 1 s per view for the dog-food model (NFR-4) | T2 tracer: time `layout` on the sample |
-| Comment round-trip | post → persisted → comments pane refreshed < 300 ms (NFR-4) | T3 Scenario timing |
+| Comment round-trip | post → persisted → comments pane refreshed < 300 ms (NFR-4) | `test_a_comment_round_trips_in_under_300_ms` (the dog-food model) |
 | Spec acceptance | the generated dog-food bundle meets the spec format and earns `SPEC_REVIEW: CLEAN` | T4 test + fresh-context spec-review |
 
 ## Architecture
@@ -437,9 +440,15 @@ flowchart LR
     c_knowledge_base[("knowledge-base")]
     c_scenarios[("scenarios")]
   end
+  subgraph g_Checks["Checks"]
+    c_gate_suite["gate-suite"]
+  end
   c_engineer -->|"foundry #lt;command#gt;"| c_cli
   c_engineer -->|"reviews + comments"| c_foundry_studio
+  c_cli -->|"gate"| c_gate_suite
   c_cli -->|"studio"| c_foundry_studio
+  c_gate_suite -->|"knowledge checks"| c_knowledge_base
+  c_gate_suite -->|"drift"| c_spec_generator
   c_harness -->|"reads + replies"| c_design_comments_json
   c_harness -->|"edits"| c_design_model_toml
   c_harness -->|"folds the delta in at merge"| c_system_model
@@ -462,6 +471,7 @@ flowchart LR
   class c_cli modified
   class c_knowledge_base modified
   class c_scenarios base
+  class c_gate_suite modified
   class c_harness base
 ```
 Solid: this feature's components. Thick border: existing ones it modifies. Dashed: existing ones it uses or reaches.
