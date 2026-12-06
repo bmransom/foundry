@@ -6,9 +6,9 @@ base = "../../../knowledge/architecture/design-model.toml"
 feature = "spec-studio"
 title = "spec-studio"
 summary = """
-A local design-review tool: it renders a feature's design model as two Graphviz views
-(architecture; data model with field names), collects comments anchored to any element,
-and compiles the aligned model to the foundry spec markdown an agent builds from."""
+A local design-review tool: it renders a feature's design model as two views (architecture;
+data model with field names), collects comments anchored to any element, and generates the
+model-owned blocks of the foundry spec an agent builds from."""
 
 # ── Stories + requirements ────────────────────────────────────────────────────
 
@@ -56,31 +56,43 @@ summary = "A comment is only useful if someone answers it. Every review action l
 id = "AC-1.1"
 kind = "functional"
 story = "US-1"
-statement = "THE tool SHALL render an architecture view (components, interactions, decisions) and a separate data-model view (entities with their field names), both derived from the design model."
+statement = "THE tool SHALL render an architecture view of the components, interactions, and decisions, derived from the design model."
 
 [[requirement]]
 id = "AC-1.2"
 kind = "functional"
 story = "US-1"
-statement = "THE tool SHALL regenerate both views from the model and never hand-edit a diagram."
+statement = "WHEN the design model changes, THE tool SHALL redraw both views from it."
 
 [[requirement]]
 id = "AC-1.3"
 kind = "functional"
 story = "US-1"
-statement = "WHEN the engineer drags a card, THE tool SHALL move it with its edges."
+statement = "WHEN the engineer drags a design card, THE tool SHALL move it with its edges."
 
 [[requirement]]
 id = "AC-1.4"
 kind = "functional"
 story = "US-1"
-statement = "WHEN the engineer double-clicks a card or a context group, THE tool SHALL zoom to fit it with its neighbors."
+statement = "WHEN the engineer double-clicks a design card, THE tool SHALL zoom to fit it with its neighbors."
 
 [[requirement]]
 id = "AC-1.5"
 kind = "functional"
 story = "US-1"
-statement = "WHEN the engineer reopens the studio, THE tool SHALL show each dragged card where the engineer left it, until the engineer resets the layout."
+statement = "WHEN the engineer reopens the studio, THE tool SHALL show each dragged design card where the engineer left it, until the engineer resets the layout."
+
+[[requirement]]
+id = "AC-1.6"
+kind = "functional"
+story = "US-1"
+statement = "THE tool SHALL render a data-model view of the entities with their field names, derived from the design model."
+
+[[requirement]]
+id = "AC-1.7"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer double-clicks a context group, THE tool SHALL zoom to fit the group."
 
 [[requirement]]
 id = "AC-2.1"
@@ -92,7 +104,7 @@ statement = "WHEN the engineer selects a diagram element or a requirement, THE t
 id = "AC-2.2"
 kind = "functional"
 story = "US-2"
-statement = "WHEN a comment is submitted, THE tool SHALL persist it where the agent reads it to iterate the design."
+statement = "WHEN a comment is submitted, THE tool SHALL persist it in the feature's `design-comments.json`."
 
 [[requirement]]
 id = "AC-2.3"
@@ -104,13 +116,19 @@ statement = "WHEN the engineer resolves or reopens a comment, THE tool SHALL per
 id = "AC-3.1"
 kind = "functional"
 story = "US-3"
-statement = "THE tool SHALL list every comment with its status in the side bar's Comments view, which folds away."
+statement = "THE tool SHALL list every comment with its status in the side bar's Comments view."
 
 [[requirement]]
 id = "AC-3.2"
 kind = "functional"
 story = "US-3"
-statement = "THE tool SHALL show a side bar Explorer, which folds away, listing the requirements, both views, and the decisions."
+statement = "THE tool SHALL show an Explorer in the side bar listing the requirements, both views' elements, and the decisions."
+
+[[requirement]]
+id = "AC-3.3"
+kind = "functional"
+story = "US-3"
+statement = "WHEN the engineer presses Cmd+B, THE tool SHALL fold the side bar away."
 
 [[requirement]]
 id = "AC-4.1"
@@ -122,34 +140,47 @@ statement = "WHEN the engineer generates the spec, THE tool SHALL write the bloc
 id = "AC-4.2"
 kind = "functional"
 story = "US-4"
-statement = "THE spec files the tool writes SHALL pass the repo's deterministic spec checks: EARS criteria, the prose linter, and the generated-block check."
+statement = "WHEN the tool writes a spec file, THE tool SHALL report each phrase the repo's prose linter bans in the text it generated."
 
 [[requirement]]
 id = "AC-4.3"
 kind = "functional"
 story = "US-4"
 statement = "WHEN the engineer regenerates the spec, THE tool SHALL rewrite only the blocks it marks as generated and keep every hand-written line."
-touches = ["component:spec-generator", "component:spec-files"]
+touches = ["component:spec-generator", "component:roadmap"]
 
 [[requirement]]
 id = "AC-4.4"
 kind = "functional"
 story = "US-4"
-statement = "WHEN a generated block no longer matches the model, THE tool SHALL list it on the punch list and fail the gate."
-touches = ["component:spec-generator", "component:punch-list", "component:gate-suite"]
+statement = "WHEN a generated block no longer matches the model, THE tool SHALL list it on the punch list."
+touches = ["component:spec-generator", "component:punch-list"]
 
 [[requirement]]
 id = "AC-4.5"
 kind = "functional"
 story = "US-4"
-statement = "WHEN the engineer generates the spec and a spec file is missing, THE tool SHALL create it, `tasks.md` included, from the spec format's skeleton."
-touches = ["component:spec-generator", "component:spec-files"]
+statement = "WHEN the engineer generates the spec and a spec file is missing, THE tool SHALL create it, `tasks.md` included, from a skeleton: the status header, the spec format's required headings, and the generated blocks."
+touches = ["component:spec-generator", "component:roadmap"]
+
+[[requirement]]
+id = "AC-4.6"
+kind = "functional"
+story = "US-4"
+statement = "WHEN a generated block no longer matches the model, THE gate SHALL fail, naming the block."
+touches = ["component:spec-generator", "component:gate-suite"]
 
 [[requirement]]
 id = "AC-5.1"
 kind = "functional"
 story = "US-5"
-statement = "THE tool SHALL show functional and non-functional requirements, each commentable."
+statement = "THE tool SHALL show the functional and the non-functional requirements."
+
+[[requirement]]
+id = "AC-5.2"
+kind = "functional"
+story = "US-5"
+statement = "WHEN the engineer comments on a non-functional requirement, THE tool SHALL accept the comment as it does for a functional one."
 
 [[requirement]]
 id = "AC-6.1"
@@ -167,13 +198,13 @@ statement = "WHEN a feature model defines an element its base already has, THE t
 id = "AC-6.3"
 kind = "functional"
 story = "US-6"
-statement = "THE tool SHALL show a Focus view of a feature's changes, the elements that depend on them, and the elements they depend on, and hide the rest."
+statement = "WHERE the model is a feature delta, THE tool SHALL show a Focus scope of the feature's changes, the elements that depend on them, and the elements they depend on directly or declare they use, and hide the rest."
 
 [[requirement]]
 id = "AC-6.4"
 kind = "functional"
 story = "US-6"
-statement = "WHEN the engineer switches to the System view, THE tool SHALL show the whole system model with the feature's elements marked by change."
+statement = "WHEN the engineer switches to the System scope, THE tool SHALL show the whole system model with the feature's elements marked by change."
 
 [[requirement]]
 id = "AC-6.5"
@@ -185,7 +216,7 @@ statement = "WHEN a requirement lists the element ids it touches, THE tool SHALL
 id = "AC-6.6"
 kind = "functional"
 story = "US-6"
-statement = "WHEN a decision affects several elements, THE tool SHALL show it on every affected card."
+statement = "WHEN a decision affects several elements, THE tool SHALL show it on every affected design card."
 
 [[requirement]]
 id = "AC-6.7"
@@ -227,7 +258,7 @@ statement = "WHEN a Scenario in features/ is tagged with an acceptance criterion
 id = "AC-7.3"
 kind = "functional"
 story = "US-7"
-statement = "THE tool SHALL list the punch list grouped by kind, each item linking to its element and its source location."
+statement = "THE tool SHALL list the punch list grouped by kind."
 
 [[requirement]]
 id = "AC-7.4"
@@ -251,13 +282,13 @@ statement = "WHEN the punch list is empty, THE tool SHALL show the feature as re
 id = "AC-7.7"
 kind = "functional"
 story = "US-7"
-statement = "WHEN a name the feature defines contains an abbreviation or a short word with no vowel, THE tool SHALL list it on the punch list with a suggested spelling, unless the glossary defines it."
+statement = "WHEN a name the feature defines contains a known abbreviation or a short word with no vowel, THE tool SHALL list it on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines it."
 
 [[requirement]]
 id = "AC-7.8"
 kind = "functional"
 story = "US-7"
-statement = "WHEN the engineer selects an open decision, THE tool SHALL show its question, context, options with their trade-offs, and the agent's recommendation."
+statement = "WHEN the engineer selects an open decision, THE tool SHALL show the question, context, options with their trade-offs, and recommendation it carries."
 touches = ["component:foundry-studio", "entity:DecisionOption"]
 
 [[requirement]]
@@ -275,10 +306,16 @@ statement = "WHEN the engineer chooses a decision's option, THE tool SHALL wake 
 touches = ["component:foundry-studio", "component:event-log"]
 
 [[requirement]]
+id = "AC-7.11"
+kind = "functional"
+story = "US-7"
+statement = "THE tool SHALL link each punch-list item to its element and to its source location."
+
+[[requirement]]
 id = "AC-8.1"
 kind = "functional"
 story = "US-8"
-statement = "THE tool SHALL lay out as a workbench: an activity bar, a side bar, tabbed editors with breadcrumbs, an inspector, a bottom panel, and a status bar."
+statement = "THE tool SHALL lay out as a workbench: an activity bar, a side bar, tabbed editors with breadcrumbs, an Inspector, a bottom panel, and a status bar."
 
 [[requirement]]
 id = "AC-8.2"
@@ -290,7 +327,7 @@ statement = "WHEN the engineer presses Cmd+K, THE tool SHALL open a command pale
 id = "AC-8.3"
 kind = "functional"
 story = "US-8"
-statement = "WHEN the engineer selects an element, THE tool SHALL show its definition site, relations, traced requirements, decisions, and comments in the inspector."
+statement = "WHEN the engineer selects an element, THE tool SHALL show its definition site, relations, traced requirements, decisions, and comments in the Inspector."
 
 [[requirement]]
 id = "AC-8.4"
@@ -308,7 +345,7 @@ statement = "WHEN an element is impacted, THE tool SHALL show the dependency pat
 id = "AC-8.6"
 kind = "functional"
 story = "US-8"
-statement = "THE tool SHALL decorate every element in the explorer with its change (added, modified, uses, impact), as a source-control view does."
+statement = "WHERE the model is a feature delta, THE tool SHALL decorate every element in the Explorer with its change (added, modified, uses, impact), as a source-control view does."
 
 [[requirement]]
 id = "AC-8.7"
@@ -326,7 +363,7 @@ statement = "WHEN the engineer or the agent posts, replies to, resolves, or reop
 id = "AC-9.2"
 kind = "functional"
 story = "US-9"
-statement = "WHEN the model reloads or the punch list changes, THE tool SHALL append the event to the feature's event log."
+statement = "WHEN the model reloads, THE tool SHALL append a model.reloaded event to the feature's event log."
 
 [[requirement]]
 id = "AC-9.3"
@@ -344,14 +381,20 @@ statement = "THE tool SHALL show whether an agent is listening, from the age of 
 id = "AC-9.5"
 kind = "functional"
 story = "US-9"
-statement = "WHEN an engineer's comment has no agent reply after it, THE tool SHALL mark the thread as waiting for the agent."
+statement = "WHEN an engineer's comment on an open thread has no agent reply after it, THE tool SHALL mark the thread as awaiting an answer."
+
+[[requirement]]
+id = "AC-9.6"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the punch list's counts change, THE tool SHALL append a problems.changed event to the feature's event log."
 
 [[requirement]]
 id = "NFR-1"
 kind = "non-functional"
 category = "operability"
 title = "Local & self-contained"
-statement = "runs from one command (`foundry studio <feature>`) against the current repo with no external service: stdlib plus the system Graphviz `dot` (≥ 2.42)."
+statement = "runs from one command (`foundry studio <feature>`) against the current repo with no external service: stdlib plus the system Graphviz `dot` (≥ 2.42); `git`, when present, names the branch."
 
 [[requirement]]
 id = "NFR-2"
@@ -379,7 +422,7 @@ id = "NFR-5"
 kind = "non-functional"
 category = "maintainability"
 title = "Honest provenance"
-statement = "generated specs use the glossary's canonical vocabulary and flag a coined term."
+statement = "generated specs flag each backticked term the glossary does not define, and the punch list flags each name a reader must decode."
 
 # ── Architecture ──────────────────────────────────────────────────────────────
 
@@ -399,9 +442,6 @@ label = "writes comments"
 [[component.interaction]]
 to = "event-log"
 label = "appends events"
-[[component.interaction]]
-to = "spec-generator"
-label = "--generate"
 [[component.interaction]]
 to = "punch-list"
 label = "what's left"
@@ -458,22 +498,38 @@ label = "drift"
 [[component.interaction]]
 to = "knowledge-base"
 label = "glossary words"
+[[component.interaction]]
+to = "roadmap"
+label = "reads spec files"
 
 [[component]]
 name = "spec-generator"
 kind = "module"
-summary = "generate_specs: compile the aligned model to spec markdown"
+summary = "generate_specs and write_specs: the model-owned blocks of the spec files"
 [[component.interaction]]
-to = "spec-files"
-label = "writes"
+to = "roadmap"
+label = "writes generated blocks"
 [[component.interaction]]
 to = "knowledge-base"
 label = "glossary terms"
 
-[[component]]
-name = "spec-files"
-kind = "store"
-summary = "roadmap/specs/<feature>/{requirements,design,tasks}.md"
+[[decision]]
+id = "browser-checks"
+title = "Check the page with Playwright in CI"
+status = "accepted"
+affects = ["component:foundry-studio"]
+question = "How are the behaviors only a browser shows checked?"
+context = "Fourteen criteria (drag, palette, Inspector, decorations, folding, …) had no committed check; scripts lived outside the repo."
+recommended = "playwright-in-ci"
+chosen = "playwright-in-ci"
+[[decision.option]]
+name = "playwright-in-ci"
+summary = "Playwright (Python, a dev dependency) drives the page in tests/test_studio_browser.py; CI installs Chromium."
+tradeoffs = "A browser download in CI; tests skip locally without one."
+[[decision.option]]
+name = "manual"
+summary = "Verify by hand and leave the criteria unchecked."
+tradeoffs = "Regressions go unseen."
 
 [[decision]]
 id = "card-name"
@@ -654,6 +710,9 @@ note = "adds the foundry studio subcommand"
 [[touch.interaction]]
 to = "foundry-studio"
 label = "studio"
+[[touch.interaction]]
+to = "spec-generator"
+label = "studio --generate"
 
 [[touch]]
 id = "component:engineer"
@@ -666,7 +725,7 @@ label = "reviews + comments"
 [[touch]]
 id = "component:harness"
 change = "use"
-note = "the coding agent: reads comments, edits the model, folds deltas, runs --check"
+note = "where the agent runs: reads comments, edits the model, folds deltas, runs --check"
 [[touch.interaction]]
 to = "design-comments.json"
 label = "reads + replies"
@@ -687,6 +746,11 @@ label = "--wait (listens)"
 id = "component:scenarios"
 change = "use"
 note = "Scenarios tagged with the criteria they check"
+
+[[touch]]
+id = "component:roadmap"
+change = "modify"
+note = "the spec files gain generated blocks (roadmap/specs/<feature>/)"
 
 [[touch]]
 id = "component:knowledge-base"
@@ -710,6 +774,7 @@ fields = [
   { name = "decisions", type = "list[Decision]" },
   { name = "base", type = "str", optional = true },
   { name = "touches", type = "list[Touch]" },
+  { name = "system", type = "DesignModel (derived: the loaded base)", optional = true },
 ]
 [[entity.relationship]]
 to = "Story"
@@ -767,6 +832,10 @@ label = "raises"
 to = "RendererError"
 kind = "depends-on"
 label = "layout"
+[[entity.relationship]]
+to = "CommentError"
+kind = "depends-on"
+label = "post_comment"
 
 [[entity]]
 name = "Touch"
@@ -900,11 +969,20 @@ fields = [
   { name = "context", type = "str", optional = true },
   { name = "recommended", type = "option name", optional = true },
   { name = "chosen", type = "option name", optional = true },
+  { name = "options", type = "list[DecisionOption]", optional = true },
 ]
 [[entity.relationship]]
 to = "DecisionOption"
 kind = "has-many"
 label = "options"
+[[entity.relationship]]
+to = "DecisionOption"
+kind = "references"
+label = "recommended"
+[[entity.relationship]]
+to = "DecisionOption"
+kind = "references"
+label = "chosen"
 
 [[entity]]
 name = "DecisionOption"
@@ -945,10 +1023,6 @@ label = "target"
 to = "Reply"
 kind = "has-many"
 label = "thread"
-[[entity.relationship]]
-to = "CommentError"
-kind = "depends-on"
-label = "raises"
 
 [[entity]]
 name = "PunchItem"
@@ -956,9 +1030,9 @@ context = "Review"
 summary = "one thing left before the feature is ready; derived, never authored"
 fields = [
   { name = "kind", type = "decide | resolve | rename | regenerate | check" },
-  { name = "target", type = "element id" },
+  { name = "target", type = "element id | view:<tab>" },
   { name = "reason", type = "str" },
-  { name = "location", type = "file:line", optional = true },
+  { name = "location", type = "path:line", optional = true },
 ]
 
 [[entity]]
@@ -967,6 +1041,7 @@ context = "Review"
 summary = "one feature's append-only event log and the agent's heartbeat, under .foundry/studio/<feature>/"
 fields = [
   { name = "feature", type = "str" },
+  { name = "directory", type = "Path (.foundry/studio/<feature>/)" },
   { name = "path", type = "Path (events.jsonl)" },
   { name = "heartbeat", type = "Path (agent.heartbeat)" },
 ]

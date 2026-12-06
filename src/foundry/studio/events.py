@@ -48,9 +48,9 @@ class EventLog:
     def __init__(self, feature_dir: Path | str):
         feature_dir = Path(feature_dir).resolve()
         self.feature = feature_dir.name
-        self.dir = feature_dir.parents[2] / ".foundry" / "studio" / self.feature
-        self.path = self.dir / "events.jsonl"
-        self.heartbeat = self.dir / "agent.heartbeat"
+        self.directory = feature_dir.parents[2] / ".foundry" / "studio" / self.feature
+        self.path = self.directory / "events.jsonl"
+        self.heartbeat = self.directory / "agent.heartbeat"
 
     def append(self, event: str, actor: str, **fields) -> dict:
         return self.append_all([(event, actor, fields)])[0]
@@ -65,7 +65,7 @@ class EventLog:
             records.append(StudioEvent(now, self.feature, event, actor, **fields).line())
         text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
         with _LOCK:
-            self.dir.mkdir(parents=True, exist_ok=True)
+            self.directory.mkdir(parents=True, exist_ok=True)
             with open(self.path, "a", encoding="utf-8") as f:
                 f.write(text)
         return records
@@ -82,7 +82,7 @@ class EventLog:
         return self.read()[1]
 
     def beat(self) -> None:
-        self.dir.mkdir(parents=True, exist_ok=True)
+        self.directory.mkdir(parents=True, exist_ok=True)
         self.heartbeat.touch()
 
     def last_beat(self) -> float | None:

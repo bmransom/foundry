@@ -212,8 +212,10 @@ def test_n_moves_the_canvas_to_the_next_problem(tmp_path, studio):
     first = s.state()["punch"][0]["target"]
     s.page.locator("body").click(position={"x": 5, "y": 300})  # focus the page, not an input
     s.page.keyboard.press("n")
-    expect(s.page.locator("#panel-body .prow.current")).to_be_visible()
+    current = s.page.locator("#panel-body .prow.current")
+    expect(current).to_be_visible()
     assert unquote(s.page.evaluate("location.hash")) == f"#{first}"
+    expect(current.locator(".loc")).to_have_text(re.compile(r"^roadmap/specs/spec-studio/\S+:\d+$"))  # AC-7.11
     assert s.errors == []
 
 

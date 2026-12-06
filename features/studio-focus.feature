@@ -37,10 +37,10 @@ Feature: spec-studio focuses on a feature and says what is left
     Then the load fails naming the requirement and the id
 
   @AC-6.6
-  Scenario: A decision shows on every card it affects
+  Scenario: A decision shows on every design card it affects
     Given decision "report-format" affects "component:reporter" and "component:core"
     When the studio lays out the architecture view
-    Then both cards carry the decision as a row
+    Then both design cards carry the decision as a row
 
   @AC-6.7 @AC-6.8
   Scenario: A decision's affects must resolve and stay inside the focus

@@ -23,7 +23,7 @@ Feature: Generate the spec from the design model
     Then the requirements block shows the new statement
     And every line outside the generated blocks is unchanged
 
-  @AC-4.4
+  @AC-4.4 @AC-4.6
   Scenario: A generated block that drifts from the model is reported
     Given a generated spec
     When the model changes and nobody regenerates

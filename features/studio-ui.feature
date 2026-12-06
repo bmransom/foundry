@@ -5,7 +5,7 @@ Feature: The studio's page behaves like a design IDE
   @AC-8.1
   Scenario: The workbench lays out every region
     When the engineer opens the studio
-    Then the activity bar, side bar, tabs, breadcrumbs, inspector, bottom panel, and status bar are visible
+    Then the activity bar, side bar, tabs, breadcrumbs, Inspector, bottom panel, and status bar are visible
 
   @AC-8.2
   Scenario: The palette finds an element by fuzzy name
@@ -13,47 +13,48 @@ Feature: The studio's page behaves like a design IDE
     Then the palette's first hit is "renderer", and Enter selects it
 
   @AC-8.3
-  Scenario: Selecting an element fills the inspector
-    When the engineer selects the renderer card
-    Then the inspector shows its definition, what it depends on, what uses it, its decisions, and its comments
+  Scenario: Selecting an element fills the Inspector
+    When the engineer selects the renderer design card
+    Then the Inspector shows its definition, what it depends on, what uses it, its decisions, and its comments
 
   @AC-8.7
   Scenario: The definition links to the same line in the editor
-    When the engineer selects the renderer card
-    Then the inspector links to vscode://file/ at the renderer's definition line
+    When the engineer selects the renderer design card
+    Then the Inspector links to vscode://file/ at the renderer's definition line
 
   @AC-8.6
-  Scenario: The explorer decorates each element with its change
+  Scenario: The Explorer decorates each element with its change
     Given the spec-studio delta on the system model
-    Then foundry-studio is decorated A and cli M in the explorer
+    Then foundry-studio is decorated A and cli M in the Explorer
 
   @AC-1.3
-  Scenario: Dragging a card moves it with its edges
-    When the engineer drags the renderer card 120 px right and 80 px down
-    Then the card moves by that much and its edge to dot is redrawn
+  Scenario: Dragging a design card moves it with its edges
+    When the engineer drags the renderer design card 120 px right and 80 px down
+    Then the design card moves by that much and its edge to dot is redrawn
 
   @AC-1.5
-  Scenario: A dragged card stays where it was left
-    Given the engineer dragged the renderer card
+  Scenario: A dragged design card stays where it was left
+    Given the engineer dragged the renderer design card
     When the engineer reopens the studio in the same browser
-    Then the card is where it was left
+    Then the design card is where it was left
 
   @AC-1.4
-  Scenario: Double-clicking a card zooms to fit it
+  Scenario: Double-clicking a design card zooms to fit it
     Given the whole board fits the canvas
-    When the engineer double-clicks the renderer card
-    Then the zoom changes and the card sits inside the canvas
+    When the engineer double-clicks the renderer design card
+    Then the zoom changes and the design card sits inside the canvas
 
   @AC-6.10
   Scenario: Selecting one copy of a decision highlights every copy
-    Given decision "report-format" shows on the reporter and core cards
-    When the engineer clicks the copy on one card
+    Given decision "report-format" shows on the reporter and core design cards
+    When the engineer clicks the copy on one design card
     Then every copy is highlighted
 
-  @AC-7.4
+  @AC-7.4 @AC-7.11
   Scenario: N moves the canvas to the next problem
     When the engineer presses N
     Then the first problem is current and its element is selected
+    And its row shows the source path:line
 
   @AC-3.1
   Scenario: The comments view lists every comment with its status
@@ -66,3 +67,21 @@ Feature: The studio's page behaves like a design IDE
     Given the engineer's comment has no reply
     Then its thread is marked as waiting for the agent
     And the mark clears once the agent replies
+
+  @AC-1.7
+  Scenario: Double-clicking a context group zooms to fit it
+    Given the whole board fits the canvas
+    When the engineer double-clicks a context group's label
+    Then the zoom changes to fit the group
+
+  @AC-3.3
+  Scenario: Cmd+B folds the side bar away
+    When the engineer presses Cmd+B
+    Then the side bar folds away, and Cmd+B brings it back
+
+  @AC-6.4
+  Scenario: The scope toggle switches between Focus and System
+    Given the spec-studio delta on the system model
+    When the engineer switches to the System scope
+    Then the ledger, which the feature does not reach, is drawn
+    And switching back to the Focus scope hides it

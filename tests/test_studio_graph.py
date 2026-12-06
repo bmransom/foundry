@@ -38,7 +38,8 @@ def test_the_sample_architecture_builds_in_waves():
     assert sum(len(w) for w in waves) == len(g.nodes)
     for e in g.edges:  # every dependency lands in an earlier wave than its dependent
         assert wave_of[e.target] < wave_of[e.source], e.id
-    assert {"component:dot", "component:spec-files"} <= set(waves[0]), "leaves build first"
+    leaves = {n.id for n in g.nodes if not any(e.source == n.id for e in g.edges)}
+    assert "component:dot" in leaves and set(waves[0]) == leaves, "leaves build first"
     assert waves[-1] == ["component:engineer"]
 
 

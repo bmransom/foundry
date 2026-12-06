@@ -11,7 +11,7 @@ Feature: spec-studio keeps the engineer and the agent in one loop
     When the engineer posts a comment, the agent replies, and the engineer resolves it
     Then the event log holds comment.posted by the engineer, comment.replied by the agent, and comment.resolved by the engineer
 
-  @AC-9.2
+  @AC-9.2 @AC-9.6
   Scenario: The studio logs reloads and punch-list changes
     Given the studio serving a feature
     When it first loads the model

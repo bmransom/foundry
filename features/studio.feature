@@ -5,7 +5,7 @@ Feature: foundry studio reviews a design model
   This is a process contract for the `foundry studio` entrypoint; `tests/test_studio_server.py`
   runs it over real HTTP.
 
-  @AC-1.1 @AC-3.2
+  @AC-1.1 @AC-1.6 @AC-3.2
   Scenario: The review state carries both views with every clickable element
     Given a repository with the spec-studio design model
     When I serve "foundry studio spec-studio" and fetch the review state
@@ -44,7 +44,7 @@ Feature: foundry studio reviews a design model
     When a component is added to design-model.toml
     Then the served architecture view carries it, with nothing drawn by hand
 
-  @AC-5.1
+  @AC-5.1 @AC-5.2
   Scenario: Both requirement kinds are served and commentable
     When I fetch the review state
     Then it carries functional and non-functional requirements
