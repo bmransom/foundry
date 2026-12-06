@@ -511,3 +511,140 @@ def test_fifty_dog_food_sized_folds_load_in_under_a_second(repo):
     elapsed = time.perf_counter() - start
     assert len(derived.components) == len(system.components)
     assert elapsed < 1.0, f"50 folds derived in {elapsed:.2f} s"
+
+
+# ── the CLI (AC-10.1, AC-10.5) ────────────────────────────────────────────────
+
+def test_the_fold_command_prints_the_entry(repo, monkeypatch, capsys):
+    from foundry.cli import main
+    monkeypatch.chdir(repo)
+    assert main(["studio", "alpha", "--fold"]) == 0
+    assert capsys.readouterr().out.strip() == f"folded alpha on 2026-12-06: {fold_log(snapshot(repo))[0].checksum}"
+
+
+def test_the_fold_command_refuses_with_exit_2_and_changes_nothing(repo, monkeypatch, capsys):
+    from foundry.cli import main
+    write_feature(repo, "beta", BETA)
+    monkeypatch.chdir(repo)
+    assert main(["studio", "beta", "--fold"]) == 2
+    assert "reporter" in capsys.readouterr().out and not log_path(repo).exists()
+
+
+# ── the gate (AC-10.11) ───────────────────────────────────────────────────────
+
+def write_board(root: Path, status: str, spec: str = "`roadmap/specs/alpha/`") -> None:
+    (root / "roadmap" / "ROADMAP.md").write_text(
+        "# Board\n\n| Id | Work | Status | Spec | Depends on |\n|---|---|---|---|---|\n"
+        f"| alpha | The alpha feature | {status} | {spec} | — |\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("status", ["Done — merged 2026-12-06", "**Done** (2026-12-06)"])
+def test_a_done_roadmap_card_whose_feature_is_unfolded_fails_the_gate(repo, status):
+    from foundry.gate import folds as folds_gate
+    write_board(repo, status)
+    ok, findings = folds_gate.check(repo)
+    assert not ok and any("roadmap card 'alpha'" in f and "--fold" in f for f in findings), findings
+    fold(repo, "alpha")
+    assert folds_gate.check(repo) == (True, [])
+
+
+@pytest.mark.parametrize("status,spec", [
+    ("In progress", "`roadmap/specs/alpha/`"),  # not Done
+    ("Done", "`roadmap/specs/foundry-core/`"),  # no design model there
+    ("Done", "—"),  # names no spec directory
+])
+def test_the_done_card_check_spares_what_it_does_not_cover(repo, status, spec):
+    from foundry.gate import folds as folds_gate
+    write_board(repo, status, spec)
+    assert folds_gate.check(repo) == (True, [])
+
+
+def test_the_done_card_check_spares_a_design_model_without_a_base(repo):
+    from foundry.gate import folds as folds_gate
+    path = repo / "roadmap/specs/alpha/design-model.toml"
+    path.write_text(path.read_text(encoding="utf-8").replace('base = "../../../knowledge/architecture/design-model.toml"\n', ""),
+                    encoding="utf-8")
+    write_board(repo, "Done")
+    assert folds_gate.check(repo) == (True, [])
+
+
+def test_the_done_card_check_runs_in_the_gate_suite():
+    from foundry.gate import folds as folds_gate
+    from foundry.gate.suite import CHECKS
+    assert folds_gate.check in CHECKS
+
+
+def test_the_gate_prints_a_model_error_whole(repo):
+    from foundry.gate import generated as generated_gate
+    path = repo / "roadmap/specs/alpha/design-model.toml"
+    path.write_text(path.read_text(encoding="utf-8").replace('feature = "alpha"', 'feature = "wrong"')
+                    .replace("THE tool SHALL keep reports small.", "Reports stay small."), encoding="utf-8")
+    ok, findings = generated_gate.check(repo)
+    text = "\n".join(findings)
+    assert not ok and "differs from its directory" in text and "must be EARS" in text, text
+
+
+# ── the server (AC-10.3, AC-10.6) ─────────────────────────────────────────────
+
+def test_the_version_changes_when_a_fold_input_does(repo):
+    from foundry.studio.server import Studio
+    write_feature(repo, "beta", BETA)
+    fold(repo, "alpha")
+    s = Studio(repo, "beta")
+    v = s.version()
+    path = repo / "roadmap/specs/alpha/design-model.toml"
+    path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    assert s.version() != v
+    v = s.version()
+    log_path(repo).write_text(log_path(repo).read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    assert s.version() != v
+
+
+def test_the_source_route_serves_the_folded_models(repo):
+    from foundry.studio.server import Studio
+    write_feature(repo, "beta", BETA)
+    fold(repo, "alpha")
+    assert "reporter" in Studio(repo, "beta").source("roadmap/specs/alpha/design-model.toml")
+    assert Studio(repo, "alpha").source("roadmap/specs/beta/design-model.toml") is None, "only the folds before it"
+
+
+def test_a_definition_points_to_the_fold_that_added_it(repo):
+    from foundry.studio.locate import definitions
+    beta = write_feature(repo, "beta", BETA)
+    fold(repo, "alpha")
+    defs = definitions(load_model(beta), beta, repo)
+    assert defs["component:reporter"].startswith("roadmap/specs/alpha/design-model.toml:")
+    assert defs["component:core"].startswith("knowledge/architecture/design-model.toml:")
+    assert defs["component:viewer"].startswith("roadmap/specs/beta/design-model.toml:")
+
+
+needs_dot = pytest.mark.skipif(__import__("shutil").which("dot") is None and not __import__("os").environ.get("CI"),
+                               reason="Graphviz dot not installed (CI installs it)")
+
+
+@needs_dot
+def test_the_state_carries_the_fold_and_the_folded_files(repo):
+    from foundry.studio.server import Studio
+    write_feature(repo, "beta", BETA)
+    entry = fold(repo, "alpha")
+    a, b = Studio(repo, "alpha").state(), Studio(repo, "beta").state()
+    assert a["error"] is None and b["error"] is None, (a["error"], b["error"])
+    assert a["fold"] == {"folded_on": "2026-12-06", "checksum": entry.checksum} and "fold" not in b
+    assert a["files"]["folded"] == [] and b["files"]["folded"] == ["roadmap/specs/alpha/design-model.toml"]
+    assert b["files"]["base"] == "knowledge/architecture/design-model.toml"
+
+
+@needs_dot
+def test_a_fold_input_change_logs_a_model_reload(repo):
+    from foundry.studio.events import EventLog
+    from foundry.studio.server import Studio
+    beta = write_feature(repo, "beta", BETA)
+    fold(repo, "alpha")
+    s = Studio(repo, "beta")
+    s.state()
+    reloads = lambda: [e for e in EventLog(beta.parent).read(0)[0] if e["event"] == "model.reloaded"]
+    n = len(reloads())
+    path = repo / "roadmap/specs/alpha/design-model.toml"
+    path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    s.state()
+    assert len(reloads()) == n + 1

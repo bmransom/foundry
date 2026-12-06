@@ -167,7 +167,7 @@ def test_the_state_carries_definitions_and_impact_paths(tmp_path, studio):
     assert state["definitions"]["component:core"].startswith("knowledge/architecture/design-model.toml:")
     assert state["impact_paths"]["architecture"]["component:user"] == ["component:user", "component:cli", "component:core"]
     assert state["files"] == {"model": "roadmap/specs/demo/design-model.toml",
-                              "base": "knowledge/architecture/design-model.toml"}
+                              "base": "knowledge/architecture/design-model.toml", "folded": []}
 
 
 def test_source_serves_only_the_model_and_its_base(tmp_path, studio):

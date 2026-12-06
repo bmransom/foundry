@@ -10,7 +10,7 @@ Feature: Generate the spec from the design model
     And requirements.md lists every story with its criteria, and every non-functional requirement
     And design.md carries the component and class diagrams the model implies
 
-    @AC-4.2
+  @AC-4.2
   Scenario: Generating reports banned filler in the text it generated
     Given a criterion whose statement holds a phrase the prose linter bans
     When the engineer runs foundry studio <feature> --generate

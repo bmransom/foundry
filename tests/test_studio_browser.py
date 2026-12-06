@@ -440,3 +440,44 @@ def test_the_page_redraws_when_the_model_changes(tmp_path, studio):
     os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
     expect(s.card("component:cache")).to_have_count(1, timeout=8000)
     assert s.errors == []
+
+
+def test_the_status_bar_shows_a_folded_features_fold_date(tmp_path, studio):
+    """AC-10.6"""
+    from foundry.studio.fold import fold
+    write_delta(tmp_path)
+    entry = fold(tmp_path, "demo")
+    s = studio(tmp_path, "demo")
+    expect(s.page.locator("#status")).to_contain_text(f"Folded {entry.folded_on.isoformat()}")
+    assert s.errors == []
+
+
+def test_the_status_bar_shows_no_fold_date_while_a_feature_is_in_flight(tmp_path, studio):
+    """AC-10.6"""
+    write_delta(tmp_path)
+    s = studio(tmp_path, "demo")
+    expect(s.page.locator("#status")).to_contain_text("Model")
+    expect(s.page.locator("#status")).not_to_contain_text("Folded")
+
+
+def test_f12_on_a_folded_element_opens_its_features_file(tmp_path, studio):
+    """T7: a definition from a fold opens the folded feature's model, listed beside the others."""
+    from foundry.studio.fold import fold
+    write_delta(tmp_path)
+    fold(tmp_path, "demo")
+    later = (tmp_path / "roadmap/specs/demo/design-model.toml").read_text(encoding="utf-8")
+    later = later.replace('feature = "demo"', 'feature = "later"').replace('name = "reporter"', 'name = "viewer"')
+    later = later.replace("component:reporter", "component:viewer").replace('id = "component:core"', 'id = "component:reporter"')
+    later = later.replace('"component:viewer", "component:core"', '"component:viewer", "component:reporter"')
+    later = later.replace('id = "report-format"', 'id = "view-format"')
+    path = tmp_path / "roadmap/specs/later/design-model.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text(later, encoding="utf-8")
+    s = studio(tmp_path, "later")
+    assert s.state()["error"] is None, s.state()["error"]
+    s.card("component:reporter").click()
+    s.page.keyboard.press("F12")
+    expect(s.page.locator("#src-bar .mono")).to_have_text("roadmap/specs/demo/design-model.toml")
+    expect(s.page.locator("#src-bar button.on")).to_have_text("demo")
+    expect(s.page.locator("#src-bar button")).to_have_text(["Feature model", "demo", "System model"])
+    assert s.errors == []

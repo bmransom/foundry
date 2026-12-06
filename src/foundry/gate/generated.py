@@ -24,7 +24,7 @@ def check(repo_root: Path | str) -> tuple[bool, list[str]]:
         try:
             model = load_model(path)
         except ModelError as e:
-            findings.append(f"generated: {rel(path)}: the design model does not load: {str(e).splitlines()[0]}")
+            findings.append(f"generated: {rel(path)}: the design model does not load: {e}")
             continue
         for b in drift(generate_specs(model), path.parent):
             if marker_line(path.parent / b.file, b.name):

@@ -65,6 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     studio.add_argument("--json", action="store_true", help="with --check: emit the punch list as JSON")
     studio.add_argument("--generate", action="store_true",
                         help="rewrite the spec's generated blocks from the model; print what changed and any vocabulary flags")
+    studio.add_argument("--fold", action="store_true",
+                        help="fold the merged feature into the system model (its merging PR's last commit); exit 2 on refusal")
     studio.add_argument("--wait", action="store_true",
                         help="listen: return when the engineer comments after --since, printing the events (exit 124 on --timeout)")
     studio.add_argument("--since", type=int, default=None, help="with --wait: the event-log line to start after (default: now)")
@@ -337,6 +339,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.generate:
             from foundry.studio.generate import generate_report
             return generate_report(Path.cwd(), args.feature)
+        if args.fold:
+            from foundry.studio.fold import fold
+            from foundry.studio.model import ModelError
+            try:
+                entry = fold(Path.cwd(), args.feature)
+            except ModelError as e:
+                print(f"foundry studio: {e}")
+                return 2
+            print(f"folded {entry.feature} on {entry.folded_on.isoformat()}: {entry.checksum}")
+            return 0
         if args.check:
             from foundry.studio.punch import check_report
             return check_report(Path.cwd(), args.feature, as_json=args.json)

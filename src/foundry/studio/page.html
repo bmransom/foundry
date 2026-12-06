@@ -1097,7 +1097,11 @@ function defOf(id) {
   return { path: d.slice(0, i), line: +d.slice(i + 1) };
 }
 const editorLink = (path, line) => `vscode://file/${ui.state.repo_root}/${path}:${line}`;
-const shortPath = path => path.split("/").slice(-2).join("/");  // both model files are design-model.toml
+const shortPath = path => path.split("/").slice(-2).join("/");  // every model file is design-model.toml
+// The model files the source view switches between: the feature's, each folded model before it
+// (named by its feature), and the snapshot.
+const modelFiles = s => [["Feature model", s.files.model], ...(s.files.folded || []).map(p => [p.split("/").slice(-2)[0], p]),
+  ["System model", s.files.base]].filter(([, p]) => p);
 
 async function goToDefinition(id) {
   const d = id && defOf(id);
@@ -1140,13 +1144,13 @@ function tokenize(line) {
 }
 function renderSource(scroll = false) {
   const s = ui.state, path = ui.source.path || s.files.model;
-  const files = [["model", s.files.model], ["base", s.files.base]].filter(([, p]) => p);
+  const files = modelFiles(s);
   $("#source-tab-label").textContent = shortPath(path);
   const sel = ui.selected && defOf(ui.selected);
   const hlLine = sel && sel.path === path ? sel.line : (ui.source.line || null);
   $("#src-bar").replaceChildren(
-    ...files.map(([k, p]) => el("button", { class: p === path ? "on" : "", title: p, onclick: async () => { ui.source.path = p; ui.source.line = null; await loadSource(); renderSource(); } },
-      k === "model" ? "Feature model" : "System model")),
+    ...files.map(([label, p]) => el("button", { class: p === path ? "on" : "", title: p, onclick: async () => { ui.source.path = p; ui.source.line = null; await loadSource(); renderSource(); } },
+      label)),
     el("span", { class: "grow" }),
     el("span", { class: "mono" }, path),
     el("a", { href: editorLink(path, hlLine || 1), title: "Open in VS Code", style: "margin-left:12px;color:inherit" }, "Open in editor ↗"));
@@ -1334,7 +1338,7 @@ function renderPanel() {
       el("span", { class: `sev ${kind}` }, sevIcon(kind)),
       el("span", { class: "msg" }, el("span", { class: "id" }, it.target.startsWith("view:") ? VIEW_LABEL[it.target.slice(5)] : it.target), it.reason),
       it.location ? el("button", { class: "loc", title: "Go to source", onclick: e => { e.stopPropagation(); const [p, line] = locationOf(it.location);
-        if (p === s.files.model || p === s.files.base) openSource(p, line);
+        if (modelFiles(s).some(([, f]) => f === p)) openSource(p, line);
         else if (it.target.startsWith("view:")) location.href = editorLink(p, line);  // a spec file: open it in the editor
         else goToDefinition(it.target); } }, it.location) : null));
   }
@@ -1386,6 +1390,8 @@ function renderStatus() {
   const b = ui.boards[ui.view];
   const left = [
     s.branch ? el("span", { class: "item", title: "Branch" }, icon("story"), s.branch) : null,
+    s.fold ? el("span", { class: "item", title: `Folded into the system model on ${s.fold.folded_on} (${s.fold.checksum.slice(0, 19)}…); it loads against the system as it stood before its fold` },
+      icon("context"), `Folded ${s.fold.folded_on}`) : null,
     el("button", { title: s.error ? "The model does not load: see Problems" : "The model loads", onclick: () => togglePanel(true, "problems") },
       s.error ? el("span", { class: "bad" }, "✕ Model error") : el("span", { class: "ok" }, "✓ Model")),
     el("button", { title: "Problems: decisions, comments, names to spell out, out-of-date spec blocks, unchecked criteria (F8)", onclick: () => togglePanel(true, "problems") },
@@ -1399,7 +1405,7 @@ function renderStatus() {
     el("span", { class: "item", title: ui.agent.listening ? `An agent is listening (heartbeat ${ui.agent.last_seen})` : `No agent is listening. Start one with: foundry studio ${s.feature} --wait` },
       el("span", { class: ui.agent.listening ? "agent-on" : "agent-off" }, ui.agent.listening ? "● Agent listening" : "○ No agent listening")),
     el("button", { title: "Command palette", onclick: openPalette }, isMac ? "⌘K" : "Ctrl+K"),
-    el("span", { class: "item", title: "Live: reloads when the model, its base, the comments, or a Scenario changes" }, el("i", { class: `live${ui.offline ? " down" : ""}` })),
+    el("span", { class: "item", title: "Live: reloads when the model, its snapshot or folds, the comments, or a Scenario changes" }, el("i", { class: `live${ui.offline ? " down" : ""}` })),
   ];
   $("#status").replaceChildren(...left.filter(Boolean), el("span", { class: "grow" }), ...right.filter(Boolean));
 }

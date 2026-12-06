@@ -1,6 +1,7 @@
 """Go to definition (spec-studio US-8): element id -> the `path:line` that declares it.
 
-A table-aware scan of each model file — the feature's and its base's — that follows the
+A table-aware scan of each model file — the feature's, the folded models', and the
+snapshot's — that follows the
 same shape `schema.read` maps: a `[[component]]`'s `name`, its `[[component.interaction]]`
 `to`, an `[[entity]]`'s `name` and its `fields` inline tables, `[[entity.relationship]]`
 `label`, and the `id` of stories, requirements, and decisions. An interaction a touch adds
@@ -57,17 +58,16 @@ def _scan(text: str) -> dict[str, int]:
 
 
 def model_files(model: DesignModel, model_path: Path | str) -> list[Path]:
-    """The feature's model file, then its base's (if any)."""
-    model_path = Path(model_path)
-    files = [model_path]
-    if model.base:
-        files.append(Path(os.path.normpath(model_path.parent / model.base)))
-    return files
+    """The files an element may be defined in, nearest first: the feature's own, then each
+    folded model its system derives from (latest fold first), then the snapshot."""
+    from foundry.studio.fold import fold_inputs
+    snapshot, folded, _ = fold_inputs(model_path) if model.base else (None, [], None)
+    return [Path(model_path), *reversed(folded), *([snapshot] if snapshot else [])]
 
 
 def definitions(model: DesignModel, model_path: Path | str, repo_root: Path | str) -> dict[str, str]:
-    """Every element id -> `path:line` (path relative to the repo root); the feature's own
-    file wins over its base for an id both mention."""
+    """Every element id -> `path:line` (path relative to the repo root): the feature's own
+    file wins, then the latest fold that defines it, then the snapshot."""
     out: dict[str, str] = {}
     for path in model_files(model, model_path):
         try:

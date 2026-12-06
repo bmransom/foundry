@@ -18,7 +18,6 @@ import os
 import re
 import subprocess
 import threading
-import tomllib
 from urllib.parse import parse_qs, urlsplit, unquote
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,7 +28,8 @@ from foundry.studio.model import ModelError
 from foundry.studio.generate import FILES as SPEC_FILES
 from foundry.studio.events import EventLog
 from foundry.studio.focus import impact_paths
-from foundry.studio.locate import definitions, model_files
+from foundry.studio.fold import fold_inputs, log_path
+from foundry.studio.locate import definitions
 from foundry.studio.punch import GROUPS, evidence, punch_list
 from foundry.studio.render import RendererError, VIEW_KINDS, layout
 from foundry.studio.review import (
@@ -75,14 +75,14 @@ class Studio:
         except FileNotFoundError:
             return "0"
 
-    def _base_path(self) -> Path | None:
-        """The system model this feature is a delta on, from the model's `base` (any TOML string
-        spelling); None when the model has none or does not parse."""
-        try:
-            base = tomllib.loads(self.model_path.read_text(encoding="utf-8")).get("base")
-        except (OSError, tomllib.TOMLDecodeError):
-            return None
-        return Path(os.path.normpath(self.dir / base)) if isinstance(base, str) and base else None
+    def _model_stamp(self) -> str:
+        """The stamps of everything the overlaid model derives from: the model, its snapshot,
+        the fold log, and the folded models before it (§Folding)."""
+        snapshot, folded, _ = fold_inputs(self.model_path)
+        parts = [self._stamp(self.model_path)]
+        if snapshot is not None:
+            parts += [self._stamp(snapshot), self._stamp(log_path(snapshot)), *map(self._stamp, folded)]
+        return ":".join(parts)
 
     def _rel(self, path: Path) -> str:
         return Path(os.path.relpath(path, self.repo_root)).as_posix()
@@ -97,11 +97,10 @@ class Studio:
         return proc.stdout.strip() or None if proc.returncode == 0 else None
 
     def source(self, rel: str) -> str | None:
-        """The text of the feature's model or its base — nothing else is served."""
-        allowed = {self._rel(self.model_path): self.model_path}
-        base = self._base_path()
-        if base is not None:
-            allowed[self._rel(base)] = base
+        """The text of the feature's model, its snapshot, or a folded model before it —
+        nothing else is served."""
+        snapshot, folded, _ = fold_inputs(self.model_path)
+        allowed = {self._rel(p): p for p in (self.model_path, *([snapshot] if snapshot else []), *folded)}
         path = allowed.get(rel)
         return path.read_text(encoding="utf-8") if path is not None and path.is_file() else None
 
@@ -113,16 +112,13 @@ class Studio:
         return str(hash(tuple((f.name, self._stamp(f)) for f in files)))
 
     def version(self) -> str:
-        """Changes when the model, its base, the comments, a Scenario, or a spec file changes."""
-        base = self._base_path()
-        return ":".join((self._stamp(self.model_path), self._stamp(comments_path(self.dir)),
-                         self._stamp(base) if base else "-", self._features_stamp()))
+        """Changes when the model or a fold input, the comments, a Scenario, or a spec file changes."""
+        return "|".join((self._model_stamp(), self._stamp(comments_path(self.dir)), self._features_stamp()))
 
     def model_and_views(self):
         """(model, {"system": {kind: layout}, "focus": {kind: layout}}); cached per stamp of the
-        model and its base. Raises ModelError / RendererError."""
-        base = self._base_path()
-        key = f"{self._stamp(self.model_path)}:{self._stamp(base) if base else '-'}"
+        model and its fold inputs. Raises ModelError / RendererError."""
+        key = self._model_stamp()
         with self.lock:
             if self._views_key != key:
                 model = load_model(self.model_path)
@@ -139,7 +135,8 @@ class Studio:
             "explorer": {"system": [], "focus": []}, "changes": [], "decorations": {},
             "stories": [], "requirements": [], "decisions": [], "comments": [],
             "focus_views": {}, "has_focus": False, "punch": [], "evidence": {}, "touches": [],
-            "definitions": {}, "impact_paths": {}, "files": {"model": self._rel(self.model_path), "base": None},
+            "definitions": {}, "impact_paths": {},
+            "files": {"model": self._rel(self.model_path), "base": None, "folded": []},
             "branch": self.branch(), "repo_root": str(self.repo_root.resolve()),
         }
         try:
@@ -156,6 +153,9 @@ class Studio:
             return out
         orphaned = orphaned_ids(comments, model)
         self._log_model(None)
+        snapshot, folded, own = fold_inputs(self.model_path)
+        if own is not None:
+            out["fold"] = {"folded_on": own.folded_on.isoformat(), "checksum": own.checksum}
         out.update(
             title=model.title, summary=model.summary, views=views["system"], views_key=self._views_key,
             focus_views=views["focus"], has_focus=model.system is not None,
@@ -165,8 +165,8 @@ class Studio:
             changes=[asdict(i) for i in changes_tree(model)], decorations=decorations(model),
             definitions=definitions(model, self.model_path, self.repo_root),
             impact_paths={kind: impact_paths(model, kind) for kind in VIEW_KINDS},
-            files={"model": self._rel(self.model_path),
-                   "base": self._rel(model_files(model, self.model_path)[1]) if model.base else None},
+            files={"model": self._rel(self.model_path), "base": self._rel(snapshot) if snapshot else None,
+                   "folded": [self._rel(p) for p in folded]},
             anchors=sorted(anchor_ids(model)),
             stories=[asdict(s) for s in model.stories],
             requirements=[asdict(r) for r in model.requirements],
@@ -181,9 +181,8 @@ class Studio:
         return out
 
     def _log_model(self, error: str | None) -> None:
-        """One `model.reloaded` event per change of the model or its base (US-9)."""
-        base = self._base_path()
-        key = f"{self._stamp(self.model_path)}:{self._stamp(base) if base else '-'}"
+        """One `model.reloaded` event per change of the model or a fold input (US-9)."""
+        key = self._model_stamp()
         if self.log and key != self._logged_model:
             self._logged_model = key
             self.log.append("model.reloaded", "studio", detail={"ok": error is None, **({"error": error} if error else {})})

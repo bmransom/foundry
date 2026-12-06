@@ -157,6 +157,28 @@ def write_fold_log(snapshot: Path | str, entries: list[Fold]) -> Path:
     return path
 
 
+def fold_inputs(model_path: Path | str) -> tuple[Path | None, list[Path], Fold | None]:
+    """A feature file's fold inputs: its snapshot (None without a base), the folded models its
+    system model derives from (every fold, or those before its own), and its own fold. Reads
+    only the `base` key and the log, so the server can stamp the inputs on every poll."""
+    model_path = Path(model_path)
+    try:
+        base = tomllib.loads(model_path.read_text(encoding="utf-8")).get("base")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None, [], None
+    if not isinstance(base, str) or not base:
+        return None, [], None
+    snapshot = Path(os.path.normpath(model_path.parent / base))
+    try:
+        log = fold_log(snapshot)
+    except ModelError:
+        return snapshot, [], None  # loading the model reports it
+    names = [f.feature for f in log]
+    own = log[names.index(model_path.parent.name)] if model_path.parent.name in names else None
+    folds = log[:names.index(own.feature)] if own else log
+    return snapshot, [model_path.parent.parent / f.feature / MODEL_FILE for f in folds], own
+
+
 # ── deriving the system model ─────────────────────────────────────────────────
 
 def fold_step(overlaid: DesignModel) -> DesignModel:

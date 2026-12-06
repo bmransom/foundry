@@ -203,7 +203,11 @@ entry's id are the same string:
   `load_model`, `fold`, and `system_model` all pass the parsed, unmerged feature.
 - **`fold(repo_root, feature) -> Fold`** — records or refolds a fold (§Folding,
   Recording). These live in `src/foundry/studio/fold.py`; `load_model` calls
-  `system_model`, which starts from `parse_model`, so the two never recurse.
+  `system_model`, which starts from `parse_model`, so the two never recurse. Beside them:
+  `fold_inputs(model_path)` — the snapshot, the folded models before the feature, and its
+  own fold, read from `base` and the log alone so the server stamps them on every poll;
+  `check_fold(entry, feature, system, snapshot, first)` — one message per checksum
+  mismatch; `write_fold_log(snapshot, entries)` (Wire formats); `canonical(structure)`.
 - **`focus_set(model) -> dict[str, str]`** — element id → `new` | `modify` | `use` |
   `remove`: every element the feature defines (and its fields, rows, edges) is `new`; each
   touch keeps its `change` (`modify`, `use`, or `remove`). Empty for a model without a
