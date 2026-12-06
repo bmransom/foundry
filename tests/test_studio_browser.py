@@ -270,8 +270,9 @@ def test_double_clicking_a_context_group_zooms_to_fit_it(tmp_path, studio):
     s.page.keyboard.press("0")
     zoom_before = s.page.locator("#pct").inner_text()
     state = s.state()
-    group = (state["focus_views"] if state["has_focus"] else state["views"])["architecture"]["groups"][0]  # the drawn scope
-    label = s.page.locator("#view-architecture g.group text.group-label", has_text=group["label"]).first
+    groups = (state["focus_views"] if state["has_focus"] else state["views"])["architecture"]["groups"]  # the drawn scope
+    labels = [(g, s.page.locator("#view-architecture g.group text.group-label", has_text=g["label"]).first) for g in groups]
+    group, label = next((g, loc) for g, loc in labels if loc.is_visible())  # a label another card covers cannot be clicked
     label.dblclick()
     expect(s.page.locator("#pct")).not_to_have_text(zoom_before)
     s.page.wait_for_timeout(400)

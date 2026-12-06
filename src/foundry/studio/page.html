@@ -586,14 +586,16 @@ function buildBoard(kind) {
   });
   const untiered = id => ui.state.has_focus && !(b.nodes.get(id) || {}).tier;
   b.world = sv("g", { class: "world" });
-  b.layers = { groups: sv("g"), edges: sv("g"), nodes: sv("g"), pins: sv("g") };
-  b.world.append(b.layers.groups, b.layers.edges, b.layers.nodes, b.layers.pins);
+  // Group labels sit above the edges, so an edge crossing a label never takes its double-click.
+  b.layers = { groups: sv("g"), edges: sv("g"), labels: sv("g"), nodes: sv("g"), pins: sv("g") };
+  b.world.append(b.layers.groups, b.layers.edges, b.layers.labels, b.layers.nodes, b.layers.pins);
   svg.append(markers(), b.world);
   b.groupEls = lay.groups.map((gr, i) => {
-    const g = sv("g", { class: "group", "data-group": i }, sv("rect", { rx: 12 }),
-      sv("text", { class: "group-label" }, sv("title", {}, `Zoom to ${gr.label}`), gr.label));
+    const g = sv("g", { class: "group", "data-group": i }, sv("rect", { rx: 12 }));
+    const label = sv("text", { class: "group-label" }, sv("title", {}, `Zoom to ${gr.label}`), gr.label);
     b.layers.groups.append(g);
-    return { gr, g };
+    b.layers.labels.append(sv("g", { class: "group", "data-group": i }, label));
+    return { gr, g, label };
   });
   b.edgeEls = lay.edges.map(e => {
     const quiet = e.from_row && e.from_row.endsWith("." + e.label);
@@ -711,7 +713,7 @@ function setDetail(b) {
     }
   }
   b.groupFont = far ? Math.min(12 / k, 40) : 12;
-  for (const { g } of b.groupEls) $("text", g).style.fontSize = far ? `${b.groupFont}px` : "";
+  for (const { label } of b.groupEls) label.style.fontSize = far ? `${b.groupFont}px` : "";
   drawBoard(b);
 }
 
@@ -770,13 +772,13 @@ function drawBoard(b) {
     bg.setAttribute("x", x - w / 2); bg.setAttribute("y", y - 8); bg.setAttribute("width", w);
     e._mid = [x + w / 2, y];
   }
-  for (const { gr, g } of b.groupEls) {
+  for (const { gr, g, label } of b.groupEls) {
     const ns = gr.members.map(id => b.nodes.get(id)).filter(Boolean);
     const x0 = Math.min(...ns.map(n => n.x - n.w / 2)) - 20, x1 = Math.max(...ns.map(n => n.x + n.w / 2)) + 20;
     const y0 = Math.min(...ns.map(n => n.y - n.h / 2)) - 40, y1 = Math.max(...ns.map(n => n.y + n.h / 2)) + 20;
     const r = $("rect", g);
     r.setAttribute("x", x0); r.setAttribute("y", y0); r.setAttribute("width", x1 - x0); r.setAttribute("height", y1 - y0);
-    const t = $("text", g); t.setAttribute("x", x0 + 16); t.setAttribute("y", y0 + 10 + (b.groupFont || 12));
+    label.setAttribute("x", x0 + 16); label.setAttribute("y", y0 + 10 + (b.groupFont || 12));
   }
   drawPins(b);
 }
