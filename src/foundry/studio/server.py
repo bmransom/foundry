@@ -25,6 +25,7 @@ from pathlib import Path
 
 from foundry.studio.load import anchor_ids, load_model
 from foundry.studio.model import ModelError
+from foundry.studio.generate import FILES as SPEC_FILES
 from foundry.studio.events import EventLog
 from foundry.studio.focus import impact_paths
 from foundry.studio.locate import definitions, model_files
@@ -104,11 +105,12 @@ class Studio:
         return path.read_text(encoding="utf-8") if path is not None and path.is_file() else None
 
     def _features_stamp(self) -> str:
-        files = sorted((self.repo_root / "features").glob("*.feature"))
+        """The Scenarios and the feature's spec files: they decide the punch list too."""
+        files = sorted((self.repo_root / "features").glob("*.feature")) + [self.dir / f for f in SPEC_FILES]
         return str(hash(tuple((f.name, self._stamp(f)) for f in files)))
 
     def version(self) -> str:
-        """Changes when the model, its base, the comments, or a Scenario changes."""
+        """Changes when the model, its base, the comments, a Scenario, or a spec file changes."""
         base = self._base_path()
         return ":".join((self._stamp(self.model_path), self._stamp(comments_path(self.dir)),
                          self._stamp(base) if base else "-", self._features_stamp()))

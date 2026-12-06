@@ -28,6 +28,10 @@
           },
           "title": {
             "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "the story's why, in a sentence or two; generated under its heading"
           }
         },
         "required": [
@@ -72,6 +76,10 @@
               "usability"
             ],
             "description": "non-functional only"
+          },
+          "title": {
+            "type": "string",
+            "description": "non-functional: its short name, set in bold when generated"
           },
           "touches": {
             "type": "array",

@@ -67,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
     studio.add_argument("--schema", action="store_true", help="print the design-model JSON Schema and exit")
     studio.add_argument("--check", action="store_true", help="print the feature's punch list; exit 1 while items remain")
     studio.add_argument("--json", action="store_true", help="with --check: emit the punch list as JSON")
+    studio.add_argument("--generate", action="store_true",
+                        help="rewrite the spec's generated blocks from the model; print what changed and any vocabulary flags")
     studio.add_argument("--wait", action="store_true",
                         help="listen: return when the engineer comments after --since, printing the events (exit 124 on --timeout)")
     studio.add_argument("--since", type=int, default=None, help="with --wait: the event-log line to start after (default: now)")
@@ -337,6 +339,9 @@ def main(argv: list[str] | None = None) -> int:
         if not args.feature:
             print("foundry studio: name a feature (roadmap/specs/<feature>/design-model.toml)")
             return 2
+        if args.generate:
+            from foundry.studio.generate import generate_report
+            return generate_report(Path.cwd(), args.feature)
         if args.check:
             from foundry.studio.punch import check_report
             return check_report(Path.cwd(), args.feature, as_json=args.json)

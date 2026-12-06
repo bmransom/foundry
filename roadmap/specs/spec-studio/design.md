@@ -22,8 +22,8 @@ all state lives in version-controlled files; glossary vocabulary is enforced.
 | Graph shape | each view is a directed graph; ownership (`has-one`/`has-many`) may not loop except a type containing itself; every other edge may | data models carry back-references (Component ↔ Interaction) and recursion (Section); a cycle collapses into one wave of `build_order` |
 | Feature focus | a feature model is a **delta** on the system model `knowledge/architecture/design-model.toml` (`base`), naming the existing elements it modifies or uses by element id (`[[touch]]`); a dangling id fails the load | element ids are already unique and stable across canvas, comments, and graph, so the link is deterministic; the system model is evergreen architecture knowledge (the OKF `architecture` type), each feature's delta is dated and folds in at merge |
 | Open questions settled (2026-12-04) | a component touch may add outgoing interactions (`[[touch.interaction]]`; the note-only default could not connect new parts to existing callers), other edits are a note; the agent folds deltas in at merge; renames fail loudly; only `@AC` Scenario tags count as checks; the punch list ignores source paths; Done is not gated on it yet; dragged positions stay per browser | the engineer's call: build with the recommended defaults, revisit any by commenting |
-| Generate direction (2026-12-05) | **regenerate in place**: `generate_specs` rewrites only the sections it marks as generated (`<!-- generated:<section> -->` … `<!-- /generated -->`); hand-written sections between them are kept; `foundry studio --check` and the gate fail when a generated section no longer matches the model | the engineer's choice (review c5): the model stays the single source (NFR-2), and kept hand-written sections mean the model need not carry everything |
-| What the model generates (2026-12-05) | **hand-written sections**: the model generates the requirements and the design's structure (vocabulary, entities, diagrams); invariants, interfaces, metrics, and tasks are hand-written sections `generate_specs` keeps | the engineer approved the recommendation (`spec-feasibility`): rationale and other prose fit TOML poorly; a section moves into the model once its hand-written text starts repeating the model |
+| Generate direction (2026-12-05) | **regenerate in place**: `generate_specs` rewrites only the blocks it marks as generated (`<!-- generated:<name> -->` … `<!-- /generated:<name> -->`); hand-written sections between them are kept; `foundry studio --check` and the gate fail when a generated section no longer matches the model | the engineer's choice (review c5): the model stays the single source (NFR-2), and kept hand-written sections mean the model need not carry everything |
+| What the model generates (2026-12-05) | **hand-written sections**: the model generates the requirements (functional by story, non-functional) and both diagrams (components, classes); the vocabulary, the Public surface, invariants, metrics, and tasks stay hand-written sections `generate_specs` keeps | the engineer approved the recommendation (`spec-feasibility`): rationale and other prose fit TOML poorly; a section moves into the model once its hand-written text starts repeating the model |
 | Unattended answers (2026-12-05) | **a follow-up card** (`studio-agent`); a listening session answers until then | the engineer approved the recommendation (`headless-agent`): answering with no session open needs its own spec for cost per comment and whether that agent may edit the model |
 
 ## Vocabulary and provenance
@@ -36,7 +36,9 @@ To add to `knowledge/glossary.md` in T5 (search-prior-art rule):
 | **Design model** | The authored `design-model.toml`: stories, requirements, components, entities, decisions — the single source views and specs derive from. | C4/Structurizr model-as-code: one model, many derived views; UML's model-vs-diagram split. | — |
 | **Element id** | The one string naming a model element — its drawn element's id, its `TargetRef`, and its TOC anchor. | DOM/SVG `id`; W3C Web Annotation target. | — |
 | **Orphaned comment** | A stored comment whose element id no longer resolves after the model changed. | Hypothesis "orphaned" annotations; GitHub "outdated" review comments. | — |
-| **Punch list** | What is left before a feature is ready — open decisions, open comments, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. | Construction punch list: the items to finish before handover. | — |
+| **Punch list** | What is left before a feature is ready — open decisions, open comments, names to spell out, out-of-date generated blocks, unchecked acceptance criteria — derived from the model, comments, and Scenarios, never authored. | Construction punch list: the items to finish before handover. | — |
+
+| **Generated block** | A section of a spec file between `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` that `foundry studio --generate` rewrites from the model; every line outside it is hand-written and kept. | terraform-docs (`<!-- BEGIN_TF_DOCS -->`), doctoc, markdown-magic (`AUTO-GENERATED-CONTENT`): generated regions inside hand-written markdown. | — |
 
 `Comment` (a `target` plus a `body`) follows the W3C Web Annotation Data Model.
 
@@ -65,11 +67,13 @@ non-empty, no whitespace). Enums are `Literal` types.
 - **`Touch`** — an existing system element this feature changes or relies on: `id` (an
   element id; resolves in the base), `change` (`modify` | `use`), `note` (optional),
   `interactions` (new outgoing edges from a touched component; the merge appends them).
-- **`Story`** — `id` (`US-<n>`, unique), `title`.
+- **`Story`** — `id` (`US-<n>`, unique), `title`, `summary` (optional: the story's why,
+  generated under its heading).
 - **`Requirement`** — `id` (unique), `kind` (`functional` | `non-functional`), `statement`,
   `story` (functional: required, resolves to a `Story`; NFR: absent), `category` (NFR:
   required, one of `performance` | `security` | `reliability` | `operability` |
-  `maintainability` | `cost` | `usability`; functional: absent). A functional `statement`
+  `maintainability` | `cost` | `usability`; functional: absent), `title` (NFR: its short
+  name, set in bold when generated; optional). A functional `statement`
   is EARS: it opens with `WHEN`, `WHILE`, `IF`, `WHERE`, or `THE`, contains `SHALL`, and
   never `SHALL be able to` (a user capability, not a system response). `touches` (optional
   list of element ids) traces the requirement to the elements it changes; each must be in
@@ -114,8 +118,12 @@ non-empty, no whitespace). Enums are `Literal` types.
   the target), `label`, `kind` (`interaction` | `has-one` | `has-many` | `references`),
   `source_row` (the field the edge leaves from, if its label names one).
 - **`VocabularyFlag`** — `term`, `where` (the element id whose text uses it). NFR-5.
-- **`SpecBundle`** — `feature`, `requirements_md`, `design_md`, `tasks_md`. Derived from an
-  aligned `DesignModel`.
+- **`SpecBundle`** — `feature`, `blocks` (list of `GeneratedBlock`). Derived from the
+  `DesignModel` on every call; never stored.
+- **`GeneratedBlock`** — `file` (`requirements.md` | `design.md` | `tasks.md`), `name`
+  (unique per file: `functional-requirements`, `non-functional-requirements`,
+  `architecture`, `class-model`), `body` (the markdown between the markers, ending in a
+  newline).
 - **`StudioEvent`** — one line of `.foundry/studio/<feature>/events.jsonl`, append-only and
   gitignored like the run ledger: `occurred_at` (when the action happened, ISO-8601 UTC),
   `feature`, `event`
@@ -123,14 +131,16 @@ non-empty, no whitespace). Enums are `Literal` types.
   `decision.chosen` | `model.reloaded` | `problems.changed` | `selected`), `actor` (`engineer` | `agent` |
   `studio`), `target` (an element id), `comment` (its id), `detail` (the body, the error,
   the counts). `design-comments.json` stays the versioned record; the log is what happened.
-- **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `rename` | `check`), `target` (an
+- **`PunchItem`** — one thing left: `kind` (`decide` | `resolve` | `rename` | `regenerate` | `check`), `target` (an
   element id), `reason` (one line), `location` (`path:line` of its source — the decision
-  in `design-model.toml`, the comment in `design-comments.json`, the criterion in
-  `requirements.md`). Derived, never authored.
+  in `design-model.toml`, the comment in `design-comments.json`, the block's marker in its
+  spec file, the criterion in `requirements.md`). A `regenerate` item targets `view:requirements` (the Spec tab).
+  Derived, never authored.
 - **`ModelError`** — a `design-model.toml` violation, naming the file and the element.
   **`RendererError`** — `dot` missing, too old, or failing, naming the install command.
   **`CommentError`** — a rejected review action: unknown target or comment, empty body, bad
-  author.
+  author. **`GenerateError`** — a spec file lacks a block's markers; names the file and the
+  block, and nothing is written.
 
 **Element ids** — one per model element; ids are unique across the model (`load_model`
 rejects a collision). The drawn element's id, the `TargetRef` string, and the TOC anchor are the
@@ -223,13 +233,29 @@ same string:
 - **CLI:** `foundry studio <feature> --check` prints the punch list grouped by kind, one
   `path:line  kind  target  reason` line per item, and exits 1 while it is not empty;
   `--json` emits the same items for agents and CI.
-- **`vocabulary_flags(model, terms) -> list[VocabularyFlag]`** — a backticked term in a
-  statement or summary absent from the glossary; `terms` from the prototype's
-  `glossary_terms`, moved into the studio.
-- **`generate_specs(model) -> SpecBundle`**, **`write_specs(bundle, repo_root)`** —
-  compile the aligned model to spec markdown (US-4) and write `roadmap/specs/<feature>/`.
+- **`vocabulary_flags(model, terms) -> list[VocabularyFlag]`** — a backticked, word-like
+  term (letters and spaces, not a path or a command) in a statement or summary that the
+  glossary lacks; `terms` from `names.glossary_terms`. Advisory: `--generate` prints them.
+- **`generate_specs(model) -> SpecBundle`** — the blocks the model owns (US-4).
+  `requirements.md`: `functional-requirements` (each story's heading, summary, and
+  criteria) and `non-functional-requirements`. `design.md`: `architecture` (a Mermaid
+  component diagram; in a feature, its own components plus the base ones it touches or
+  reaches, dashed) and `class-model` (every entity in the same scope and its
+  relationships, no fields). Pure; prose wraps at 90 columns.
+- **`write_specs(bundle, spec_dir) -> list[Path]`** — rewrites each block between its
+  markers and touches nothing else (AC-4.3). A missing file is created from a skeleton:
+  the status header, the hand-written headings, and the blocks. An existing file without
+  a block's markers raises `GenerateError` before anything is written. Returns the files
+  it changed.
+- **`drift(bundle, spec_dir) -> list[GeneratedBlock]`** — the blocks whose text on disk
+  differs from the model's (AC-4.4). A feature with no markers in any spec file has never
+  been generated and cannot drift.
+- **Gate:** `foundry gate` runs `src/foundry/gate/generated.py` over every
+  `roadmap/specs/*/design-model.toml` and fails on a drifted block; the punch list lists it
+  as `regenerate`.
 - **CLI:** `foundry studio <feature> [--port 8700]` serves the review UI;
-  `foundry studio <feature> --generate` writes the spec bundle.
+  `foundry studio <feature> --generate` rewrites the generated blocks, then prints the
+  files it changed and any vocabulary flags.
 
 **Wire formats**
 
@@ -242,8 +268,8 @@ unknown or missing required key is a `ModelError`. The parent table supplies
 |---|---|---|---|
 | top level | `DesignModel` | `feature`, `title`, `summary` | `base`; `story`, `requirement`, `component`, `entity`, `decision`, `touch` (arrays) |
 | `[[touch]]` | `Touch` | `id`, `change` | `note`, `interaction` (array; component touches only) |
-| `[[story]]` | `Story` | `id`, `title` | — |
-| `[[requirement]]` | `Requirement` | `id`, `kind`, `statement` | `story`, `category` (required by `kind`), `touches` |
+| `[[story]]` | `Story` | `id`, `title` | `summary` |
+| `[[requirement]]` | `Requirement` | `id`, `kind`, `statement` | `story`, `category` (required by `kind`), `title`, `touches` |
 | `[[component]]` | `Component` | `name`, `kind`, `summary` | `interaction` (array), `context` |
 | `[[component.interaction]]` | `Interaction` | `to` → `to_component`, `label` | — |
 | `[[entity]]` | `Entity` | `name`, `summary` | `fields` (inline tables), `relationship` (array), `context` |
@@ -294,6 +320,11 @@ status = "accepted"
 affects = ["renderer"]
 ```
 
+Generated blocks in `roadmap/specs/<feature>/*.md` — tool-written between hand-written
+text: `<!-- generated:<name> · edit design-model.toml, not this block -->` on one line,
+the body, then `<!-- /generated:<name> -->` on its own line. A marker never contains `--`
+before its end, so CommonMark renderers keep it an HTML comment.
+
 `roadmap/specs/<feature>/design-comments.json` — tool-written: `{"comments": [Comment, …]}`
 sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
 
@@ -331,6 +362,10 @@ sorted by id, 2-space indent, trailing newline, so diffs stay line-stable.
 - A missing, too-old, or failing `dot` raises `RendererError` with the install command —
   never a blank view.
 - A generated `SpecBundle` meets the spec format's deterministic obligations (AC-4.2).
+- Generation rewrites only the text between a block's markers; every other line of a spec
+  file is the author's and survives (AC-4.3). A generated block equals what
+  `generate_specs` yields for the current model, or the punch list and the gate say it
+  does not (AC-4.4).
 
 ## UI style
 

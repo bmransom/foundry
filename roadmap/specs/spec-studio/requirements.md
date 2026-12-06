@@ -60,6 +60,10 @@ The model (`design-model.toml`) carries these same statements; the two must not 
 - AC-4.1 WHEN the engineer generates the spec, THE tool SHALL write `requirements.md`,
   `design.md`, and `tasks.md` from the model in the repo's spec format.
 - AC-4.2 THE generated spec SHALL pass the repo's spec-stage gate.
+- AC-4.3 WHEN the engineer regenerates the spec, THE tool SHALL rewrite only the blocks it
+  marks as generated and keep every hand-written line.
+- AC-4.4 WHEN a generated block no longer matches the model, THE tool SHALL list it on the
+  punch list and fail the gate.
 
 ### US-5 Review both requirement kinds
 - AC-5.1 THE tool SHALL show functional and non-functional requirements, each commentable.

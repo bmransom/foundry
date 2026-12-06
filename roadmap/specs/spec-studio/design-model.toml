@@ -35,18 +35,22 @@ title = "Review both requirement kinds"
 [[story]]
 id = "US-6"
 title = "Focus on a feature"
+summary = "A feature's model is a delta on the repo's system model (`knowledge/architecture/design-model.toml`), linked by element id, so the studio can show just what the feature touches."
 
 [[story]]
 id = "US-7"
 title = "Know what's left"
+summary = "While building, the engineer needs everything still open in one place — decisions, comments, criteria nothing checks yet — and a fast way to step through it, in the studio and in the terminal. The **punch list** is that place: derived from the model, the comments, and the Scenarios, never maintained by hand."
 
 [[story]]
 id = "US-8"
 title = "Work in a design IDE"
+summary = "The studio behaves like the IDE the engineer already uses: a workbench, keyboard-first, with the model's source one keystroke from any element."
 
 [[story]]
 id = "US-9"
 title = "Stay in the loop with the agent"
+summary = "A comment is only useful if someone answers it. Every review action lands in an event log the agent listens to, and the engineer can see whether anyone is listening."
 
 [[requirement]]
 id = "AC-1.1"
@@ -106,13 +110,27 @@ statement = "THE tool SHALL show a collapsible left pane with a table of content
 id = "AC-4.1"
 kind = "functional"
 story = "US-4"
-statement = "WHEN the engineer generates the spec, THE tool SHALL write requirements.md, design.md, and tasks.md from the model in the repo's spec format."
+statement = "WHEN the engineer generates the spec, THE tool SHALL write `requirements.md`, `design.md`, and `tasks.md` from the model in the repo's spec format."
 
 [[requirement]]
 id = "AC-4.2"
 kind = "functional"
 story = "US-4"
 statement = "THE generated spec SHALL pass the repo's spec-stage gate."
+
+[[requirement]]
+id = "AC-4.3"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer regenerates the spec, THE tool SHALL rewrite only the blocks it marks as generated and keep every hand-written line."
+touches = ["component:spec-generator", "component:spec-files"]
+
+[[requirement]]
+id = "AC-4.4"
+kind = "functional"
+story = "US-4"
+statement = "WHEN a generated block no longer matches the model, THE tool SHALL list it on the punch list and fail the gate."
+touches = ["component:spec-generator", "component:punch-list"]
 
 [[requirement]]
 id = "AC-5.1"
@@ -300,31 +318,36 @@ statement = "WHEN an engineer's comment has no agent reply after it, THE tool SH
 id = "NFR-1"
 kind = "non-functional"
 category = "operability"
-statement = "Runs from one command against the current repo with no external service: stdlib plus the system Graphviz dot (>= 2.42)."
+title = "Local & self-contained"
+statement = "runs from one command (`foundry studio <feature>`) against the current repo with no external service: stdlib plus the system Graphviz `dot` (≥ 2.42)."
 
 [[requirement]]
 id = "NFR-2"
 kind = "non-functional"
 category = "reliability"
-statement = "Every view and the generated spec derive from one design model; the UI cannot desync from it."
+title = "Derived / single-source"
+statement = "every view and the generated spec derive from one design model; the UI cannot desync from it."
 
 [[requirement]]
 id = "NFR-3"
 kind = "non-functional"
 category = "maintainability"
-statement = "The model and its comments persist as version-controlled files in the spec directory."
+title = "Durable, inspectable state"
+statement = "the model (`design-model.toml`) and its comments (`design-comments.json`) persist as version-controlled files in the spec directory."
 
 [[requirement]]
 id = "NFR-4"
 kind = "non-functional"
 category = "performance"
-statement = "A view renders in under 1 s and a comment round-trips in under 300 ms at tens of elements."
+title = "Responsive"
+statement = "a view renders in under 1 s and a comment round-trips in under 300 ms at tens of elements."
 
 [[requirement]]
 id = "NFR-5"
 kind = "non-functional"
 category = "maintainability"
-statement = "Generated specs use the glossary's canonical vocabulary and flag a coined term."
+title = "Honest provenance"
+statement = "generated specs use the glossary's canonical vocabulary and flag a coined term."
 
 # ── Architecture ──────────────────────────────────────────────────────────────
 
@@ -695,6 +718,7 @@ summary = "a user story"
 fields = [
   { name = "id", type = "str" },
   { name = "title", type = "str" },
+  { name = "summary", type = "str", optional = true },
 ]
 
 [[entity]]
@@ -707,6 +731,7 @@ fields = [
   { name = "statement", type = "str" },
   { name = "story", type = "str", optional = true },
   { name = "category", type = "str", optional = true },
+  { name = "title", type = "str", optional = true },
   { name = "touches", type = "list[str]", optional = true },
 ]
 [[entity.relationship]]
@@ -854,7 +879,7 @@ name = "PunchItem"
 context = "Review"
 summary = "one thing left before the feature is ready; derived, never authored"
 fields = [
-  { name = "kind", type = "decide | resolve | rename | check" },
+  { name = "kind", type = "decide | resolve | rename | regenerate | check" },
   { name = "target", type = "element id" },
   { name = "reason", type = "str" },
   { name = "location", type = "file:line", optional = true },
@@ -951,13 +976,45 @@ label = "target"
 [[entity]]
 name = "SpecBundle"
 context = "Emit"
-summary = "the generated spec markdown"
+summary = "the blocks of spec markdown the model owns, derived on every call"
 fields = [
   { name = "feature", type = "str" },
-  { name = "requirements_md", type = "str" },
-  { name = "design_md", type = "str" },
-  { name = "tasks_md", type = "str" },
+  { name = "blocks", type = "list[GeneratedBlock]" },
 ]
+[[entity.relationship]]
+to = "GeneratedBlock"
+kind = "has-many"
+label = "blocks"
+
+[[entity]]
+name = "GeneratedBlock"
+context = "Emit"
+summary = "one generated section of a spec file, between its markers"
+fields = [
+  { name = "file", type = "requirements.md | design.md | tasks.md" },
+  { name = "name", type = "str" },
+  { name = "body", type = "str" },
+]
+
+[[entity]]
+name = "GenerateError"
+context = "Emit"
+summary = "a spec file lacks a block's markers; names the file and the block, and nothing is written"
+
+[[entity]]
+name = "ModelError"
+context = "Design model"
+summary = "a design-model.toml violation, naming the file and the element"
+
+[[entity]]
+name = "CommentError"
+context = "Review"
+summary = "a rejected review action: unknown target or comment, empty body, bad author"
+
+[[entity]]
+name = "RendererError"
+context = "Rendering"
+summary = "dot missing, too old, or failing, naming the install command"
 
 [[entity]]
 name = "VocabularyFlag"

@@ -153,7 +153,7 @@ body.no-panel .panel { border: 0; }
 .prow.group:hover { background: none; }
 .prow .sev { width: 14px; flex: none; display: grid; place-items: center; }
 .sev .ico { width: 14px; height: 14px; }
-.sev.decide { color: var(--modified); } .sev.resolve { color: var(--accent); } .sev.rename { color: var(--impact); } .sev.check { color: var(--muted); } .sev.error { color: var(--error); }
+.sev.decide { color: var(--modified); } .sev.resolve { color: var(--accent); } .sev.rename { color: var(--impact); } .sev.regenerate { color: var(--modified); } .sev.check { color: var(--muted); } .sev.error { color: var(--error); }
 .prow .msg { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .prow .msg .id { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-right: 6px; }
 .prow .loc { margin-left: auto; padding-left: 12px; font: 12px var(--mono); color: var(--faint); }
@@ -1339,7 +1339,7 @@ function thread(c, showTarget) {
 /* ---- bottom panel: Problems / Impact ---- */
 
 const SEV = {
-  decide: "M12 4l8 8-8 8-8-8z", resolve: "M4 5h16v11H9l-5 4z", rename: "M5 19h4L19 9l-4-4L5 15z", check: "M5 5h14v14H5z", error: "M12 3l9 16H3z M12 9v4 M12 16v.5",
+  decide: "M12 4l8 8-8 8-8-8z", resolve: "M4 5h16v11H9l-5 4z", rename: "M5 19h4L19 9l-4-4L5 15z", regenerate: "M20 12a8 8 0 1 1-2.3-5.7 M20 4v4h-4", check: "M5 5h14v14H5z", error: "M12 3l9 16H3z M12 9v4 M12 16v.5",
 };
 const sevIcon = k => sv("svg", { class: "ico", viewBox: "0 0 24 24" }, ...SEV[k].split(" M").map((p, i) => sv("path", { d: (i ? "M" : "") + p })));
 
@@ -1363,15 +1363,18 @@ function renderPanel() {
   const rows = [];
   if (s.error) rows.push(el("div", { class: "prow group" }, "Model"), el("div", { class: "prow" }, el("span", { class: "sev error" }, sevIcon("error")),
     el("span", { class: "msg" }, s.error.split("\n").slice(1).map(x => x.trim()).join("; ") || s.error)));
-  for (const [kind, title] of [["decide", "Decisions"], ["resolve", "Comments"], ["rename", "Names"], ["check", "Unchecked criteria"]]) {
+  for (const [kind, title] of [["decide", "Decisions"], ["resolve", "Comments"], ["rename", "Names"], ["regenerate", "Out of date"], ["check", "Unchecked criteria"]]) {
     const group = items.map((it, i) => [it, i]).filter(([it]) => it.kind === kind);
     if (!group.length) continue;
     rows.push(el("div", { class: "prow group" }, `${title} (${group.length})`));
     for (const [it, i] of group) rows.push(el("div", { class: `prow${i === ui.punchAt ? " current" : ""}`, "data-punch": i, title: it.reason },
       el("span", { class: `sev ${kind}` }, sevIcon(kind)),
-      el("span", { class: "msg" }, el("span", { class: "id" }, it.target), it.reason),
+      el("span", { class: "msg" }, el("span", { class: "id" }, it.target.startsWith("view:") ? VIEW_LABEL[it.target.slice(5)] : it.target), it.reason),
       it.location ? el("button", { class: "loc", title: "Go to source", onclick: e => { e.stopPropagation(); const j = it.location.lastIndexOf(":");
-        const p = it.location.slice(0, j); if (p === s.files.model || p === s.files.base) openSource(p, +it.location.slice(j + 1)); else goToDefinition(it.target); } }, it.location) : null));
+        const p = it.location.slice(0, j), line = +it.location.slice(j + 1) || 1;
+        if (p === s.files.model || p === s.files.base) openSource(p, line);
+        else if (it.target.startsWith("view:")) location.href = editorLink(p, line);  // a spec file: open it in the editor
+        else goToDefinition(it.target); } }, it.location) : null));
   }
   body.replaceChildren(...(rows.length ? rows : [el("p", { class: "empty-note" }, "No problems. Ready: decisions settled, comments resolved, every criterion checked by a Scenario.")]));
 }
@@ -1423,8 +1426,8 @@ function renderStatus() {
     s.branch ? el("span", { class: "item", title: "Branch" }, icon("story"), s.branch) : null,
     el("button", { title: s.error ? "The model does not load: see Problems" : "The model loads", onclick: () => togglePanel(true, "problems") },
       s.error ? el("span", { class: "bad" }, "✕ Model error") : el("span", { class: "ok" }, "✓ Model")),
-    el("button", { title: "Problems: decisions, comments, names to spell out, unchecked criteria (F8)", onclick: () => togglePanel(true, "problems") },
-      sevIcon("decide"), by("decide"), sevIcon("resolve"), by("resolve"), sevIcon("rename"), by("rename"), sevIcon("check"), by("check")),
+    el("button", { title: "Problems: decisions, comments, names to spell out, out-of-date spec blocks, unchecked criteria (F8)", onclick: () => togglePanel(true, "problems") },
+      sevIcon("decide"), by("decide"), sevIcon("resolve"), by("resolve"), sevIcon("rename"), by("rename"), sevIcon("regenerate"), by("regenerate"), sevIcon("check"), by("check")),
     items.length ? null : el("span", { class: "item ok" }, "Ready"),
   ];
   const right = [

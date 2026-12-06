@@ -47,6 +47,7 @@ class Story:
     """A user story; its acceptance criteria are the functional requirements naming it."""
     id: str = toml(name=True, pattern=r"^US-\d+$", hint="US-<n>")
     title: str = toml()
+    summary: str | None = toml(None, doc="the story's why, in a sentence or two; generated under its heading")
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,7 @@ class Requirement:
     statement: str = toml(doc="EARS for a functional requirement: WHEN/WHILE/IF/WHERE/THE … SHALL …")
     story: str | None = toml(None, doc="functional only: the story id")
     category: NfrCategory | None = toml(None, doc="non-functional only")
+    title: str | None = toml(None, doc="non-functional: its short name, set in bold when generated")
     touches: tuple[str, ...] = toml((), doc="element ids this criterion changes; in a feature, inside its focus set")
 
 

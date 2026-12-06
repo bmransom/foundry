@@ -1,4 +1,4 @@
-"""Gate suite (design D5, AC-5.2): board + prose + knowledge checks, then the repo's
+"""Gate suite (design D5, AC-5.2): board + prose + knowledge + generated-block checks, then the repo's
 `[gate].commands`. Collects one finding per failure; the last line is exactly
 `gate: PASS` or `gate: FAIL`.
 
@@ -16,9 +16,9 @@ from pathlib import Path
 
 from foundry.config import Config, ConfigError
 from foundry.env import consumer_env
-from foundry.gate import board, knowledge, prose
+from foundry.gate import board, generated, knowledge, prose
 
-CHECKS = (board.check, prose.check, knowledge.check)
+CHECKS = (board.check, prose.check, knowledge.check, generated.check)
 
 
 def run(repo_root: Path | str) -> tuple[bool, list[str]]:

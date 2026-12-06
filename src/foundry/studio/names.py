@@ -60,5 +60,14 @@ def glossary_words(repo_root: Path | str) -> set[str]:
     return out
 
 
+def glossary_terms(repo_root: Path | str) -> set[str]:
+    """Every `| **Term** |` row's term in knowledge/glossary.md, lowercased."""
+    try:
+        text = (Path(repo_root) / "knowledge" / "glossary.md").read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    return {m.group(1).strip().lower() for line in text.splitlines() if (m := _TERM_ROW.match(line))}
+
+
 def reason(word: str, spelling: str | None) -> str:
     return f"'{word}' abbreviates '{spelling}'; spell it out" if spelling else f"'{word}' is not a word; spell it out"

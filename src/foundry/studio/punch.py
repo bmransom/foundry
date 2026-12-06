@@ -2,7 +2,8 @@
 before a feature is ready, derived on every read, never authored.
 
 In order: the feature's open decisions (they unblock the design), its open comments, then
-the names a reader must decode (names.py), then the acceptance criteria no Scenario checks
+the names a reader must decode (names.py), the generated spec blocks the model no longer
+matches (generate.py), then the acceptance criteria no Scenario checks
 — traced criteria first, in the build order of the elements they touch. A criterion is checked when a `features/*.feature` Scenario
 carries its id as a tag (`@AC-7.1`). Every item carries the `path:line` of its source, so
 an editor or a terminal can jump to it; `foundry studio <feature> --check` prints the list.
@@ -18,6 +19,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from foundry.studio.focus import focus_set, node_of
+from foundry.studio.generate import drift, generate_specs, marker_line
 from foundry.studio.graph import build_order, to_graph
 from foundry.studio.load import element_ids, load_model
 from foundry.studio.locate import definitions
@@ -26,12 +28,13 @@ from foundry.studio.model import DesignModel, ModelError
 from foundry.studio.review import comments_path, load_comments, orphaned_ids
 
 _TAG = re.compile(r"@(AC-\d+\.\d+)\b")
-GROUPS = (("decide", "Decisions"), ("resolve", "Comments"), ("rename", "Names"), ("check", "Unchecked criteria"))
+GROUPS = (("decide", "Decisions"), ("resolve", "Comments"), ("rename", "Names"), ("regenerate", "Out of date"),
+          ("check", "Unchecked criteria"))
 
 
 @dataclass(frozen=True)
 class PunchItem:
-    kind: str  # decide | resolve | rename | check
+    kind: str  # decide | resolve | rename | regenerate | check
     target: str  # the element id to act on
     reason: str  # one line
     location: str | None = None  # path:line of its source, relative to the repo root
@@ -109,6 +112,7 @@ def punch_list(model: DesignModel, model_path: Path | str, repo_root: Path | str
             line = _line_matching(cpath, rf'"id": "{re.escape(c.id)}"')
             items.append(PunchItem("resolve", str(c.target), reason, _loc(cpath, line, repo_root)))
     items += _rename_items(model, model_path, repo_root)
+    items += _regenerate_items(model, model_path, repo_root)
     tags = scenario_tags(repo_root / "features", repo_root)
     wave: dict[str, int] = {}
     for kind in ("architecture", "data-model"):
@@ -145,6 +149,20 @@ def _rename_items(model: DesignModel, model_path: Path, repo_root: Path) -> list
         name = _name_of(eid)
         for word, spelling in obscure_words(name, allowed) if name else ():
             out.append(PunchItem("rename", eid, reason(word, spelling), defs.get(eid)))
+    return out
+
+
+def _regenerate_items(model: DesignModel, model_path: Path, repo_root: Path) -> list[PunchItem]:
+    """AC-4.4: each generated block whose text no longer matches the model."""
+    out = []
+    for b in drift(generate_specs(model), model_path.parent):
+        path = model_path.parent / b.file
+        line = marker_line(path, b.name)
+        if line:
+            reason, where = f"{b.file}: the {b.name} block no longer matches the model; run foundry studio {model.feature} --generate", _loc(path, line, repo_root)
+        else:
+            reason, where = f"{b.file}: the {b.name} block is missing; add its markers, then run foundry studio {model.feature} --generate", (_rel(path, repo_root) if path.exists() else None)
+        out.append(PunchItem("regenerate", "view:requirements", reason, where))
     return out
 
 

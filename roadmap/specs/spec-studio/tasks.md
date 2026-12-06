@@ -79,12 +79,23 @@ T5 retires the rest.
   each new comment through a harness with no session open (decision `headless-agent`).
 
 ## Wave 3 — compile to spec
-- **T4** `generate_specs(model) -> SpecBundle`, `write_specs`, `vocabulary_flags`, and
-  `foundry studio <feature> --generate`: regenerate in place the sections the model owns
-  (`<!-- generated:<section> -->` … `<!-- /generated -->`: requirements, vocabulary,
-  entities, both diagrams) in `roadmap/specs/<feature>/{requirements,design,tasks}.md`,
-  keeping the hand-written ones (invariants, interfaces, metrics, tasks); `--check` and the
-  gate fail when a generated section drifts from the model. *Gate: pytest — the
+- **T4a** The model carries what generation needs: `Story.summary`, `Requirement.title`
+  (an NFR's name); the dog-food model takes its stories' summaries, NFR titles, and
+  statements verbatim from requirements.md; the error types become entities. *Gate:
+  pytest — the dog-food model loads and its criteria equal requirements.md's.*
+- **T4b** `generate_specs(model) -> SpecBundle`: the `functional-requirements` and
+  `non-functional-requirements` blocks, and the `architecture` and `class-model` Mermaid
+  blocks. *Gate: pytest — every story, criterion, and NFR appears in model order; in a
+  feature the diagrams hold its own elements plus the touched base ones (marked); the class
+  diagram names every entity in scope and no field.*
+- **T4c** `write_specs` / `drift`, the skeleton for a missing file, `GenerateError`,
+  `vocabulary_flags`, `foundry studio <feature> --generate`, the `regenerate` punch item,
+  and the gate check. *Gate: pytest — hand-written lines survive a regeneration
+  byte-for-byte; a seeded model change makes the punch list list the block and `foundry
+  gate` fail; a file without markers is refused with nothing written.*
+- **T4d** Dog-food: put the markers into this spec's requirements.md and design.md,
+  generate, and pass the gate. *Gate: `foundry gate`; a fresh-context spec-review of the
+  regenerated spec returns `SPEC_REVIEW: CLEAN`.* *Gate: pytest — the
   generated bundle carries the status header, EARS criteria, Public surface, Invariants,
   Metrics, and both diagrams, and passes the prose linter; a fresh-context spec-review of
   the dog-food bundle returns `SPEC_REVIEW: CLEAN`.*
