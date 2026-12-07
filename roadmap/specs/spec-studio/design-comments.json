@@ -6,6 +6,7 @@
       "body": "What is the gate-suite?",
       "status": "resolved",
       "created_at": "2026-12-05T05:48:01Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -30,6 +31,7 @@
       "body": "What is the materializer?",
       "status": "resolved",
       "created_at": "2026-12-05T05:48:17Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -64,6 +66,7 @@
       "body": "What does punch list mean?",
       "status": "resolved",
       "created_at": "2026-12-05T05:48:36Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -78,6 +81,7 @@
       "body": "This should be separate from the event-log store right? It would use the event-log store",
       "status": "resolved",
       "created_at": "2026-12-05T19:32:27Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -92,6 +96,7 @@
       "body": "How does it decide?",
       "status": "resolved",
       "created_at": "2026-12-05T19:33:09Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -116,6 +121,7 @@
       "body": "How do you decide whether a spec is gate-passing? What does that mean?",
       "status": "resolved",
       "created_at": "2026-12-05T19:33:54Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -128,8 +134,9 @@
       "id": "c7",
       "target": "field:StudioEvent.ts",
       "body": "What is ts? We should have a mechanism for flagging obscure variable names like this?",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T19:35:14Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -164,6 +171,7 @@
       "body": "Is the graph really just for rendering, or is it for managing state on the backend as well for agent analysis?",
       "status": "resolved",
       "created_at": "2026-12-05T19:35:56Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
@@ -186,8 +194,9 @@
       "id": "c9",
       "target": "decision:headless-agent",
       "body": "I see an open decision here. How do I see what decision needs to be made and how do I address it? Same for other open decisions.",
-      "status": "open",
+      "status": "resolved",
       "created_at": "2026-12-05T19:45:00Z",
+      "author": "engineer",
       "thread": [
         {
           "author": "agent",
