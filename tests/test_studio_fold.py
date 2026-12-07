@@ -220,6 +220,13 @@ def test_a_structural_edit_to_the_snapshot_fails_naming_the_snapshot(repo):
         load_model(repo / "roadmap/specs/alpha/design-model.toml")
 
 
+def test_a_later_feature_names_the_snapshot_when_it_changed_under_the_first_fold(repo):
+    fold(repo, "alpha")
+    write_system(repo, SYSTEM.replace('label = "reads"', 'label = "scans"'))
+    with pytest.raises(ModelError, match=r"the snapshot .*design-model.toml changed since fold 'alpha' \(2026-12-06\)"):
+        load_model(write_feature(repo, "beta", BETA))
+
+
 def test_a_prose_edit_to_the_snapshot_passes(repo):
     fold(repo, "alpha")
     write_system(repo, SYSTEM.replace('summary = "the core"', 'summary = "the core, reworded"'))
@@ -259,6 +266,11 @@ def test_folding_a_feature_without_a_base_changes_nothing(repo):
                   .replace("[[touch]]\nid = \"component:core\"\nchange = \"modify\"\nnote = \"calls the reporter\"\n", "")
                   .replace('to = "store"', 'to = "reporter"').replace(', "component:core"', ""))
     _refuses(repo, "plain", "has no base")
+
+
+@pytest.mark.parametrize("name", ["alpha/", "./alpha", "../specs/alpha"])
+def test_folding_a_name_that_is_not_a_plain_directory_name_changes_nothing(repo, name):
+    _refuses(repo, name, "not a plain directory name")
 
 
 def test_folding_a_broken_feature_changes_nothing(repo):
@@ -313,6 +325,16 @@ def test_refolding_after_a_rebase_onto_a_newer_fold_re_records_the_parent(repo):
 ])
 def test_the_fold_log_rejects_a_malformed_entry(repo, entry, match):
     log_path(repo).write_text("[[fold]]\n" + entry, encoding="utf-8")
+    with pytest.raises(ModelError, match=f"folds.toml.*{match}"):
+        fold_log(snapshot(repo))
+
+
+@pytest.mark.parametrize("text,match", [
+    ("fold = [1]\n", "fold 1: not a table"),
+    ('by = "me"\n', "unknown key 'by'"),
+])
+def test_the_fold_log_rejects_a_malformed_file(repo, text, match):
+    log_path(repo).write_text(text, encoding="utf-8")
     with pytest.raises(ModelError, match=f"folds.toml.*{match}"):
         fold_log(snapshot(repo))
 
@@ -399,6 +421,9 @@ affects = ["entity:Note", "component:zeta"]
 id = "component:core"
 change = "use"
 note = "n"
+[[touch.interaction]]
+to = "zeta"
+label = "feeds"
 '''
 
 TINY_JSON = (
@@ -406,7 +431,7 @@ TINY_JSON = (
     '"decisions":[{"affects":["component:zeta","entity:Note"],"id":"tiny-one"}],'
     '"entities":[{"context":null,"fields":["at","text"],"name":"Note",'
     '"relationships":[{"kind":"references","label":"record","to":"Record"}]}],'
-    '"requirements":["AC-1.1"],"stories":["US-1"],"touches":[{"change":"use","id":"component:core","interactions":[]}]}')
+    '"requirements":["AC-1.1"],"stories":["US-1"],"touches":[{"change":"use","id":"component:core","interactions":[{"label":"feeds","to":"zeta"}]}]}')
 
 
 def test_the_canonical_json_is_pinned(repo):
@@ -417,7 +442,7 @@ def test_a_golden_checksum_pins_the_canonical_json(repo):
     import hashlib
     got = checksum(structure(parse_model(write_feature(repo, "tiny", TINY))))
     assert got == "sha256:" + hashlib.sha256(TINY_JSON.encode("utf-8")).hexdigest()
-    assert got == "sha256:9ed39b06fc1954919ecdd8787049f802ab89f1efcdf4f5ce91960d124b554bc4"
+    assert got == "sha256:b9dbf623a292046bad3e10a37fa0daed901d99c2cd3685cf22e03af751c5c3fd"
 
 
 def test_reordering_tables_and_editing_prose_keep_the_checksum(repo):
@@ -462,7 +487,13 @@ def test_the_system_model_is_cached_by_its_inputs(repo):
     assert system_model(snapshot(repo), specs) is first
     path = repo / "roadmap/specs/alpha/design-model.toml"
     path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-    assert system_model(snapshot(repo), specs) is not first
+    second = system_model(snapshot(repo), specs)
+    assert second is not first, "a folded model changed"
+    write_system(repo, SYSTEM.replace('summary = "the core"', 'summary = "the core, reworded"'))
+    third = system_model(snapshot(repo), specs)
+    assert third is not second, "the snapshot changed"
+    log_path(repo).write_text(log_path(repo).read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    assert system_model(snapshot(repo), specs) is not third, "the log changed"
 
 
 def _synthetic(k: int, components: int, entities: int, fields: int, decisions: int, requirements: int) -> str:
@@ -493,7 +524,8 @@ def _synthetic(k: int, components: int, entities: int, fields: int, decisions: i
     return "\n".join(out) + "\n"
 
 
-def test_fifty_dog_food_sized_folds_load_in_under_a_second(repo):
+def test_a_feature_loads_quickly_after_many_folds(repo):
+    """Metrics, Fold load time: a feature with 50 dog-food-sized folds before it loads in < 1 s."""
     m = parse_model(Path(__file__).parents[1] / "roadmap/specs/spec-studio/design-model.toml")
     size = dict(components=len(m.components), entities=len(m.entities),
                 fields=max(1, sum(len(e.fields) for e in m.entities) // len(m.entities)),
@@ -505,12 +537,14 @@ def test_fifty_dog_food_sized_folds_load_in_under_a_second(repo):
         entries.append(Fold(f"f{k:02d}", DAY, checksum(structure(parsed)), checksum(structure(system))))
         system = fold_step(overlay(system, parsed))
     write_fold_log(snapshot(repo), entries)
+    inflight = write_feature(repo, "zz-new", BETA.replace('feature = "beta"', 'feature = "zz-new"')
+                             .replace('to = "reporter"', 'to = "core"').replace("component:reporter", "component:core"))
     fold_mod.clear_cache()
     start = time.perf_counter()
-    derived = system_model(snapshot(repo), repo / "roadmap" / "specs")
+    m = load_model(inflight)
     elapsed = time.perf_counter() - start
-    assert len(derived.components) == len(system.components)
-    assert elapsed < 1.0, f"50 folds derived in {elapsed:.2f} s"
+    assert len(m.system.components) == len(system.components)
+    assert elapsed < 1.0, f"a feature over 50 folds loaded in {elapsed:.2f} s"
 
 
 # ── the CLI (AC-10.1, AC-10.5) ────────────────────────────────────────────────
@@ -616,6 +650,19 @@ def test_a_definition_points_to_the_fold_that_added_it(repo):
     assert defs["component:reporter"].startswith("roadmap/specs/alpha/design-model.toml:")
     assert defs["component:core"].startswith("knowledge/architecture/design-model.toml:")
     assert defs["component:viewer"].startswith("roadmap/specs/beta/design-model.toml:")
+
+
+def test_a_definition_points_to_the_latest_fold_that_defines_it(repo):
+    from foundry.studio.locate import definitions
+    fold(repo, "alpha")  # adds reporter
+    head = 'base = "../../../knowledge/architecture/design-model.toml"\nfeature = "{}"\ntitle = "t"\nsummary = "s"\n'
+    write_feature(repo, "drop", head.format("drop") + '\n[[touch]]\nid = "component:reporter"\nchange = "remove"\n')
+    fold(repo, "drop")
+    write_feature(repo, "readd", head.format("readd") + '\n[[component]]\nname = "reporter"\nkind = "service"\nsummary = "back"\n')
+    fold(repo, "readd")
+    later = write_feature(repo, "later", head.format("later") + '\n[[touch]]\nid = "component:reporter"\nchange = "use"\n')
+    defs = definitions(load_model(later), later, repo)
+    assert defs["component:reporter"].startswith("roadmap/specs/readd/design-model.toml:"), defs["component:reporter"]
 
 
 needs_dot = pytest.mark.skipif(__import__("shutil").which("dot") is None and not __import__("os").environ.get("CI"),

@@ -110,6 +110,9 @@ def fold_log(snapshot: Path | str) -> list[Fold]:
     seen: set[str] = set()
     for n, t in enumerate(entries, 1):
         where = f"fold {n}"
+        if not isinstance(t, dict):
+            problems.append(f"{where}: not a table ([[fold]])")
+            continue
         problems += [f"{where}: unknown key '{k}'" for k in t if k not in _KEYS]
         problems += [f"{where}: missing '{k}'" for k in _KEYS if k not in t]
         if any(k not in t for k in _KEYS):
@@ -288,6 +291,8 @@ def fold(repo_root: Path | str, feature: str) -> Fold:
     """Fold a feature, or refold the last fold (§Folding, Recording and Refolding). Raises
     ModelError, changing nothing, when the feature has no base, does not load, or is folded
     but not the last fold."""
+    if not _is_name(feature):
+        raise ModelError(f"feature {feature!r} is not a plain directory name (roadmap/specs/<feature>)")
     specs = Path(repo_root) / "roadmap" / "specs"
     path = specs / feature / MODEL_FILE
     if not path.is_file():

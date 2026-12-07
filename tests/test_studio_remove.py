@@ -46,7 +46,9 @@ change = "remove"
 note = "records move elsewhere"
 '''
 
-SYSTEM_WITH_ENTITIES = SYSTEM + '''
+SYSTEM_WITH_ENTITIES = SYSTEM.replace('fields = [{ name = "id", type = "str" }]',
+                                    'fields = [{ name = "id", type = "str" }]\n[[entity.relationship]]\nto = "Owner"\n'
+                                    'kind = "references"\nlabel = "owner"') + '''
 [[entity]]
 name = "Batch"
 summary = "a group of records"
@@ -55,6 +57,10 @@ fields = [{ name = "size", type = "int" }]
 to = "Record"
 kind = "has-many"
 label = "records"
+
+[[entity]]
+name = "Owner"
+summary = "who keeps records"
 
 [[decision]]
 id = "record-ids"
@@ -100,7 +106,8 @@ def test_a_removed_component_and_its_edges_are_decorated_d(tmp_path):
 def test_a_removed_entity_its_fields_and_its_edges_are_decorated_d(tmp_path):
     deco = decorations(model(tmp_path, REMOVE_RECORD, SYSTEM_WITH_ENTITIES))
     assert deco["entity:Record"] == "D" and deco["field:Record.id"] == "D"
-    assert deco["relationship:Batch.records"] == "D"
+    assert deco["relationship:Batch.records"] == "D", "an edge to it"
+    assert deco["relationship:Record.owner"] == "D", "an edge from it"
     assert deco["entity:Batch"] == "I"
 
 
