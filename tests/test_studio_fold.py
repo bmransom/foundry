@@ -716,3 +716,21 @@ def test_spec_studio_is_folded_with_its_own_structure():
     assert entry is not None, "run: uv run foundry studio spec-studio --fold"
     assert entry.checksum == checksum(structure(parse_model(path)))
     load_model(path)  # checks its own fold against the system before it
+
+
+def test_the_derivations_checksum_equals_the_structures(repo):
+    """system_model checks parents from per-element text memoized across folds; it must equal
+    checksum(structure(system)), non-ASCII and removals included."""
+    write_system(repo, SYSTEM.replace('summary = "the core"', 'summary = "the core"\ncontext = "Café"')
+                 + '\n[[entity]]\nname = "Zed"\nsummary = "z"\nfields = [{ name = "b", type = "x" }, { name = "a", type = "y" }]\n'
+                   '[[entity.relationship]]\nto = "Record"\nkind = "references"\nlabel = "rec"\n')
+    fold(repo, "alpha")
+    write_feature(repo, "gamma", GAMMA)
+    fold(repo, "gamma")
+    head = 'base = "../../../knowledge/architecture/design-model.toml"\nfeature = "drop"\ntitle = "t"\nsummary = "s"\n'
+    write_feature(repo, "drop", head + '\n[[touch]]\nid = "entity:Record"\nchange = "remove"\n')
+    fold(repo, "drop")
+    system = system_model(snapshot(repo), repo / "roadmap" / "specs")
+    memo = fold_mod._Memo()
+    assert fold_mod._system_checksum(system, memo) == checksum(structure(system))
+    assert fold_mod._system_checksum(system, memo) == checksum(structure(system)), "a warm memo agrees"

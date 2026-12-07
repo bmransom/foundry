@@ -61,7 +61,8 @@ def _post(url, payload):
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read())
+        with e:
+            return e.code, json.loads(e.read())
 
 
 def test_choosing_posts_the_choice_and_wakes_the_agent(tmp_path):

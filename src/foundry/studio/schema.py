@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import inspect
 import re
 import types
 import typing
@@ -77,38 +78,65 @@ def _blank(tp):
     return False if tp is bool else ""
 
 
+@dataclasses.dataclass(frozen=True)
+class _Slot:
+    """How `read` fills one authored field, resolved once per struct."""
+    name: str
+    key: str
+    tp: object  # the declared type
+    base: object  # the type with Optional unwrapped
+    item: object  # tuple[X, ...] -> X, else None
+    literal: tuple | None  # a Literal's allowed values
+    required: bool
+    is_name: bool
+    pattern: re.Pattern | None
+    hint: str | None
+
+
+@functools.cache
+def _plan(cls) -> tuple[tuple[_Slot, ...], frozenset, _Slot | None, tuple[str, ...]]:
+    """(slots, known keys, the name slot, owner fields) for one struct; every row reuses it."""
+    hints = _hints(cls)
+    slots = []
+    for f in _authored(cls):
+        tp = hints[f.name]
+        base = _unwrap_optional(tp)
+        pattern = f.metadata.get("pattern")
+        slots.append(_Slot(f.name, _key(f), tp, base, _item_type(base),
+                           typing.get_args(base) if typing.get_origin(base) is typing.Literal else None,
+                           _required(f), bool(f.metadata.get("name")), re.compile(pattern) if pattern else None,
+                           f.metadata.get("hint") or pattern))
+    owners = tuple(f.name for f in dataclasses.fields(cls) if f.metadata.get("owner"))
+    return tuple(slots), frozenset(s.key for s in slots), next((s for s in slots if s.is_name), None), owners
+
+
 def read(cls, table: object, where: str, problems: Problems, owner: str | None = None):
     """Build `cls` from one TOML table; problems go to `problems`, never raised."""
-    hints = _hints(cls)
+    slots, known, name_slot, owners = _plan(cls)
     if not isinstance(table, dict):
         problems.add(where, f"expected a [[{_table_name(cls)}]] table")
         table = {}
-    fields = _authored(cls)
-    known = {_key(f) for f in fields}
     for key in table:
         if key not in known:
             problems.add(where, f"unknown key '{key}'")
     # Name the element by its first name field once known, so errors read `entity 'User'`.
-    name_field = next((f for f in fields if f.metadata.get("name")), None)
-    if name_field and isinstance(table.get(_key(name_field)), str) and table[_key(name_field)]:
-        where = f"{_table_name(cls)} '{table[_key(name_field)]}'"
+    if name_slot and isinstance(table.get(name_slot.key), str) and table[name_slot.key]:
+        where = f"{_table_name(cls)} '{table[name_slot.key]}'"
     values: dict = {}
-    for f in fields:
-        key, tp = _key(f), hints[f.name]
-        if key not in table:
-            if _required(f):
-                problems.add(where, f"missing required key '{key}'")
-                values[f.name] = _blank(tp)
+    for s in slots:
+        if s.key not in table:
+            if s.required:
+                problems.add(where, f"missing required key '{s.key}'")
+                values[s.name] = _blank(s.tp)
             continue
-        values[f.name] = _value(tp, table[key], key, where, problems, f, owner_name=values.get(name_field.name) if name_field else None)
-        if f.metadata.get("name"):
-            _check_name(values[f.name], f"{_table_name(cls)} {f.name}", where, problems)
-        pattern = f.metadata.get("pattern")
-        if pattern and isinstance(values[f.name], str) and values[f.name] and not re.match(pattern, values[f.name]):
-            problems.add(where, f"{f.name} must match {f.metadata.get('hint') or pattern}")
-    for f in dataclasses.fields(cls):
-        if f.metadata.get("owner"):
-            values[f.name] = owner or ""
+        value = values[s.name] = _value(s, table[s.key], where, problems,
+                                        owner_name=values.get(name_slot.name) if name_slot else None)
+        if s.is_name:
+            _check_name(value, f"{_table_name(cls)} {s.name}", where, problems)
+        if s.pattern and isinstance(value, str) and value and not s.pattern.match(value):
+            problems.add(where, f"{s.name} must match {s.hint}")
+    for name in owners:
+        values[name] = owner or ""
     return cls(**values)
 
 
@@ -121,9 +149,8 @@ def _check_name(value: object, label: str, where: str, problems: Problems) -> No
         problems.add(where, f"{label} '{value}' contains whitespace")
 
 
-def _value(tp, value, key: str, where: str, problems: Problems, f, owner_name: str | None):
-    tp = _unwrap_optional(tp)
-    item = _item_type(tp)
+def _value(s: _Slot, value, where: str, problems: Problems, owner_name: str | None):
+    key, tp, item = s.key, s.base, s.item
     if item is not None:
         if not isinstance(value, list):
             problems.add(where, f"key '{key}' must be a list")
@@ -134,10 +161,9 @@ def _value(tp, value, key: str, where: str, problems: Problems, f, owner_name: s
         if bad:
             problems.add(where, f"key '{key}' must list {item.__name__} values")
         return tuple(v for v in value if isinstance(v, item))
-    if typing.get_origin(tp) is typing.Literal:
-        allowed = typing.get_args(tp)
-        if value not in allowed:
-            problems.add(where, f"{key} '{value}' not one of {', '.join(allowed)}")
+    if s.literal is not None:
+        if value not in s.literal:
+            problems.add(where, f"{key} '{value}' not one of {', '.join(s.literal)}")
             return ""
         return value
     if not isinstance(value, tp) or (tp is not bool and isinstance(value, bool)):
@@ -174,8 +200,8 @@ def _object(cls) -> dict:
     out = {"type": "object", "additionalProperties": False,
            "properties": {_key(f): _schema_for(hints[f.name], f) for f in fields},
            "required": [_key(f) for f in fields if _required(f)]}
-    if cls.__doc__:
-        out = {"description": cls.__doc__.strip(), **out}
+    if cls.__doc__:  # getdoc dedents as Python 3.13+ does at compile time, so every version agrees
+        out = {"description": inspect.getdoc(cls), **out}
     return out
 
 

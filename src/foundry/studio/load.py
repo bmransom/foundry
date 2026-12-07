@@ -227,8 +227,8 @@ def overlay(system: DesignModel, feature: DesignModel) -> DesignModel:
         kind, _, name = t.id.partition(":")
         if kind == "component" and t.interactions:
             added[name] = added.get(name, ()) + t.interactions
-    components = tuple(dataclasses.replace(c, interactions=c.interactions + added.get(c.name, ()))
-                       for c in system.components)
+    components = tuple(dataclasses.replace(c, interactions=c.interactions + added[c.name]) if c.name in added else c
+                       for c in system.components)  # untouched components stay the same objects
     return dataclasses.replace(
         feature, components=components + feature.components, entities=system.entities + feature.entities,
         decisions=system.decisions + feature.decisions, system=system)

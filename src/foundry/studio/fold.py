@@ -60,6 +60,19 @@ def _edges(interactions) -> list[dict]:
     return _sorted([{"to": i.to_component, "label": i.label} for i in interactions])
 
 
+def _component(c) -> dict:
+    return {"name": c.name, "kind": c.kind, "context": c.context, "interactions": _edges(c.interactions)}
+
+
+def _entity(e) -> dict:
+    return {"name": e.name, "context": e.context, "fields": sorted(f.name for f in e.fields),
+            "relationships": _sorted([{"to": r.to_entity, "kind": r.kind, "label": r.label} for r in e.relationships])}
+
+
+def _decision(d) -> dict:
+    return {"id": d.id, "affects": sorted(d.affects)}
+
+
 def structure(m: DesignModel) -> dict:
     """What a fold's checksum covers: the elements and edges, never prose or table order.
     The feature form (a parsed model with a `base`) covers its own tables; the system form
@@ -67,12 +80,9 @@ def structure(m: DesignModel) -> dict:
     if m.system is not None:
         raise ValueError("structure takes a parsed model, not an overlaid one")
     out = {
-        "components": _sorted([{"name": c.name, "kind": c.kind, "context": c.context,
-                                "interactions": _edges(c.interactions)} for c in m.components]),
-        "entities": _sorted([{"name": e.name, "context": e.context, "fields": sorted(f.name for f in e.fields),
-                              "relationships": _sorted([{"to": r.to_entity, "kind": r.kind, "label": r.label}
-                                                        for r in e.relationships])} for e in m.entities]),
-        "decisions": _sorted([{"id": d.id, "affects": sorted(d.affects)} for d in m.decisions]),
+        "components": _sorted([_component(c) for c in m.components]),
+        "entities": _sorted([_entity(e) for e in m.entities]),
+        "decisions": _sorted([_decision(d) for d in m.decisions]),
     }
     if m.base:
         out["stories"] = sorted(s.id for s in m.stories)
@@ -84,6 +94,31 @@ def structure(m: DesignModel) -> dict:
 
 def checksum(value: dict) -> str:
     return "sha256:" + hashlib.sha256(canonical(value)).hexdigest()
+
+
+class _Memo:
+    """Each element's canonical text, kept while its object lives. Overlays and fold steps keep
+    the elements they do not change, so a derivation serializes each element once, not once per
+    fold (the parent check is otherwise quadratic in the number of folds)."""
+
+    def __init__(self) -> None:
+        self._seen: dict[int, tuple[object, str]] = {}
+
+    def text(self, obj, shape) -> str:
+        hit = self._seen.get(id(obj))
+        if hit is None or hit[0] is not obj:  # holding obj keeps its id from being reused
+            hit = self._seen[id(obj)] = (obj, canonical(shape(obj)).decode("utf-8"))
+        return hit[1]
+
+
+def _system_checksum(m: DesignModel, memo: _Memo) -> str:
+    """`checksum(structure(m))` for a system model, assembled from memoized element text:
+    canonical JSON sorts keys, and UTF-8 keeps code-point order, so sorting the texts sorts
+    the objects."""
+    part = lambda items, shape: "[" + ",".join(sorted(memo.text(x, shape) for x in items)) + "]"
+    text = (f'{{"components":{part(m.components, _component)},"decisions":{part(m.decisions, _decision)},'
+            f'"entities":{part(m.entities, _entity)}}}')
+    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 # ── the fold log ──────────────────────────────────────────────────────────────
@@ -196,12 +231,17 @@ def fold_step(overlaid: DesignModel) -> DesignModel:
     comps = {i.partition(":")[2] for i in removed if i.startswith("component:")}
     ents = {i.partition(":")[2] for i in removed if i.startswith("entity:")}
     gone = removed | {f"field:{e.name}.{f.name}" for e in overlaid.entities if e.name in ents for f in e.fields}
-    components = tuple(dataclasses.replace(c, interactions=tuple(i for i in c.interactions if i.to_component not in comps))
+
+    def keep(obj, attr: str, ok):  # the same object when nothing it holds is removed (_Memo relies on it)
+        held = getattr(obj, attr)
+        kept = tuple(x for x in held if ok(x))
+        return obj if len(kept) == len(held) else dataclasses.replace(obj, **{attr: kept})
+
+    components = tuple(keep(c, "interactions", lambda i: i.to_component not in comps)
                        for c in overlaid.components if c.name not in comps)
-    entities = tuple(dataclasses.replace(e, relationships=tuple(r for r in e.relationships if r.to_entity not in ents))
+    entities = tuple(keep(e, "relationships", lambda r: r.to_entity not in ents)
                      for e in overlaid.entities if e.name not in ents)
-    decisions = tuple(dataclasses.replace(d, affects=tuple(a for a in d.affects if a not in gone))
-                      for d in overlaid.decisions)
+    decisions = tuple(keep(d, "affects", lambda a: a not in gone) for d in overlaid.decisions)
     return dataclasses.replace(system, components=components, entities=entities, decisions=decisions)
 
 
@@ -210,11 +250,12 @@ def _label(f: Fold) -> str:
 
 
 def check_fold(entry: Fold, feature: DesignModel, system: DesignModel, snapshot: Path | str,
-               first: bool) -> list[str]:
-    """The fold's checksums against the parsed feature and the system before it: empty when
-    both match, else one message per mismatch, naming the fold (or the snapshot)."""
+               first: bool, system_checksum: str | None = None) -> list[str]:
+    """The fold's checksums against the parsed feature and the system before it (whose
+    checksum a caller may pass): empty when both match, else one message per mismatch,
+    naming the fold (or the snapshot)."""
     out = []
-    if checksum(structure(system)) != entry.parent:
+    if (system_checksum or checksum(structure(system))) != entry.parent:
         out.append(f"the snapshot {snapshot} changed since {_label(entry)}: its structure no longer matches the "
                    "fold's parent checksum; the snapshot is frozen once the log has a fold"
                    if first else
@@ -263,7 +304,7 @@ def system_model(snapshot: Path | str, specs_dir: Path | str, before: str | None
     if key in _CACHE:
         return _CACHE[key]
     system = _snapshot(snapshot)
-    home = os.path.abspath(snapshot)
+    home, memo = os.path.abspath(snapshot), _Memo()
     for n, (entry, path) in enumerate(zip(folds, paths)):
         if not path.is_file():
             raise ModelError(f"{_label(entry)}: {path} not found; a folded feature's spec directory is permanent")
@@ -275,7 +316,8 @@ def system_model(snapshot: Path | str, specs_dir: Path | str, before: str | None
             raise ModelError(f"{_label(entry)}: {path} has no base; a folded model keeps its base")
         if os.path.abspath(os.path.normpath(path.parent / feature.base)) != home:
             raise ModelError(f"{_label(entry)}: {path}'s base names another snapshot ('{feature.base}')")
-        problems = check_fold(entry, feature, system, snapshot, first=n == 0)
+        problems = check_fold(entry, feature, system, snapshot, first=n == 0,
+                              system_checksum=_system_checksum(system, memo))
         if problems:
             raise ModelError("; ".join(problems))
         system = fold_step(overlay(system, feature))

@@ -51,7 +51,8 @@ def _post(url, payload=None):
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read())
+        with e:
+            return e.code, json.loads(e.read())
 
 
 def _tree_ids(items):
@@ -182,7 +183,8 @@ def test_source_serves_only_the_model_and_its_base(tmp_path, studio):
             urllib.request.urlopen(base + "/api/source?path=" + bad, timeout=5)
             raise AssertionError(f"served {bad}")
         except urllib.error.HTTPError as e:
-            assert e.code == 404
+            with e:
+                assert e.code == 404
 
 
 def test_the_page_logs_selections_and_the_studio_logs_reloads(tmp_path, studio):
@@ -299,7 +301,8 @@ def test_a_bad_since_is_a_400(tmp_path, studio):
         urllib.request.urlopen(base + "/api/events?since=abc", timeout=10)
         status = 200
     except urllib.error.HTTPError as e:
-        status = e.code
+        with e:
+            status = e.code
     assert status == 400
 
 
@@ -325,7 +328,8 @@ def _raw(url, method="GET", body=None, headers=None):
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, dict(r.headers)
     except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers)
+        with e:
+            return e.code, dict(e.headers)
 
 
 def test_the_server_answers_only_localhost_json_and_cannot_be_framed(tmp_path, studio):
