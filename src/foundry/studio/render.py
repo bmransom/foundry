@@ -60,7 +60,7 @@ def _decision_rows(decisions: list) -> list[dict]:
     return [{"id": f"decision:{d.id}", "label": d.id, "status": d.status, "tooltip": d.title} for d in decisions]
 
 
-BADGES = {"A": "Added", "M": "Modified", "U": "Uses", "I": "Impact"}  # the decoration words (tree.decorations)
+BADGES = {"A": "Added", "M": "Modified", "D": "Removed", "U": "Uses", "I": "Impact"}  # the decoration words (tree.decorations)
 
 
 def _finish(card: dict, tier: str | None, change: str | None, extra_w: float, letter: str | None = None) -> dict:

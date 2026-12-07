@@ -25,7 +25,7 @@ NfrCategory = Literal["performance", "security", "reliability", "operability", "
 ComponentKind = Literal["service", "module", "store", "external"]
 RelationshipKind = Literal["has-one", "has-many", "references", "depends-on"]
 DecisionStatus = Literal["open", "accepted", "superseded"]
-TouchChange = Literal["modify", "use"]
+TouchChange = Literal["modify", "use", "remove"]
 
 
 class ModelError(ValueError):
@@ -134,7 +134,7 @@ class Decision:
 
 @dataclass(frozen=True)
 class Touch:
-    """An existing system element a feature modifies or relies on, named by element id."""
+    """An existing system element a feature modifies, relies on, or removes, named by element id."""
     id: str = toml(name=True, doc="an element id in the base system model, e.g. component:cli")
     change: TouchChange = toml()
     note: str | None = toml(None, doc="what changes, in a sentence")

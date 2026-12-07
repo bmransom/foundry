@@ -1,7 +1,7 @@
 """The side bar's trees and the change decorations (design.md §Interfaces `explorer_tree`):
 derived from the model on every read, so the Explorer, the Changes view, the canvas, and the
 Inspector agree. Shaped after VS Code's TreeView API (`TreeItem`); the decorations are the
-source-control letters A / M / U / I."""
+source-control letters A / M / U / D / I."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ class TreeItem:
     label: str
     kind: str  # story | requirement | component | entity | field | decision | group | context (a bounded-context folder)
     description: str | None = None  # secondary text
-    decoration: str | None = None  # A | M | U | I, feature models only
+    decoration: str | None = None  # A | M | U | D | I, feature models only
     checked: bool | None = None  # requirements: whether a Scenario checks it
     children: tuple[TreeItem, ...] = ()
 
@@ -36,7 +36,8 @@ def _all_tiers(m: DesignModel) -> dict[str, str]:
 
 
 def decorations(m: DesignModel) -> dict[str, str]:
-    """Element id -> A (added) | M (modified) | U (used) | I (impact); empty without a base."""
+    """Element id -> A (added) | M (modified) | U (used) | D (removed) | I (impact); empty
+    without a base. A removed element's fields and every edge to or from it are D too."""
     if m.system is None:
         return {}
     fs, tier, base = focus_set(m), _all_tiers(m), set(element_ids(m.system))
@@ -45,7 +46,8 @@ def decorations(m: DesignModel) -> dict[str, str]:
     for eid in ids:
         if _kind(eid) in ("component", "entity"):
             t, change = tier.get(eid), fs.get(eid)
-            letter = ("A" if change == "new" else "M") if t == "change" else "I" if t == "impact" else "U" if change == "use" else None
+            letter = ({"new": "A", "remove": "D"}.get(change, "M") if t == "change" else "I" if t == "impact"
+                      else "U" if change == "use" else None)
             if letter:
                 out[eid] = letter
     for eid in ids:
@@ -55,6 +57,18 @@ def decorations(m: DesignModel) -> dict[str, str]:
                 out[eid] = "A"
         elif kind not in ("component", "entity") and eid not in base:
             out[eid] = "A"
+    gone = {eid for eid, c in fs.items() if c == "remove"}
+    if gone:
+        for c in m.components:
+            for i in c.interactions:
+                if {f"component:{c.name}", f"component:{i.to_component}"} & gone:
+                    out[f"interaction:{c.name}->{i.to_component}"] = "D"
+        for e in m.entities:
+            if f"entity:{e.name}" in gone:
+                out.update({f"field:{e.name}.{f.name}": "D" for f in e.fields})
+            for r in e.relationships:
+                if {f"entity:{e.name}", f"entity:{r.to_entity}"} & gone:
+                    out[f"relationship:{e.name}.{r.label}"] = "D"
     return out
 
 
@@ -103,8 +117,8 @@ def explorer_tree(m: DesignModel, scope: str = "system", evidence: dict[str, str
 
 
 def changes_tree(m: DesignModel) -> list[TreeItem]:
-    """The Changes view: Added, Modified, Uses, Impact (with each dependency path); empty
-    without a base. A used element that a change impacts shows under both Uses and Impact."""
+    """The Changes view: Added, Modified, Removed, Uses, Impact (with each dependency path);
+    empty without a base. A used element that a change impacts shows under both Uses and Impact."""
     if m.system is None:
         return []
     deco, fs = decorations(m), focus_set(m)
@@ -117,6 +131,7 @@ def changes_tree(m: DesignModel) -> list[TreeItem]:
     groups = (
         ("added", "Added", lambda eid: deco.get(eid) == "A", lambda eid, ctx: ctx),
         ("modified", "Modified", lambda eid: deco.get(eid) == "M", lambda eid, ctx: note(eid)),
+        ("removed", "Removed", lambda eid: deco.get(eid) == "D", lambda eid, ctx: note(eid)),
         ("uses", "Uses", lambda eid: fs.get(eid) == "use", lambda eid, ctx: note(eid)),
         ("impact", "Impact", lambda eid: deco.get(eid) == "I", lambda eid, ctx: via(eid)),
     )

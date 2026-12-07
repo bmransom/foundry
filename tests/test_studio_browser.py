@@ -510,3 +510,25 @@ def test_the_activity_panel_shows_the_event_log(tmp_path, studio):
     expect(row).to_contain_text("engineer")
     expect(row).to_contain_text("component:core")
     assert s.errors == []
+
+
+def test_a_removed_element_is_struck_red_on_the_canvas_and_listed_removed(tmp_path, studio):
+    """AC-10.8"""
+    from studio_delta_fixtures import DELTA
+    write_delta(tmp_path, DELTA + '\n[[touch]]\nid = "component:other"\nchange = "remove"\nnote = "folded into core"\n')
+    s = studio(tmp_path, "demo")
+    card = s.card("component:other")
+    expect(card).to_have_class(re.compile(r"\btier-change\b.*\bremove\b"))
+    assert "line-through" in card.locator(".title").evaluate("e => getComputedStyle(e).textDecorationLine")
+    red = s.page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--removed').trim()")
+    assert red, "a --removed token"
+    stroke = card.locator(".card").evaluate("e => getComputedStyle(e).stroke")
+    probe = s.page.evaluate(f"() => {{ const d = document.createElement('div'); d.style.color = '{red}'; document.body.append(d);"
+                            " const c = getComputedStyle(d).color; d.remove(); return c; }")
+    assert stroke == probe, (stroke, probe)
+    expect(s.page.locator('#view-architecture g.edge[data-anchor="interaction:other->store"]')).to_have_class(re.compile(r"\bremoved\b"))
+    expect(card.locator(".badge text")).to_have_text("Removed")
+    expect(s.page.locator('#side-body .tr[data-anchor="component:other"] .deco')).to_have_text("D")
+    s.page.click('.activity [data-act="changes"]')
+    expect(s.page.locator("#side-body .tr", has_text="Removed")).to_be_visible()
+    assert s.errors == []

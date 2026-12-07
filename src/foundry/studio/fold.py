@@ -183,12 +183,23 @@ def fold_inputs(model_path: Path | str) -> tuple[Path | None, list[Path], Fold |
 
 def fold_step(overlaid: DesignModel) -> DesignModel:
     """One fold's step: the overlaid model's components, entities, and decisions become the
-    next system model; the feature's stories, requirements, and touches drop."""
+    next system model, less what the feature removes — each removed element with every edge
+    to or from it, and its id and its fields' ids in decisions' affects; the feature's stories,
+    requirements, and touches drop."""
     system = overlaid.system
     if system is None:
         raise ValueError("fold_step takes an overlaid model (a feature loaded against its system)")
-    return dataclasses.replace(system, components=overlaid.components, entities=overlaid.entities,
-                               decisions=overlaid.decisions)
+    removed = {t.id for t in overlaid.touches if t.change == "remove"}
+    comps = {i.partition(":")[2] for i in removed if i.startswith("component:")}
+    ents = {i.partition(":")[2] for i in removed if i.startswith("entity:")}
+    gone = removed | {f"field:{e.name}.{f.name}" for e in overlaid.entities if e.name in ents for f in e.fields}
+    components = tuple(dataclasses.replace(c, interactions=tuple(i for i in c.interactions if i.to_component not in comps))
+                       for c in overlaid.components if c.name not in comps)
+    entities = tuple(dataclasses.replace(e, relationships=tuple(r for r in e.relationships if r.to_entity not in ents))
+                     for e in overlaid.entities if e.name not in ents)
+    decisions = tuple(dataclasses.replace(d, affects=tuple(a for a in d.affects if a not in gone))
+                      for d in overlaid.decisions)
+    return dataclasses.replace(system, components=components, entities=entities, decisions=decisions)
 
 
 def _label(f: Fold) -> str:

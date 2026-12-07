@@ -1,9 +1,9 @@
 """A feature's focus (design.md Public surface: `focus_set`, `focus_tiers`; spec-studio US-6).
 
 A feature model with a `base` is a delta on the system model. Its **focus set** is every
-element it defines (`new`) plus every element it touches by id (`modify` / `use`). Over a
-view's graph that set splits the system into tiers: the **changes** (new or modified
-nodes), their **impact** (everything that depends on a change, directly or transitively —
+element it defines (`new`) plus every element it touches by id (`modify` / `use` /
+`remove`). Over a view's graph that set splits the system into tiers: the **changes** (new,
+modified, or removed nodes), their **impact** (everything that depends on a change, directly or transitively —
 re-check it; the walk stops at an element the feature declares it uses, since that element
 is unchanged), and their **context** (what a change depends on, one step out, plus what the
 feature declares it uses). Everything else is outside the feature.
@@ -19,7 +19,7 @@ from foundry.studio.model import DesignModel
 
 
 def focus_set(m: DesignModel) -> dict[str, str]:
-    """Element id -> `new` | `modify` | `use`; empty for a model without a base."""
+    """Element id -> `new` | `modify` | `use` | `remove`; empty for a model without a base."""
     if m.system is None:
         return {}
     base = set(element_ids(m.system))
@@ -47,7 +47,7 @@ def _walk(m: DesignModel, kind: str):
     fs = focus_set(m)
     g = to_graph(m, kind)
     nodes = {n.id for n in g.nodes}
-    changes = {node_of(e) for e, c in fs.items() if c in ("new", "modify") and node_of(e) in nodes}
+    changes = {node_of(e) for e, c in fs.items() if c in ("new", "modify", "remove") and node_of(e) in nodes}
     uses = {node_of(e) for e, c in fs.items() if c == "use" and node_of(e) in nodes}
     parent: dict[str, str] = {}
     queue = deque(sorted(changes))

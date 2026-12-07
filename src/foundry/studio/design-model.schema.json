@@ -321,7 +321,7 @@
     "touch": {
       "type": "array",
       "items": {
-        "description": "An existing system element a feature modifies or relies on, named by element id.",
+        "description": "An existing system element a feature modifies, relies on, or removes, named by element id.",
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -333,7 +333,8 @@
           "change": {
             "enum": [
               "modify",
-              "use"
+              "use",
+              "remove"
             ]
           },
           "note": {

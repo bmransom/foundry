@@ -16,7 +16,7 @@
   --card-line: #d8dde3; --line-strong: #aab2bc; --edge: #a1a9b4; --ink: #1f2328; --muted: #59636e;
   --faint: #8c959f; --rule: #e3e6ea; --hover: #eef0f3; --active: #e2e8f0; --group: #edf0f3;
   --accent: #0969da; --accent-soft: #ddeeff; --on-accent: #ffffff; --focus: #8250df;
-  --added: #1a7f37; --modified: #9a6700; --impact: #bc4c00; --uses: #6e7781; --error: #cf222e;
+  --added: #1a7f37; --modified: #9a6700; --impact: #bc4c00; --uses: #6e7781; --error: #cf222e; --removed: #cf222e;
   --live: #1a7f37; --shadow: rgba(31, 35, 40, .08);
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -29,7 +29,7 @@
     --card-line: #333941; --line-strong: #59616b; --edge: #5c646e; --ink: #e6e8eb; --muted: #9aa3ad;
     --faint: #6e7781; --rule: #2a2e35; --hover: #22262c; --active: #2b3139; --group: #1a1d22;
     --accent: #4493f8; --accent-soft: #1a2d4a; --on-accent: #0b1220; --focus: #b392f0;
-    --added: #3fb950; --modified: #d29922; --impact: #f0883e; --uses: #8b949e; --error: #f85149;
+    --added: #3fb950; --modified: #d29922; --impact: #f0883e; --uses: #8b949e; --error: #f85149; --removed: #f85149;
     --live: #3fb950; --shadow: rgba(0, 0, 0, .45);
     color-scheme: dark;
   }
@@ -39,7 +39,7 @@
   --card-line: #333941; --line-strong: #59616b; --edge: #5c646e; --ink: #e6e8eb; --muted: #9aa3ad;
   --faint: #6e7781; --rule: #2a2e35; --hover: #22262c; --active: #2b3139; --group: #1a1d22;
   --accent: #4493f8; --accent-soft: #1a2d4a; --on-accent: #0b1220; --focus: #b392f0;
-  --added: #3fb950; --modified: #d29922; --impact: #f0883e; --uses: #8b949e; --error: #f85149;
+  --added: #3fb950; --modified: #d29922; --impact: #f0883e; --uses: #8b949e; --error: #f85149; --removed: #f85149;
   --live: #3fb950; --shadow: rgba(0, 0, 0, .45);
   color-scheme: dark;
 }
@@ -101,8 +101,8 @@ body.no-side .sidebar, body.no-insp .inspector { border: 0; }
 .deco { font: 600 11px var(--mono); width: 12px; text-align: center; flex: none; }
 .tr .tc + .deco, .tr .tl + .deco, .tr .tm + .deco { margin-left: auto; }
 .tr .tc ~ .deco { margin-left: 4px; }
-.deco.A { color: var(--added); } .deco.M { color: var(--modified); } .deco.I { color: var(--impact); } .deco.U { color: var(--uses); }
-.tl.A { color: var(--added); } .tl.M { color: var(--modified); } .tl.I { color: var(--impact); }
+.deco.A { color: var(--added); } .deco.M { color: var(--modified); } .deco.I { color: var(--impact); } .deco.U { color: var(--uses); } .deco.D { color: var(--removed); }
+.tl.A { color: var(--added); } .tl.M { color: var(--modified); } .tl.I { color: var(--impact); } .tl.D { color: var(--removed); text-decoration: line-through; }
 .tr .ok { color: var(--added); } .tr .todo { color: var(--faint); }
 .changes .tm { margin-left: 6px; }
 .empty-note { padding: 8px 16px; color: var(--muted); margin: 0; }
@@ -213,9 +213,15 @@ body.no-panel .panel { border: 0; }
 .badge.modified rect { stroke: var(--modified); } .badge.modified text { fill: var(--modified); }
 .badge.impact rect { stroke: var(--impact); stroke-dasharray: 3 2; } .badge.impact text { fill: var(--impact); }
 .badge.uses rect { stroke: var(--line-strong); } .badge.uses text { fill: var(--uses); }
+.badge.removed rect { stroke: var(--removed); } .badge.removed text { fill: var(--removed); }
+/* A removed element: struck red until its feature folds and it leaves the system model. */
+.node.tier-change.remove .card { stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.node.tier-change.remove .title { fill: var(--removed); text-decoration: line-through; }
+.edge.removed .line { stroke: var(--removed); stroke-dasharray: 4 3; }
 .board.far .badge { display: none; }
 .board.far .node.tier-change.new .card { stroke: var(--added); stroke-width: 2.5; }
 .board.far .node.tier-change.modify .card { stroke: var(--modified); stroke-width: 2.5; }
+.board.far .node.tier-change.remove .card { stroke: var(--removed); stroke-width: 2.5; }
 .board.far .node.tier-impact .card { stroke: var(--impact); stroke-width: 2; stroke-dasharray: 6 4; }
 .pin { cursor: pointer; }
 .pin circle { fill: var(--accent); stroke: var(--canvas); stroke-width: 2; }
@@ -268,7 +274,7 @@ body.no-panel .panel { border: 0; }
 .insp .head .ico { color: var(--muted); }
 .insp .head h2 { font-size: 15px; font-weight: 600; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .insp .pill { margin-left: auto; padding: 0 7px; border-radius: 10px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; }
-.pill.A { color: var(--added); } .pill.M { color: var(--modified); } .pill.I { color: var(--impact); } .pill.U { color: var(--uses); }
+.pill.A { color: var(--added); } .pill.M { color: var(--modified); } .pill.I { color: var(--impact); } .pill.U { color: var(--uses); } .pill.D { color: var(--removed); }
 .insp .eid { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .insp .eid button { color: var(--faint); font-size: 11px; }
 .insp .eid button:hover { color: var(--ink); }
@@ -549,7 +555,7 @@ function iconKind(id) {
   if (k === "component" && n) return n.style;
   return k;
 }
-// The source-control decoration of an element for the open feature: A / M / U / I or null (tree.decorations).
+// The source-control decoration of an element for the open feature: A / M / U / D / I or null (tree.decorations).
 const decoOf = id => (ui.state && ui.state.decorations && ui.state.decorations[id]) || null;
 const decoEl = id => { const d = decoOf(id); return d ? el("span", { class: `deco ${d}`, title: DECO[d] }, d) : null; };
 
@@ -600,7 +606,8 @@ function buildBoard(kind) {
   b.edgeEls = lay.edges.map(e => {
     const quiet = e.from_row && e.from_row.endsWith("." + e.label);
     const faded = untiered(e.from) || untiered(e.to);
-    const g = sv("g", { class: `edge ${e.kind}${quiet ? " quiet" : ""}${faded ? " untiered" : ""}`, id: e.id, "data-anchor": e.id },
+    const removed = decoOf(e.id) === "D";  // an edge to or from a removed element
+    const g = sv("g", { class: `edge ${e.kind}${quiet ? " quiet" : ""}${faded ? " untiered" : ""}${removed ? " removed" : ""}`, id: e.id, "data-anchor": e.id },
       sv("title", {}, `${e.label}  (${e.id})`), sv("path", { class: "hit" }), sv("path", { class: "line" }),
       sv("rect", { class: "label-bg", rx: 4, height: 16 }), sv("text", { class: "elabel" }, e.label));
     b.layers.edges.append(g);
@@ -627,6 +634,7 @@ function markers() {
 }
 const MARKER = { interaction: "arrow", "has-one": "arrow", "has-many": "crow", references: "vee", "depends-on": "vee" };
 const BADGE_TIP = { Added: "This feature adds it", Modified: "This feature changes it", Uses: "This feature relies on it, unchanged",
+  Removed: "This feature removes it: it leaves the system model when the feature folds",
   Impact: "Depends on something this feature changes: re-check it" };
 
 function headerOf(n, G) { return n.style === "entity" ? G.entity_header : G.header; }

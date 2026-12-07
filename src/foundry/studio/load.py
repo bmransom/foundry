@@ -139,6 +139,7 @@ def _check_delta(m: DesignModel, own_decisions: set[str], problems: Problems) ->
     ids = [t.id for t in m.touches]
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
         problems.add(f"touch '{dup}'", f"touch '{dup}' appears twice; one touch per element (AC-6.11)")
+    _check_removes(m, base_ids, problems)
     for t in m.touches:
         if t.id.partition(":")[0] not in ("component", "entity", "field"):
             problems.add(f"touch '{t.id}'", f"touch '{t.id}' must name a component, an entity, or a field; "
@@ -156,6 +157,37 @@ def _check_delta(m: DesignModel, own_decisions: set[str], problems: Problems) ->
             for a in d.affects:
                 if not in_focus(m, a, fs):
                     problems.add(f"decision '{d.id}'", f"affects '{a}' is outside the feature's focus set")
+
+
+def _check_removes(m: DesignModel, base_ids: set[str], problems: Problems) -> None:
+    """A remove touch names a component or an entity and carries no interactions; nothing the
+    feature adds may lead to what it removes (§Folding, Removing)."""
+    removed = {t.id for t in m.touches if t.change == "remove"}
+    for t in m.touches:
+        kind, _, ref = t.id.partition(":")
+        if t.change == "remove":
+            if kind not in ("component", "entity"):
+                problems.add(f"touch '{t.id}'", f"touch '{t.id}' removes a {kind}; only a component or an entity "
+                                                "can be removed (AC-10.10)")
+            if t.interactions:
+                problems.add(f"touch '{t.id}'", "a remove touch carries no interactions (AC-10.10)")
+        elif kind == "field" and f"entity:{ref.split('.', 1)[0]}" in removed:
+            problems.add(f"touch '{t.id}'", f"touch '{t.id}' touches a field of entity '{ref.split('.', 1)[0]}', "
+                                            "which this feature removes (AC-10.12)")
+    if not removed:
+        return
+    added = [i for c in m.components if f"component:{c.name}" not in base_ids for i in c.interactions]
+    added += [i for t in m.touches if t.change != "remove" for i in t.interactions]
+    for i in added:
+        if f"component:{i.to_component}" in removed:
+            problems.add(f"interaction '{i.from_component}->{i.to_component}'",
+                         f"an edge to component '{i.to_component}', which this feature removes (AC-10.12)")
+    for e in m.entities:
+        if f"entity:{e.name}" not in base_ids:
+            for r in e.relationships:
+                if f"entity:{r.to_entity}" in removed:
+                    problems.add(f"relationship '{e.name}.{r.label}'",
+                                 f"an edge to entity '{r.to_entity}', which this feature removes (AC-10.12)")
 
 
 def _parse(path: Path) -> dict:

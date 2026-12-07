@@ -52,3 +52,38 @@ Feature: Fold a merged feature into the system model
     Given a Done roadmap card whose Spec names a feature delta
     When its feature is missing from the fold log
     Then foundry gate fails, naming the card
+
+  @AC-10.8
+  Scenario: A removed element is marked removed everywhere the feature shows it
+    Given a feature that touches a component with change remove
+    When the engineer opens the feature in the studio
+    Then the canvas draws the component struck red, with its edges red and dashed
+    And the Explorer marks it D, and the Changes view lists it under Removed
+    And whatever depends on it is impact
+
+  @AC-10.9
+  Scenario: Folding a remover drops the element from the system model
+    Given a feature that removes a component and an entity
+    When the feature folds
+    Then the system model has neither, nor any edge to or from them
+    And no decision's affects names them or the entity's fields
+    And a later feature that touches either is rejected
+
+  @AC-10.10
+  Scenario: A remove touch names a component or an entity and carries no edges
+    Given a remove touch on a field, or a remove touch with interactions
+    When the model loads
+    Then it is rejected, naming the touch
+
+  @AC-10.12
+  Scenario: A feature may not build on what it removes
+    Given a feature that removes a component or an entity
+    When it adds an edge to the removed element, or touches a field of the removed entity
+    Then the model is rejected, naming the edge or the touch
+
+  @AC-10.13
+  Scenario: The generated diagrams mark a removed element
+    Given a feature that removes a component and an entity
+    When the engineer regenerates the spec
+    Then the architecture diagram draws the component red and dashed, and its legend says so
+    And the class diagram labels the entity <<removed>>

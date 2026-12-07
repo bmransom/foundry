@@ -99,8 +99,8 @@ def _quote(label: str) -> str:
 
 
 def _scope(m: DesignModel, kind: str, elements: list, targets) -> tuple[list[str], dict[str, str]]:
-    """(names in the diagram, base name -> `modify` | `use`). A system model draws every
-    element; a feature draws its own, the base ones it touches, and the ones its own reach."""
+    """(names in the diagram, base name -> `modify` | `remove` | `use`). A system model draws
+    every element; a feature draws its own, the base ones it touches, and the ones its own reach."""
     names = [e.name for e in elements]
     if m.system is None:
         return names, {}
@@ -111,11 +111,14 @@ def _scope(m: DesignModel, kind: str, elements: list, targets) -> tuple[list[str
     if kind == "component":
         reached |= {i.to_component for t in m.touches for i in t.interactions}
     keep = [n for n in names if n in inside or n in reached]  # model order: sets iterate per-process
-    marks = {n: ("modify" if change[n] == "modify" else "use") for n in keep if change[n] != "new"}
+    marks = {n: (change[n] if change[n] in ("modify", "remove") else "use") for n in keep if change[n] != "new"}
     return keep, marks
 
 
 _SHAPES = {"service": ("(", ")"), "module": ("[", "]"), "store": ("[(", ")]"), "external": ("([", "])")}
+
+
+_CLASSES = {"modify": "modified", "remove": "removed", "use": "base"}
 
 
 def _architecture(m: DesignModel) -> str:
@@ -141,13 +144,17 @@ def _architecture(m: DesignModel) -> str:
         for i in c.interactions:
             if c.name in keep and i.to_component in keep:
                 lines.append(f"  {ids[c.name]} -->|{_quote(i.label)}| {ids[i.to_component]}")
+    removes = "remove" in marks.values()
     if marks:
         lines += ["  classDef modified stroke-width:3px", "  classDef base stroke-dasharray:4 3"]
-        lines += [f"  class {ids[n]} {'modified' if c == 'modify' else 'base'}" for n, c in marks.items()]
+        if removes:
+            lines.append("  classDef removed stroke:#cf222e,stroke-dasharray:4 3")
+        lines += [f"  class {ids[n]} {_CLASSES[c]}" for n, c in marks.items()]
     lines.append("```")
     if m.system is not None:
         lines.append(_wrap("Solid: this feature's components. Thick border: existing ones it modifies. "
-                           "Dashed: existing ones it uses or reaches."))
+                           "Dashed: existing ones it uses or reaches."
+                           + (" Red, dashed: existing ones it removes." if removes else "")))
     return "\n".join(lines) + "\n"
 
 
@@ -160,7 +167,8 @@ def _class_model(m: DesignModel) -> str:
     ids = _ids(names, "")
     lines = ["```mermaid", "classDiagram"]
     lines += [f"  class {ids[n]}" for n in names]
-    lines += [f"  <<{'modified' if c == 'modify' else 'existing'}>> {ids[n]}" for n, c in marks.items()]
+    lines += [f"  <<{ {'modify': 'modified', 'remove': 'removed'}.get(c, 'existing') }>> {ids[n]}"
+              for n, c in marks.items()]
     keep = set(names)
     for e in ents.values():
         for r in e.relationships:
