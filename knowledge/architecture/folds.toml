@@ -1,0 +1,9 @@
+# The fold log (spec-studio US-10): each feature folded into the system model, in order.
+# The system model is the snapshot beside this file plus every fold. Written by
+# `foundry studio <feature> --fold`; never edit an entry by hand.
+
+[[fold]]
+feature = "spec-studio"
+folded_on = 2026-12-07
+checksum = "sha256:4946662a7d47fbaf9205193363a77cea42cabfb370f34b997937371c49d5d0a0"
+parent = "sha256:15bb18e6c0061e8f0e0ed04372a50f8dfdd69540f070a30b691b8f010e52a3e1"

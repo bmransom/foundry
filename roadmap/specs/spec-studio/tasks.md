@@ -202,7 +202,9 @@ card.
 ## Wave 18 — review
 - **T6** A fresh-context `code-review`; apply its findings. *Gate: `CODE_REVIEW: PASS`.
   Recorded: a first round ran 2026-12-05 over Waves 0–15 (fixes in 697bebe and 95523a5);
-  this round covers the fold.*
+  the fold round ran 2026-12-06 over Waves 16–17: FAIL on one blocking finding (`--fold`
+  took a name that is not a directory name), fixed in 2f1c40d; the re-review passed, and
+  its advisories landed in eac0379.*
 
 ## Wave 19 — dog-food the fold
 - **T8** Fold spec-studio as its merging PR's last commit: `foundry studio spec-studio

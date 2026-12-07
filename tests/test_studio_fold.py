@@ -703,3 +703,16 @@ def test_a_fold_input_change_logs_a_model_reload(repo):
     path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
     s.state()
     assert len(reloads()) == n + 1
+
+
+# ── dog-food: spec-studio is folded (T8) ──────────────────────────────────────
+
+def test_spec_studio_is_folded_with_its_own_structure():
+    """T8: spec-studio folds as its merging PR's last commit; its fold holds its structure."""
+    root = Path(__file__).resolve().parents[1]
+    path = root / "roadmap/specs/spec-studio/design-model.toml"
+    entry = next((f for f in fold_log(root / "knowledge/architecture/design-model.toml") if f.feature == "spec-studio"),
+                 None)
+    assert entry is not None, "run: uv run foundry studio spec-studio --fold"
+    assert entry.checksum == checksum(structure(parse_model(path)))
+    load_model(path)  # checks its own fold against the system before it
