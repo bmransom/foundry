@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.10](https://github.com/bmransom/foundry/compare/v0.2.9...v0.2.10) (2026-12-07)
+
+
+### Features
+
+* **spec:** design structs before interfaces, persisted in the diagrams ([#98](https://github.com/bmransom/foundry/issues/98)) ([a11f3d6](https://github.com/bmransom/foundry/commit/a11f3d6071e6776bf858438fec32ee5b812395b9))
+* **spec:** keep the contract gate, make design questions advisory (seed v6) ([#100](https://github.com/bmransom/foundry/issues/100)) ([dce40ba](https://github.com/bmransom/foundry/commit/dce40ba0d5e6d10028db0e863e0a9064a389ba84))
+* **studio:** spec-studio — a design-review IDE over a feature's design model ([#102](https://github.com/bmransom/foundry/issues/102)) ([a251226](https://github.com/bmransom/foundry/commit/a2512262f7e0bd92ad5b90fa1509ea2f8a861830))
+
+
+### Bug Fixes
+
+* **bootstrap:** pin the release tag, not the bare version ([#101](https://github.com/bmransom/foundry/issues/101)) ([f11877d](https://github.com/bmransom/foundry/commit/f11877d2597b9b500d4bbc6e897150c713c8b99f))
+
 ## [0.2.9](https://github.com/bmransom/foundry/compare/v0.2.8...v0.2.9) (2026-07-04)
 
 
