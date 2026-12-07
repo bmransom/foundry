@@ -303,7 +303,7 @@ def test_refolding_after_a_rebase_onto_a_newer_fold_re_records_the_parent(repo):
     gamma_entry = fold(repo, "gamma")
     write_fold_log(snapshot(repo), [gamma_entry, alpha_entry])  # the rebase: alpha's entry lands after gamma's
     path = repo / "roadmap/specs/alpha/design-model.toml"
-    with pytest.raises(ModelError, match=r"fold 'alpha'"):
+    with pytest.raises(ModelError, match=r"fold 'alpha' \(2026-12-06\): the system model before it no longer matches"):
         load_model(path)
     again = fold(repo, "alpha")
     assert again.checksum == alpha_entry.checksum and again.parent != alpha_entry.parent
@@ -329,8 +329,16 @@ def test_the_fold_log_rejects_a_malformed_entry(repo, entry, match):
         fold_log(snapshot(repo))
 
 
+GOOD = "sha256:" + "0" * 64
+
+
 @pytest.mark.parametrize("text,match", [
     ("fold = [1]\n", "fold 1: not a table"),
+    ("fold = 1\n", "must be an array of tables"),
+    (f'[[fold]]\nfeature = "alpha"\nfolded_on = 2026-12-06T10:00:00\nchecksum = "{GOOD}"\nparent = "{GOOD}"\n',
+     "folded_on must be a TOML local date"),
+    (f'[[fold]]\nfeature = "alpha"\nfolded_on = 2026-12-06\nchecksum = "sha256:00"\nparent = "{GOOD}"\n',
+     "checksum must be sha256"),
     ('by = "me"\n', "unknown key 'by'"),
 ])
 def test_the_fold_log_rejects_a_malformed_file(repo, text, match):
