@@ -1,4 +1,4 @@
-> **Status:** In progress (2026-12-04) — tracked on the [board](../../ROADMAP.md).
+> **Status:** Done (2026-12-06) — built, `CODE_REVIEW: PASS`, folded into the system model; merged via #102; tracked on the [board](../../ROADMAP.md).
 
 # spec-studio — design
 
