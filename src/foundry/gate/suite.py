@@ -1,11 +1,11 @@
-"""Gate suite (design D5, AC-5.2): board + prose + knowledge checks, then the repo's
-`[gate].commands`. Collects one finding per failure; the last line is exactly
-`gate: PASS` or `gate: FAIL`.
+"""Gate suite (design D5, AC-5.2): board + prose + knowledge + generated-block + Done-card
+checks, then the repo's `[gate].commands`. Collects one finding per failure; the last line
+is exactly `gate: PASS` or `gate: FAIL`.
 
 `[gate].commands` entries are shell-safe argv (design D3's config, no shell string) —
 each is split with `shlex.split` and run as a subprocess with no shell, judged by exit
 status. A repo with no `.foundry/config.toml` (or an empty `[gate].commands`) runs the
-three ported checks only — that is a valid, passing configuration, not a gap.
+ported checks only — that is a valid, passing configuration, not a gap.
 """
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ from pathlib import Path
 
 from foundry.config import Config, ConfigError
 from foundry.env import consumer_env
-from foundry.gate import board, knowledge, prose
+from foundry.gate import board, folds, generated, knowledge, prose
 
-CHECKS = (board.check, prose.check, knowledge.check)
+CHECKS = (board.check, prose.check, knowledge.check, generated.check, folds.check)
 
 
 def run(repo_root: Path | str) -> tuple[bool, list[str]]:

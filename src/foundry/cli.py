@@ -56,6 +56,23 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("run_id")
 
     subparsers.add_parser("gate", help="run the gate suite (AC-5.2)")
+    studio = subparsers.add_parser(
+        "studio", help="serve the spec-studio design review for roadmap/specs/<feature>/"
+    )
+    studio.add_argument("feature", nargs="?", help="the spec directory name, e.g. spec-studio")
+    studio.add_argument("--schema", action="store_true", help="print the design-model JSON Schema and exit")
+    studio.add_argument("--check", action="store_true", help="print the feature's punch list; exit 1 while items remain")
+    studio.add_argument("--json", action="store_true", help="with --check: emit the punch list as JSON")
+    studio.add_argument("--generate", action="store_true",
+                        help="rewrite the spec's generated blocks from the model; print what changed and any vocabulary flags")
+    studio.add_argument("--fold", action="store_true",
+                        help="fold the merged feature into the system model (its merging PR's last commit); exit 2 on refusal")
+    studio.add_argument("--wait", action="store_true",
+                        help="listen: return when the engineer comments after --since, printing the events (exit 124 on --timeout)")
+    studio.add_argument("--since", type=int, default=None, help="with --wait: the event-log line to start after (default: now)")
+    studio.add_argument("--timeout", type=float, default=0, help="with --wait: seconds to wait (0 waits forever)")
+    studio.add_argument("--reply", nargs=2, metavar=("COMMENT", "TEXT"), help="answer a comment thread as the agent")
+    studio.add_argument("--port", type=int, default=8700, help="local port (default 8700)")
     subparsers.add_parser("doctor", help="verify the repo's foundry state (AC-6.1)")
 
     boot = subparsers.add_parser(
@@ -269,6 +286,35 @@ def _review(args) -> int:
     return 0 if result.verdict == "PASS" else 1
 
 
+def _studio_agent(args) -> int:
+    """The agent's side of the studio loop: listen (--wait) or answer (--reply)."""
+    import json
+
+    from foundry.studio.events import wait_for
+    from foundry.studio.review import CommentError, reply
+
+    feature_dir = Path.cwd() / "roadmap" / "specs" / args.feature
+    if not feature_dir.is_dir():
+        print(f"foundry studio: no feature at {feature_dir}")
+        return 2
+    if args.reply:
+        try:
+            reply(feature_dir, args.reply[0], "agent", args.reply[1])
+        except CommentError as e:
+            print(f"foundry studio: {e}")
+            return 1
+        return 0
+    if args.since is not None and args.since < 0:
+        print(f"foundry studio: --since must be a line offset (0 or more), not {args.since}")
+        return 2
+    events, nxt = wait_for(feature_dir, since=args.since, timeout=args.timeout)
+    for e in events:
+        print(json.dumps(e, ensure_ascii=False))
+    print(f"next {nxt}")
+    from foundry.studio.events import wakes
+    return 0 if any(wakes(e) for e in events) else 124
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -281,6 +327,35 @@ def main(argv: list[str] | None = None) -> int:
         return _runs(args)
     if args.command == "gate":
         return _gate(args)
+    if args.command == "studio":
+        if args.schema:
+            import json
+            from foundry.studio.schema import json_schema
+            print(json.dumps(json_schema(), indent=2))
+            return 0
+        if not args.feature:
+            print("foundry studio: name a feature (roadmap/specs/<feature>/design-model.toml)")
+            return 2
+        if args.generate:
+            from foundry.studio.generate import generate_report
+            return generate_report(Path.cwd(), args.feature)
+        if args.fold:
+            from foundry.studio.fold import fold
+            from foundry.studio.model import ModelError
+            try:
+                entry = fold(Path.cwd(), args.feature)
+            except ModelError as e:
+                print(f"foundry studio: {e}")
+                return 2
+            print(f"folded {entry.feature} on {entry.folded_on.isoformat()}: {entry.checksum}")
+            return 0
+        if args.check:
+            from foundry.studio.punch import check_report
+            return check_report(Path.cwd(), args.feature, as_json=args.json)
+        if args.wait or args.reply:
+            return _studio_agent(args)
+        from foundry.studio.server import serve as serve_studio
+        return serve_studio(Path.cwd(), args.feature, port=args.port)
     if args.command == "doctor":
         return _doctor(args)
     if args.command == "bootstrap":

@@ -1,0 +1,378 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "spec-studio design model",
+  "description": "A feature's design model: the single source its views and spec derive from.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "feature": {
+      "type": "string",
+      "description": "the spec directory name"
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "story": {
+      "type": "array",
+      "items": {
+        "description": "A user story; its acceptance criteria are the functional requirements naming it.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^US-\\d+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "the story's why, in a sentence or two; generated under its heading"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      }
+    },
+    "requirement": {
+      "type": "array",
+      "items": {
+        "description": "A functional requirement (EARS, under a story) or a non-functional one (with a category).",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "kind": {
+            "enum": [
+              "functional",
+              "non-functional"
+            ]
+          },
+          "statement": {
+            "type": "string",
+            "description": "EARS for a functional requirement: WHEN/WHILE/IF/WHERE/THE \u2026 SHALL \u2026"
+          },
+          "story": {
+            "type": "string",
+            "description": "functional only: the story id"
+          },
+          "category": {
+            "enum": [
+              "performance",
+              "security",
+              "reliability",
+              "operability",
+              "maintainability",
+              "cost",
+              "usability"
+            ],
+            "description": "non-functional only"
+          },
+          "title": {
+            "type": "string",
+            "description": "non-functional: its short name, set in bold when generated"
+          },
+          "touches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "statement"
+        ]
+      }
+    },
+    "component": {
+      "type": "array",
+      "items": {
+        "description": "An architecture node.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "kind": {
+            "enum": [
+              "service",
+              "module",
+              "store",
+              "external"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "interaction": {
+            "type": "array",
+            "items": {
+              "description": "A directed architecture edge from its parent component.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "the component this one calls or writes"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "label"
+              ]
+            }
+          },
+          "context": {
+            "type": "string",
+            "description": "bounded context; groups the node in its view"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "summary"
+        ]
+      }
+    },
+    "entity": {
+      "type": "array",
+      "items": {
+        "description": "A data-model node.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "description": "One entity field, shown as a row of its entity's design card.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^\\S+$"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "free text, e.g. list[Story]"
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "type"
+              ]
+            }
+          },
+          "relationship": {
+            "type": "array",
+            "items": {
+              "description": "A directed data-model edge from its parent entity.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "the entity this one owns or references"
+                },
+                "kind": {
+                  "enum": [
+                    "has-one",
+                    "has-many",
+                    "references",
+                    "depends-on"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "pattern": "^\\S+$",
+                  "description": "unique within the entity; a field name starts the edge at that row"
+                }
+              },
+              "required": [
+                "to",
+                "kind",
+                "label"
+              ]
+            }
+          },
+          "context": {
+            "type": "string",
+            "description": "bounded context; groups the node in its view"
+          }
+        },
+        "required": [
+          "name",
+          "summary"
+        ]
+      }
+    },
+    "decision": {
+      "type": "array",
+      "items": {
+        "description": "A design decision, shown on every design card it affects; an open one carries its question\nand options so the engineer can choose in the studio.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\S+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "accepted",
+              "superseded"
+            ]
+          },
+          "affects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "adr_ref": {
+            "type": "string",
+            "description": "path of an ADR"
+          },
+          "question": {
+            "type": "string",
+            "description": "what needs deciding, as a question"
+          },
+          "context": {
+            "type": "string",
+            "description": "why it needs deciding now"
+          },
+          "option": {
+            "type": "array",
+            "items": {
+              "description": "One way to settle a decision.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^\\S+$",
+                  "description": "a short slug, e.g. follow-up-card"
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "what choosing it means, in a sentence"
+                },
+                "tradeoffs": {
+                  "type": "string",
+                  "description": "what it costs or risks"
+                }
+              },
+              "required": [
+                "name",
+                "summary"
+              ]
+            }
+          },
+          "recommended": {
+            "type": "string",
+            "description": "the agent's recommended option (its name)"
+          },
+          "chosen": {
+            "type": "string",
+            "description": "the option the engineer chose (its name)"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ]
+      }
+    },
+    "base": {
+      "type": "string",
+      "description": "path of the system model this feature is a delta on, relative to this file"
+    },
+    "touch": {
+      "type": "array",
+      "items": {
+        "description": "An existing system element a feature modifies, relies on, or removes, named by element id.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\S+$",
+            "description": "an element id in the base system model, e.g. component:cli"
+          },
+          "change": {
+            "enum": [
+              "modify",
+              "use",
+              "remove"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "what changes, in a sentence"
+          },
+          "interaction": {
+            "type": "array",
+            "items": {
+              "description": "A directed architecture edge from its parent component.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "description": "the component this one calls or writes"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "label"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "change"
+        ]
+      }
+    }
+  },
+  "required": [
+    "feature",
+    "title",
+    "summary"
+  ]
+}

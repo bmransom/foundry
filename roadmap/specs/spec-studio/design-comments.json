@@ -1,0 +1,224 @@
+{
+  "comments": [
+    {
+      "id": "c1",
+      "target": "component:gate-suite",
+      "body": "What is the gate-suite?",
+      "status": "resolved",
+      "created_at": "2026-12-05T05:48:01Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "foundry's quick check (`foundry gate`, src/foundry/gate/). Every push runs it, via the pre-push hook and CI. It checks the board table in roadmap/ROADMAP.md, lints prose, and checks the knowledge base, then runs the repo's gate commands: scripts/check-fast.sh, the shell tests plus pytest. Its last line is `gate: PASS` or `gate: FAIL`. It's marked Impact here because this feature changes the knowledge base, which the gate checks. I've expanded its summary in the system model.",
+          "created_at": "2026-12-05T05:49:44Z"
+        },
+        {
+          "author": "engineer",
+          "body": "Why is it checking the knowledge base if it is a gate?",
+          "created_at": "2026-12-05T19:03:45Z"
+        },
+        {
+          "author": "agent",
+          "body": "Because foundry counts the knowledge base as part of the product, not as side docs. A card isn't Done while a concept or the index is stale (that's the knowledge stage). The knowledge check (src/foundry/gate/knowledge.py) checks four things: frontmatter is valid, type and lifecycle values are allowed, every skill reference resolves, and knowledge/index.md is up to date. So a change that renames a skill or forgets to regenerate the index fails the push, instead of silently drifting. It's local and fast, so it runs on every push. If 'gate' reads as code-only to you, the name may be what's misleading: is the question what it checks, or whether docs belong in the same gate as tests?",
+          "created_at": "2026-12-05T19:05:44Z"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "target": "component:materializer",
+      "body": "What is the materializer?",
+      "status": "resolved",
+      "created_at": "2026-12-05T05:48:17Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "It writes foundry's setup into another repo (src/foundry/materializer/). `foundry bootstrap` runs an interview, then copies and fills the templates. `foundry update` re-syncs a bootstrapped repo, running numbered migrations (migrations/m002–m006) when a convention changes. This feature doesn't touch it; it's context, called by the cli. I've expanded its summary in the system model.",
+          "created_at": "2026-12-05T05:49:44Z"
+        },
+        {
+          "author": "engineer",
+          "body": "Can we name this better?",
+          "created_at": "2026-12-05T19:04:13Z"
+        },
+        {
+          "author": "agent",
+          "body": "Yes. Two options: (1) Within this card: split the system model's 'materializer' into 'bootstrap' and 'update', named after the commands you run, the way run-command and eval-command already are. They map one-to-one to materializer/bootstrap.py and update.py. The code keeps its package name. (2) A separate card: rename the code too. 'materializer' is a recorded glossary term in 12 files, so that's a glossary change (the old name becomes debt) plus a module rename. 'installer' is my pick for the new name: bootstrap installs the setup, update upgrades it. Should I do (1) now, (2) as a card, or both?",
+          "created_at": "2026-12-05T19:05:44Z"
+        },
+        {
+          "author": "engineer",
+          "body": "1 and 2 both.",
+          "created_at": "2026-12-05T19:19:11Z"
+        },
+        {
+          "author": "agent",
+          "body": "Done, both. (1) The system model now shows 'bootstrap' and 'update' in the Setup group, named after the commands, each pointing to its file. That's why this thread is flagged orphaned: component:materializer no longer exists. (2) A new Backlog card, 'installer-rename', will rename the code and the glossary term to installer. Resolve this when you're happy.",
+          "created_at": "2026-12-05T19:21:45Z"
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "target": "component:punch-list",
+      "body": "What does punch list mean?",
+      "status": "resolved",
+      "created_at": "2026-12-05T05:48:36Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "A builder's term: the list of what must be finished before handover. Here it's what's left before an agent can build this feature: open decisions, open comments, and acceptance criteria that no Scenario checks yet (a Scenario checks one by carrying its id as a tag, e.g. @AC-7.2). It's derived, never written by hand, and shows in the Problems panel (F8 steps through it) and in `foundry studio spec-studio --check`. I've put that in its summary.",
+          "created_at": "2026-12-05T05:49:44Z"
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "target": "decision:headless-agent",
+      "body": "This should be separate from the event-log store right? It would use the event-log store",
+      "status": "resolved",
+      "created_at": "2026-12-05T19:32:27Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "Yes, you're right. I'd attached the decision to the event-log store, which made them look like one thing. Fixed in the model: 'headless-agent' is now its own component (a service, marked as a not-built follow-up). It listens to event-log (--wait), asks the harness for an answer, and writes its reply to design-comments.json (--reply). The decision now sits on that component. It uses the store; it isn't part of it.",
+          "created_at": "2026-12-05T19:32:48Z"
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "target": "decision:generate-direction",
+      "body": "How does it decide?",
+      "status": "resolved",
+      "created_at": "2026-12-05T19:33:09Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "You decide; I record it. Tell me here and I'll set this decision to accepted with your choice. The tool never edits the model itself. The two options:\n(A) One-shot: 'foundry studio --generate' writes requirements.md, design.md and tasks.md once. From then on you edit the markdown and the model stops being the source, so the two drift apart.\n(B) Regenerate in place: the model stays the source and the markdown is rebuilt whenever the model changes. Sections marked as generated (from the model) are rewritten; hand-written sections between them (rationale, prose) are kept. The gate fails if a generated section no longer matches the model.\nMy recommendation is (B). It keeps everything derived from one source (NFR-2), and the hand-written sections mean the model doesn't have to carry everything, which mostly settles 'spec-feasibility' too. Which do you want?",
+          "created_at": "2026-12-05T19:33:36Z"
+        },
+        {
+          "author": "engineer",
+          "body": "B",
+          "created_at": "2026-12-05T19:40:17Z"
+        },
+        {
+          "author": "agent",
+          "body": "Recorded: generate-direction is now accepted as (B). In Wave 3, 'generate_specs' rewrites only the sections it marks as generated and keeps your hand-written sections between them. 'foundry studio --check' and the gate will fail when a generated section no longer matches the model. This mostly settles 'spec-feasibility' too: the model generates what it can, and people write the rest by hand in the kept sections. If that's how you'd settle it, say so on that decision and I'll record it.",
+          "created_at": "2026-12-05T19:40:34Z"
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "target": "decision:spec-feasibility",
+      "body": "How do you decide whether a spec is gate-passing? What does that mean?",
+      "status": "resolved",
+      "created_at": "2026-12-05T19:33:54Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "It means passing the spec stage's gate in the foundry lifecycle. A reviewer, normally an agent with no prior context, reads requirements.md, design.md and tasks.md against the spec rubric ('foundry rubric spec') and ends with exactly one line: 'SPEC_REVIEW: CLEAN' or 'SPEC_REVIEW: FINDINGS'. A finding blocks when it breaks the contract: a missing Public surface or Invariants section, a criterion that isn't EARS, a name that isn't in the glossary or has no provenance, a broken path:line reference, or a contradiction. 'foundry run' won't move from spec to plan until the review is CLEAN, and the deterministic 'foundry gate' (prose lint and so on) has to pass as well.\nSo the question is: if we generate the three files from design-model.toml alone, would that review come back CLEAN? Today it wouldn't. The model has no invariants, interfaces, metrics or tasks, so the generated design.md would miss required sections. We either add those tables to the model, or keep hand-written sections, which is option (B) on c5. I've reworded this decision's title so it says that.",
+          "created_at": "2026-12-05T19:34:10Z"
+        }
+      ]
+    },
+    {
+      "id": "c7",
+      "target": "field:StudioEvent.ts",
+      "body": "What is ts? We should have a mechanism for flagging obscure variable names like this?",
+      "status": "resolved",
+      "created_at": "2026-12-05T19:35:14Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "'ts' is the time the event happened (ISO-8601, UTC). I copied it from foundry's run ledger (RunEvent.ts in src/foundry/ledger.py) so the two logs share a shape. That's the reason, not a justification: it's an abbreviation and you had to ask.\nYes, it should be flagged automatically. My proposal is a name check on the model:\n- Split every name (components, entities, fields, relationship labels) into words, then flag a word that's a known abbreviation (ts→timestamp, cfg→config, ctx→context, msg→message, idx→index, mgr→manager, …) or is three letters or fewer with no vowel.\n- Don't flag a word the glossary defines, or one on a short allowlist (id, url, api, cli, ui, io, ok).\n- Flags appear as a fourth punch-list group, 'Names', with the suggested rename. They keep the feature from Ready until you rename the word or add it to the glossary with its source, which is foundry's existing naming rule.\n- It covers only this feature's own names. System names like RunEvent.ts still show in the System view; renaming those is a separate card.\nFor this field I'd rename StudioEvent.ts to 'time'. Shall I build the check (a new criterion under US-7) and do that rename?",
+          "created_at": "2026-12-05T19:35:42Z"
+        },
+        {
+          "author": "engineer",
+          "body": "time is still vague. What does the time represent?",
+          "created_at": "2026-12-05T19:41:59Z"
+        },
+        {
+          "author": "agent",
+          "body": "It's the moment the action happened: when you posted, replied, resolved or reopened, when the model reloaded, or when your selection settled. The server writes the event in the same request that does the action, so 'happened' and 'written down' are the same instant (UTC, to the second).\nThe name I'd use is 'occurred_at': it says when, and what. It's the domain-event convention from DDD (Vaughn Vernon's 'occurredOn'). CloudEvents, the CNCF event standard, calls the same field 'time' but has to define it as 'when the occurrence happened', which is your point exactly.\nShall I rename StudioEvent.ts to occurred_at (model, events.py, the Activity panel, tests) and build the name check that would have caught 'ts'?",
+          "created_at": "2026-12-05T19:42:15Z"
+        },
+        {
+          "author": "engineer",
+          "body": "yes",
+          "created_at": "2026-12-05T19:42:32Z"
+        },
+        {
+          "author": "agent",
+          "body": "Done. (1) The field is now 'occurred_at' in the model, events.py and the Activity panel. Log lines written before the rename still read. (2) The name check is built (AC-7.7). It splits every name this feature defines into words and flags known abbreviations (ts, cfg, ctx, mgr, fmt, …) and short words with no vowel, unless the glossary defines them. Each flag shows in Problems under a new 'Names' group, with the suggested spelling and the name's path:line. Its first catch was a decision called 'fmt' in my own test fixture, now 'report-format'. This model has no flags now that ts is gone.",
+          "created_at": "2026-12-05T19:46:02Z"
+        }
+      ]
+    },
+    {
+      "id": "c8",
+      "target": "entity:Graph",
+      "body": "Is the graph really just for rendering, or is it for managing state on the backend as well for agent analysis?",
+      "status": "resolved",
+      "created_at": "2026-12-05T19:35:56Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "More than rendering. Rendering is only one of four places it's used:\n(1) validation: load.py rejects ownership cycles through it;\n(2) focus: focus.py computes the change, impact and context tiers and each impact path;\n(3) the punch list: punch.py orders unchecked criteria by build order;\n(4) the layout reads its edges.\nWave 3 will use it to order tasks.md into waves.\nIt isn't stored state. The stored state is the model (design-model.toml), the comments, and the event log. The graph is rebuilt from the model on every load, so it can't drift from it. I've moved Graph, Node and Edge out of 'Rendering' into a new 'Analysis' group and added that boundary to design.md.\nFor agents, one idea: put that analysis on the CLI as JSON queries, e.g. 'foundry studio <feature> --query impact component:cli', '--query refs <id>', '--query order', '--query cycles'. An agent could then reason about the design without the UI or Python. Want that?",
+          "created_at": "2026-12-05T19:36:21Z"
+        },
+        {
+          "author": "engineer",
+          "body": "Are there existing tools that manage this type of graph already? Do IDEs do this?",
+          "created_at": "2026-12-05T19:38:25Z"
+        },
+        {
+          "author": "agent",
+          "body": "Yes. Several kinds of tool keep a graph like this, each over something different:\n- IDEs graph the code that exists. Language servers answer 'find references' and 'call hierarchy' per symbol (VS Code), and JetBrains IDEs add dependency matrices and diagrams. Sourcegraph (SCIP), GitHub code navigation (stack graphs), CodeQL and Glean store code as a queryable graph.\n- Build tools graph packages, and they already do our impact tier: 'bazel query rdeps(...)' lists reverse dependencies, and 'nx affected' lists projects touched by a change.\n- Architecture-as-code tools graph the system. Structurizr keeps one C4 model and derives the views from it, the same split as our model and canvas. Backstage's software catalog stores components and APIs with relations like dependsOn, providesApi and partOf. ArchUnit and import-linter enforce layering rules, like our ownership-cycle rule.\nAs far as I know, none of them does what this graph is for: a design for a feature that isn't built yet, linked to its spec by element id, with impact computed before any code exists. IDE graphs need the code to exist, and catalogs describe what's deployed.\nWhat I'd take from them, without adding a dependency:\n(1) Backstage's relation names (dependsOn / dependencyOf, partOf), to sharpen our interaction labels.\n(2) An export to Structurizr DSL or a Backstage catalog, so existing tools can show our model.\n(3) For the conformance card later, read the code graph (imports, or a language server's references) to compare what's planned with what's built.\nI wouldn't adopt a graph database. The graph is small, rebuilt on every load, and Python's built-in graphlib covers it.",
+          "created_at": "2026-12-05T19:38:49Z"
+        }
+      ]
+    },
+    {
+      "id": "c9",
+      "target": "decision:headless-agent",
+      "body": "I see an open decision here. How do I see what decision needs to be made and how do I address it? Same for other open decisions.",
+      "status": "resolved",
+      "created_at": "2026-12-05T19:45:00Z",
+      "author": "engineer",
+      "thread": [
+        {
+          "author": "agent",
+          "body": "You can't today, and that's a gap. A decision in the model holds only a title (written as a question while it's open), a status, and what it affects. Its context, options and recommendation only exist in my chat replies. You decide by answering in a comment and I record it. Here are the two open decisions in full so you can decide now:\n• headless-agent: should comments be answered when no agent session is open? (A) Build 'foundry studio <feature> --agent' in this card: it loops on --wait, sends each new comment to a harness through the adapters 'foundry run' already uses, and posts the reply. That costs a harness run per comment, and we'd have to decide whether an unattended agent may edit the model or only reply. (B) Make it a follow-up card. A session like this one listens today. I recommend (B): this card stays about the review tool, and unattended answering deserves its own spec (cost limits, edit rights).\n• spec-feasibility: can a spec generated from the model alone pass the spec review? Since you chose regenerate-in-place: (A) the model generates requirements and the structure, and people write invariants, interfaces, metrics and tasks by hand in kept sections; (B) add tables for those to the model so the whole spec generates. I recommend (A) now, moving toward (B) wherever the hand-written sections start repeating the model.\nThe fix: give each decision a question, context, options (each with its trade-off) and a recommendation. The Inspector would show them with a 'Choose' button per option. Choosing posts your choice as a reply, I record it in the model, and the decision becomes accepted. Want me to spec and build that?",
+          "created_at": "2026-12-05T19:46:18Z"
+        },
+        {
+          "author": "engineer",
+          "body": "Yes, let's build it into the tool as a prototype to demonstrate so we can align on the feature requirements.",
+          "created_at": "2026-12-05T19:51:24Z"
+        },
+        {
+          "author": "agent",
+          "body": "Built, as a prototype you can use now (reload the page). I read your 'yes' as building the Choose flow I proposed. If you meant building the unattended agent in this card, that's now the 'build-in-card' option on this decision, so choose it.\nWhat changed: select an open decision and the Inspector shows its question, context, and each option with its trade-offs. The option I recommend is marked and has the primary button. Choose posts 'Chose <option>' in the decision's thread and logs a decision.chosen event, which wakes me. I then record the choice in the model (chosen + accepted), so the tool itself still never edits the model. Problems lists each open decision by its question now, not its title.\nBoth open decisions are filled in: headless-agent (build-in-card or follow-up-card; I recommend follow-up-card) and spec-feasibility (hand-written-sections or grow-the-model; I recommend hand-written-sections).\nCriteria AC-7.8 and AC-7.9 cover it. Tell me what's missing or wrong. That's what the prototype is for.",
+          "created_at": "2026-12-05T19:57:17Z"
+        },
+        {
+          "author": "agent",
+          "body": "Recorded from your approval in the session: headless-agent is accepted as follow-up-card, which is now the 'studio-agent' Backlog card on the board, and spec-feasibility is accepted as hand-written-sections. No design decision is open now.",
+          "created_at": "2026-12-06T01:45:51Z"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1431 @@
+#:schema ../../../src/foundry/studio/design-model.schema.json
+# The spec-studio design model — the single source its views and spec derive from.
+# Authored by the engineer and the agent; `foundry studio` only reads it.
+
+base = "../../../knowledge/architecture/design-model.toml"
+feature = "spec-studio"
+title = "spec-studio"
+summary = """
+A local design-review tool: it renders a feature's design model as two views (architecture;
+data model with field names), collects comments anchored to any element, and generates the
+model-owned blocks of the foundry spec an agent builds from."""
+
+# ── Stories + requirements ────────────────────────────────────────────────────
+
+[[story]]
+id = "US-1"
+title = "See the design as two diagrams"
+summary = "A reviewer understands a design from its shape: how the parts talk and what the data holds. Two views drawn from one model show both."
+
+[[story]]
+id = "US-2"
+title = "Select and comment on any part"
+summary = "Feedback is only actionable when it points at something, so every comment anchors to one element and the agent knows exactly what to change."
+
+[[story]]
+id = "US-3"
+title = "A side bar for the model and its comments"
+summary = "The engineer wants the whole model and every thread one click away, and the canvas to themselves when they need it."
+
+[[story]]
+id = "US-4"
+title = "Align, then generate the spec"
+summary = "Once the design is agreed, the spec should say the same thing, without anyone retyping it."
+
+[[story]]
+id = "US-5"
+title = "Review both requirement kinds"
+summary = "Performance, reliability, and the other qualities shape a design as much as features do, so they get the same review."
+
+[[story]]
+id = "US-6"
+title = "Focus on a feature"
+summary = "A feature's model is a delta on the repo's system model (its snapshot `knowledge/architecture/design-model.toml` plus the fold log), linked by element id, so the studio can show just what the feature touches."
+
+[[story]]
+id = "US-7"
+title = "Know what's left"
+summary = "While building, the engineer needs everything still open in one place — decisions, comments, names to spell out, out-of-date generated blocks, criteria nothing checks yet — and a fast way to step through it, in the studio and in the terminal. The **punch list** is that place: derived from the model, the comments, and the Scenarios, never maintained by hand."
+
+[[story]]
+id = "US-8"
+title = "Work in a design IDE"
+summary = "The studio behaves like the IDE the engineer already uses: a workbench, keyboard-first, with the model's source one keystroke from any element."
+
+[[story]]
+id = "US-9"
+title = "Stay in the loop with the agent"
+summary = "A comment is only useful if someone answers it. Every review action lands in an event log the agent listens to, and the engineer can see whether anyone is listening."
+
+[[story]]
+id = "US-10"
+title = "Fold a merged feature into the system model"
+summary = "When a feature merges, the system should learn what it added or removed without anyone copying elements by hand, and the feature's own model should keep saying what it changed."
+
+[[requirement]]
+id = "AC-1.1"
+kind = "functional"
+story = "US-1"
+statement = "THE tool SHALL render an architecture view of the components, interactions, and decisions, derived from the design model."
+
+[[requirement]]
+id = "AC-1.2"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the design model changes, THE tool SHALL redraw both views from it."
+
+[[requirement]]
+id = "AC-1.3"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer drags a design card, THE tool SHALL move it with its edges."
+
+[[requirement]]
+id = "AC-1.4"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer double-clicks a design card, THE tool SHALL zoom to fit it with its neighbors."
+
+[[requirement]]
+id = "AC-1.5"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer reopens the studio, THE tool SHALL show each dragged design card where the engineer left it."
+
+[[requirement]]
+id = "AC-1.6"
+kind = "functional"
+story = "US-1"
+statement = "THE tool SHALL render a data-model view of the entities with their field names, derived from the design model."
+
+[[requirement]]
+id = "AC-1.7"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer double-clicks a bounded-context group, THE tool SHALL zoom to fit the group."
+
+[[requirement]]
+id = "AC-1.8"
+kind = "functional"
+story = "US-1"
+statement = "WHEN the engineer resets the layout, THE tool SHALL return every design card to its laid-out place."
+
+[[requirement]]
+id = "AC-1.9"
+kind = "functional"
+story = "US-1"
+statement = "IF the design model does not load, THEN THE tool SHALL show the error, naming the file and the element, instead of a view."
+
+[[requirement]]
+id = "AC-1.10"
+kind = "functional"
+story = "US-1"
+statement = "IF Graphviz dot is missing or older than 2.42, THEN THE tool SHALL name the command that installs it."
+
+[[requirement]]
+id = "AC-2.1"
+kind = "functional"
+story = "US-2"
+statement = "WHEN the engineer selects a diagram element or a requirement, THE tool SHALL show a comment composer anchored to that element."
+
+[[requirement]]
+id = "AC-2.2"
+kind = "functional"
+story = "US-2"
+statement = "WHEN a comment is submitted, THE tool SHALL persist it in the feature's `design-comments.json`."
+
+[[requirement]]
+id = "AC-2.3"
+kind = "functional"
+story = "US-2"
+statement = "WHEN the engineer resolves or reopens a comment, THE tool SHALL persist the new status."
+
+[[requirement]]
+id = "AC-2.4"
+kind = "functional"
+story = "US-2"
+statement = "IF a comment names an element the model does not have, THEN THE tool SHALL reject it and store nothing."
+
+[[requirement]]
+id = "AC-2.5"
+kind = "functional"
+story = "US-2"
+statement = "WHILE a comment's element is no longer in the model, THE tool SHALL list the comment flagged orphaned."
+
+[[requirement]]
+id = "AC-3.1"
+kind = "functional"
+story = "US-3"
+statement = "THE tool SHALL list every comment with its status in the side bar's Comments view."
+
+[[requirement]]
+id = "AC-3.2"
+kind = "functional"
+story = "US-3"
+statement = "THE tool SHALL show an Explorer in the side bar listing the stories with their requirements, the components, the entities with their fields, and the decisions."
+
+[[requirement]]
+id = "AC-3.3"
+kind = "functional"
+story = "US-3"
+statement = "WHEN the engineer presses Cmd+B, THE tool SHALL hide the side bar."
+
+[[requirement]]
+id = "AC-4.1"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer generates the spec, THE tool SHALL write the blocks the model owns into `requirements.md` and `design.md`."
+
+[[requirement]]
+id = "AC-4.2"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer generates the spec, THE tool SHALL report each phrase the repo's prose linter bans in the text it generated."
+
+[[requirement]]
+id = "AC-4.3"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer regenerates the spec, THE tool SHALL rewrite only the blocks it marks as generated and keep every hand-written line."
+touches = ["component:spec-generator", "component:roadmap"]
+
+[[requirement]]
+id = "AC-4.4"
+kind = "functional"
+story = "US-4"
+statement = "WHILE a generated block differs from the model, THE tool SHALL list it on the punch list."
+touches = ["component:spec-generator", "component:punch-list"]
+
+[[requirement]]
+id = "AC-4.5"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer generates the spec and a spec file is missing, THE tool SHALL create it, `tasks.md` included, from a skeleton: the status header, the spec format's required headings, and the generated blocks."
+touches = ["component:spec-generator", "component:roadmap"]
+
+[[requirement]]
+id = "AC-4.6"
+kind = "functional"
+story = "US-4"
+statement = "WHILE a generated block differs from the model, THE gate SHALL fail, naming the block."
+touches = ["component:spec-generator", "component:gate-suite"]
+
+[[requirement]]
+id = "AC-4.7"
+kind = "functional"
+story = "US-4"
+statement = "WHEN the engineer runs foundry studio with --schema, THE tool SHALL print the JSON Schema of design-model.toml."
+
+[[requirement]]
+id = "AC-5.1"
+kind = "functional"
+story = "US-5"
+statement = "THE tool SHALL show the functional and the non-functional requirements."
+
+[[requirement]]
+id = "AC-5.2"
+kind = "functional"
+story = "US-5"
+statement = "WHEN the engineer comments on a non-functional requirement, THE tool SHALL accept the comment as it does for a functional one."
+
+[[requirement]]
+id = "AC-6.1"
+kind = "functional"
+story = "US-6"
+statement = "IF a feature model touches an element id the system model does not have, THEN THE tool SHALL reject the model, naming the id."
+
+[[requirement]]
+id = "AC-6.2"
+kind = "functional"
+story = "US-6"
+statement = "IF a feature model defines an element the system model already has, THEN THE tool SHALL reject the redefinition and point to a touch instead."
+
+[[requirement]]
+id = "AC-6.3"
+kind = "functional"
+story = "US-6"
+statement = "WHERE the model is a feature delta, THE tool SHALL show a Focus scope of the feature's changes, the elements that depend on them, the elements they depend on directly, and the elements the feature declares it uses, and hide the rest."
+
+[[requirement]]
+id = "AC-6.4"
+kind = "functional"
+story = "US-6"
+statement = "WHEN the engineer switches to the System scope, THE tool SHALL show the whole system model with the feature's elements marked by change."
+
+[[requirement]]
+id = "AC-6.5"
+kind = "functional"
+story = "US-6"
+statement = "IF a requirement lists an element id outside the feature's focus set, THEN THE tool SHALL reject the model, naming the id."
+
+[[requirement]]
+id = "AC-6.6"
+kind = "functional"
+story = "US-6"
+statement = "WHILE a decision affects several elements, THE tool SHALL show it on every affected design card."
+
+[[requirement]]
+id = "AC-6.7"
+kind = "functional"
+story = "US-6"
+statement = "IF a decision names an affected element id that does not resolve, THEN THE tool SHALL reject the model, naming the id."
+
+[[requirement]]
+id = "AC-6.8"
+kind = "functional"
+story = "US-6"
+statement = "IF a feature's decision affects an element outside the feature's focus set, THEN THE tool SHALL reject the model, naming the id."
+
+[[requirement]]
+id = "AC-6.9"
+kind = "functional"
+story = "US-6"
+statement = "WHILE an element depends on a feature's change, directly or through other elements, THE tool SHALL mark it as impact, unless it reaches the change only through an element the feature declares it uses."
+
+[[requirement]]
+id = "AC-6.10"
+kind = "functional"
+story = "US-6"
+statement = "WHEN the engineer selects one copy of a decision, THE tool SHALL highlight every copy."
+
+[[requirement]]
+id = "AC-6.11"
+kind = "functional"
+story = "US-6"
+statement = "IF a feature model touches the same element id twice, THEN THE tool SHALL reject the model, naming the id."
+
+[[requirement]]
+id = "AC-7.1"
+kind = "functional"
+story = "US-7"
+statement = "THE tool SHALL derive the feature's punch list from its open decisions, its open comments, its names to spell out, its out-of-date generated blocks, and the acceptance criteria no Scenario checks."
+
+[[requirement]]
+id = "AC-7.2"
+kind = "functional"
+story = "US-7"
+statement = "WHEN a Scenario in features/ is tagged with an acceptance criterion's id, THE tool SHALL count that criterion as checked."
+
+[[requirement]]
+id = "AC-7.3"
+kind = "functional"
+story = "US-7"
+statement = "THE tool SHALL list the punch list grouped by kind."
+
+[[requirement]]
+id = "AC-7.4"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer presses N, THE tool SHALL move the canvas to the next punch-list item."
+
+[[requirement]]
+id = "AC-7.5"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer runs foundry studio with --check, THE tool SHALL print the punch list grouped by kind."
+
+[[requirement]]
+id = "AC-7.6"
+kind = "functional"
+story = "US-7"
+statement = "WHILE the punch list is empty, THE tool SHALL show the feature as ready to build."
+
+[[requirement]]
+id = "AC-7.7"
+kind = "functional"
+story = "US-7"
+statement = "IF a name the feature defines contains a known abbreviation or a word of three letters or fewer with no vowel, THEN THE tool SHALL list the name on the punch list, with a suggested spelling for an abbreviation, unless the glossary or the allowlist defines the word."
+
+[[requirement]]
+id = "AC-7.8"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer selects an open decision, THE tool SHALL show the question, context, options with their trade-offs, and recommendation it carries."
+touches = ["component:foundry-studio", "entity:DecisionOption"]
+
+[[requirement]]
+id = "AC-7.9"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer chooses a decision's option, THE tool SHALL post the choice in the decision's thread."
+touches = ["component:foundry-studio", "component:design-comments.json"]
+
+[[requirement]]
+id = "AC-7.10"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer chooses a decision's option, THE tool SHALL wake a listening agent with a decision.chosen event."
+touches = ["component:foundry-studio", "component:event-log"]
+
+[[requirement]]
+id = "AC-7.11"
+kind = "functional"
+story = "US-7"
+statement = "THE tool SHALL link each punch-list item to its element."
+
+[[requirement]]
+id = "AC-7.12"
+kind = "functional"
+story = "US-7"
+statement = "WHEN the engineer runs foundry studio with --check, THE tool SHALL exit non-zero while the punch list is not empty."
+
+[[requirement]]
+id = "AC-7.13"
+kind = "functional"
+story = "US-7"
+statement = "THE tool SHALL link each punch-list item to its source location."
+
+[[requirement]]
+id = "AC-8.1"
+kind = "functional"
+story = "US-8"
+statement = "THE tool SHALL lay out as a workbench: an activity bar, a side bar, tabbed editors with breadcrumbs, an Inspector, a bottom panel, and a status bar."
+
+[[requirement]]
+id = "AC-8.2"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer presses Cmd+K, THE tool SHALL open a command palette that finds any element or command by fuzzy name."
+
+[[requirement]]
+id = "AC-8.3"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer selects an element, THE tool SHALL show its definition site, relations, traced requirements, decisions, and comments in the Inspector."
+
+[[requirement]]
+id = "AC-8.4"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer goes to an element's definition, THE tool SHALL show the model source at the element's line."
+
+[[requirement]]
+id = "AC-8.5"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer selects an impacted element, THE tool SHALL show the dependency path from it to the change that impacts it."
+
+[[requirement]]
+id = "AC-8.6"
+kind = "functional"
+story = "US-8"
+statement = "WHERE the model is a feature delta, THE tool SHALL decorate every element in the Explorer with its change (added, modified, used, impact), as a source-control view does."
+
+[[requirement]]
+id = "AC-8.7"
+kind = "functional"
+story = "US-8"
+statement = "WHEN the engineer views an element's definition, THE tool SHALL link to the same line in their editor."
+
+[[requirement]]
+id = "AC-8.8"
+kind = "functional"
+story = "US-8"
+statement = "WHERE the model is a feature delta, THE tool SHALL list the feature's added, modified, used, and impacted elements in a Changes view."
+touches = ["component:foundry-studio"]
+
+[[requirement]]
+id = "AC-9.1"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the engineer or the agent posts, replies to, resolves, or reopens a comment, THE tool SHALL append the event, with its actor, to the feature's event log."
+
+[[requirement]]
+id = "AC-9.2"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the model reloads, THE tool SHALL append a model.reloaded event to the feature's event log."
+
+[[requirement]]
+id = "AC-9.3"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the engineer's selection rests on an element for 800 ms, THE tool SHALL append a selected event to the feature's event log."
+
+[[requirement]]
+id = "AC-9.4"
+kind = "functional"
+story = "US-9"
+statement = "THE tool SHALL show whether an agent is listening, from the age of the agent's heartbeat."
+
+[[requirement]]
+id = "AC-9.5"
+kind = "functional"
+story = "US-9"
+statement = "WHILE an open thread's last word — its root's, or its last reply's — is the engineer's, THE tool SHALL mark the thread as awaiting an answer."
+
+[[requirement]]
+id = "AC-9.6"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the punch list's counts change, THE tool SHALL append a problems.changed event to the feature's event log."
+
+[[requirement]]
+id = "AC-9.7"
+kind = "functional"
+story = "US-9"
+statement = "WHEN the engineer posts, replies to, or reopens a comment, THE tool SHALL return a listening agent's --wait with the event."
+touches = ["component:event-log"]
+
+[[requirement]]
+id = "AC-9.8"
+kind = "functional"
+story = "US-9"
+statement = "THE tool SHALL show the feature's event log in an Activity panel."
+touches = ["component:foundry-studio", "component:event-log"]
+
+[[requirement]]
+id = "AC-10.1"
+kind = "functional"
+story = "US-10"
+statement = "WHEN the engineer folds a feature the fold log does not list, THE tool SHALL append to the fold log the feature, the date, and checksums of the feature's structure and of the system model it was checked against."
+touches = ["component:cli", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.2"
+kind = "functional"
+story = "US-10"
+statement = "THE tool SHALL derive the system model from its snapshot and every folded feature's delta, in fold order."
+touches = ["component:system-snapshot", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.3"
+kind = "functional"
+story = "US-10"
+statement = "WHILE a feature is folded, THE tool SHALL check its model against the system model as it stood before its fold."
+touches = ["component:fold-log"]
+
+[[requirement]]
+id = "AC-10.4"
+kind = "functional"
+story = "US-10"
+statement = "IF a folded feature's structure, or the structure of the system model before its fold, no longer matches its fold's checksums, THEN THE tool SHALL reject the model, naming the feature and its fold date, or the snapshot when the snapshot changed."
+touches = ["component:fold-log"]
+
+[[requirement]]
+id = "AC-10.5"
+kind = "functional"
+story = "US-10"
+statement = "IF the engineer folds a feature that has no base, does not load (its own fold's checksums aside), or is folded but not the last fold, THEN THE tool SHALL refuse and change nothing."
+touches = ["component:cli"]
+
+[[requirement]]
+id = "AC-10.6"
+kind = "functional"
+story = "US-10"
+statement = "WHILE a feature is folded, THE tool SHALL show its fold date in the status bar."
+touches = ["component:foundry-studio"]
+
+[[requirement]]
+id = "AC-10.7"
+kind = "functional"
+story = "US-10"
+statement = "WHEN the engineer folds the feature that is the last fold, THE tool SHALL re-record its entry against the system model before it, even when its structure or that system changed."
+touches = ["component:cli", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.8"
+kind = "functional"
+story = "US-10"
+statement = "WHILE a feature touches a component or an entity with change remove, THE tool SHALL mark the element removed on the canvas, in the Explorer, and in the Changes view."
+touches = ["component:foundry-studio"]
+
+[[requirement]]
+id = "AC-10.9"
+kind = "functional"
+story = "US-10"
+statement = "WHILE a folded feature removes an element, THE tool SHALL leave out of the system model after its fold the element, every edge to or from it, and its id and its fields' ids in every decision's affects."
+touches = ["component:fold-log"]
+
+[[requirement]]
+id = "AC-10.10"
+kind = "functional"
+story = "US-10"
+statement = "IF a touch with change remove names anything but a component or an entity, or carries interactions, THEN THE tool SHALL reject the model, naming the touch."
+
+[[requirement]]
+id = "AC-10.11"
+kind = "functional"
+story = "US-10"
+statement = "IF a Done roadmap card's Spec names a spec directory whose design model has a base, and that feature is missing from the fold log, THEN THE gate SHALL fail, naming the card."
+touches = ["component:gate-suite", "component:fold-log"]
+
+[[requirement]]
+id = "AC-10.12"
+kind = "functional"
+story = "US-10"
+statement = "IF a feature adds an edge to an element it removes, or touches a field of an entity it removes, THEN THE tool SHALL reject the model, naming the edge or the touch."
+
+[[requirement]]
+id = "AC-10.13"
+kind = "functional"
+story = "US-10"
+statement = "WHILE a feature removes an element, THE tool SHALL mark the element removed in the feature's generated diagrams."
+
+[[requirement]]
+id = "NFR-1"
+kind = "non-functional"
+category = "operability"
+title = "Local & self-contained"
+statement = "runs from one command (`foundry studio <feature>`) against the current repo with no external service: stdlib plus the system Graphviz `dot` (≥ 2.42); `git`, when present, names the branch."
+
+[[requirement]]
+id = "NFR-2"
+kind = "non-functional"
+category = "reliability"
+title = "Derived / single-source"
+statement = "every view and every generated block derive from one design model; the UI cannot desync from it."
+
+[[requirement]]
+id = "NFR-3"
+kind = "non-functional"
+category = "maintainability"
+title = "Durable, inspectable state"
+statement = "the model, its comments, and the fold log persist as version-controlled files: the model (`design-model.toml`) and its comments (`design-comments.json`) in the spec directory, the fold log in `knowledge/architecture/`."
+
+[[requirement]]
+id = "NFR-4"
+kind = "non-functional"
+category = "performance"
+title = "Responsive"
+statement = "a view lays out in under 1 s, and a comment round-trips through the server (post, persist, serve the new state) in under 300 ms, at the dog-food model's size."
+
+[[requirement]]
+id = "NFR-5"
+kind = "non-functional"
+category = "maintainability"
+title = "Honest provenance"
+statement = "`--generate` flags each backticked, word-like term that neither the glossary nor the model defines, and the punch list flags each name a reader must decode."
+
+# ── Architecture ──────────────────────────────────────────────────────────────
+
+[[component]]
+name = "foundry-studio"
+kind = "service"
+summary = "the local review UI: loads the model, serves the views, records comments"
+[[component.interaction]]
+to = "design-model.toml"
+label = "reads"
+[[component.interaction]]
+to = "renderer"
+label = "DesignModel"
+[[component.interaction]]
+to = "design-comments.json"
+label = "writes comments"
+[[component.interaction]]
+to = "event-log"
+label = "appends events"
+[[component.interaction]]
+to = "punch-list"
+label = "what's left"
+[[component.interaction]]
+to = "git"
+label = "branch"
+[[component.interaction]]
+to = "fold-log"
+label = "projects the system model"
+
+[[component]]
+name = "renderer"
+kind = "module"
+summary = "to_dot and layout (graph.py builds the view graph): dot places the design cards; the page draws them"
+[[component.interaction]]
+to = "dot"
+label = "dot -Tjson0"
+
+[[component]]
+name = "dot"
+kind = "external"
+summary = "system Graphviz binary (>= 2.42)"
+
+[[component]]
+name = "design-model.toml"
+kind = "store"
+summary = "the feature's design model: its delta on the system model, the single source for its spec"
+[[component.interaction]]
+to = "system-snapshot"
+label = "base"
+
+[[component]]
+name = "system-snapshot"
+kind = "store"
+summary = "knowledge/architecture/design-model.toml: the snapshot, the system model before any fold in the fold log"
+
+[[component]]
+name = "fold-log"
+kind = "store"
+summary = "knowledge/architecture/folds.toml: the features folded into the system model, in order, each with its date and two checksums; appended by --fold; --fold re-records only the last entry, and a re-record script re-records an earlier one"
+
+[[component]]
+name = "event-log"
+kind = "store"
+summary = ".foundry/studio/<feature>/events.jsonl: append-only, one JSON object per review action (who did what, when), gitignored like the run ledger"
+
+[[component]]
+name = "design-comments.json"
+kind = "store"
+summary = "anchored comment threads"
+
+[[component]]
+name = "punch-list"
+kind = "module"
+summary = "the punch list (a builder's term: what must be finished before handover) — what is left before an agent can build the feature: open decisions, open comments, names to spell out, out-of-date generated blocks, criteria no Scenario checks; shown as Problems and by foundry studio --check"
+[[component.interaction]]
+to = "design-comments.json"
+label = "open threads"
+[[component.interaction]]
+to = "scenarios"
+label = "AC tags"
+[[component.interaction]]
+to = "spec-generator"
+label = "drift"
+[[component.interaction]]
+to = "knowledge-base"
+label = "glossary words"
+[[component.interaction]]
+to = "roadmap"
+label = "reads spec files"
+
+[[component]]
+name = "spec-generator"
+kind = "module"
+summary = "generate_specs and write_specs: the model-owned blocks of the spec files"
+[[component.interaction]]
+to = "roadmap"
+label = "writes generated blocks"
+[[component.interaction]]
+to = "knowledge-base"
+label = "glossary terms"
+[[component.interaction]]
+to = "gate-suite"
+label = "prose lint"
+
+[[decision]]
+id = "browser-checks"
+title = "Check the page with Playwright in CI"
+status = "accepted"
+affects = ["component:foundry-studio"]
+question = "How are the behaviors only a browser shows checked?"
+context = "As of 2026-12-05, the criteria only a browser shows (drag, palette, Inspector, decorations, hiding the side bar, …) had no committed check; scripts lived outside the repo."
+recommended = "playwright-in-ci"
+chosen = "playwright-in-ci"
+[[decision.option]]
+name = "playwright-in-ci"
+summary = "Playwright (Python, a dev dependency) drives the page in tests/test_studio_browser.py; CI installs Chromium."
+tradeoffs = "A browser download in CI; tests skip locally without one."
+[[decision.option]]
+name = "manual"
+summary = "Verify by hand and leave the criteria unchecked."
+tradeoffs = "Regressions go unseen."
+
+[[decision]]
+id = "card-name"
+title = "Name the roadmap card spec-studio; CLI foundry studio"
+status = "accepted"
+affects = ["component:foundry-studio"]
+
+[[decision]]
+id = "model-source"
+title = "Author the model as design-model.toml (stdlib tomllib)"
+status = "accepted"
+affects = ["component:design-model.toml"]
+
+[[decision]]
+id = "graphviz-delivery"
+title = "Lay out with the system dot (>= 2.42); the page draws"
+status = "accepted"
+affects = ["component:dot"]
+
+[[decision]]
+id = "element-anchoring"
+title = "A drawn element's id is its TargetRef string"
+status = "accepted"
+affects = ["component:renderer"]
+
+[[decision]]
+id = "adr-scope"
+title = "No ADR persistence; adr_ref is an authored pointer"
+status = "accepted"
+affects = ["component:design-model.toml"]
+
+[[decision]]
+id = "schema-source"
+title = "The dataclasses are the one schema; JSON Schema is generated (stdlib only)"
+status = "accepted"
+affects = ["component:design-model.toml"]
+
+[[decision]]
+id = "cycle-rules"
+title = "Ownership edges may not loop (self-containment aside); other cycles may"
+status = "accepted"
+affects = ["component:renderer"]
+
+[[decision]]
+id = "link-by-id"
+title = "A feature links to the system by element id ([[touch]]); a dangling id fails the load"
+status = "accepted"
+affects = ["component:design-model.toml"]
+
+[[decision]]
+id = "system-model-location"
+title = "The system model's snapshot lives at knowledge/architecture/design-model.toml"
+status = "accepted"
+affects = ["component:system-snapshot"]
+
+[[decision]]
+id = "existing-element-edits"
+title = "A component touch may add outgoing interactions; a remove touch retires an element; other edits to an existing element are a note"
+status = "accepted"
+affects = ["component:design-model.toml"]
+
+[[decision]]
+id = "fold-at-merge"
+title = "Fold a merged feature by appending it to the fold log; the system model is the snapshot plus every fold, in order"
+status = "accepted"
+affects = ["component:system-snapshot", "component:fold-log"]
+question = "When a feature merges, how does the system model learn what it added, and how does the feature's own model stay loadable?"
+context = "Copying a merged feature's elements into the system model makes the feature redefine elements its base now holds: the loader rejects it and the gate goes red, though nothing is wrong."
+recommended = "fold-log"
+chosen = "fold-log"
+[[decision.option]]
+name = "fold-log"
+summary = "The merging PR appends the feature, its date, and two checksums to an ordered fold log; the system model is derived from the snapshot plus every fold; a folded feature is checked against the system before its fold."
+tradeoffs = "Loading a feature reads every folded model before it; the snapshot's structure freezes once the first fold exists; squashing waits until loading slows (the fold metric)."
+[[decision.option]]
+name = "defer-to-a-card"
+summary = "Fold nothing in this roadmap card; design the mechanism in a follow-up roadmap card."
+tradeoffs = "Later features cannot touch spec-studio's elements until then."
+[[decision.option]]
+name = "accept-identical"
+summary = "Let a feature define an element its base already holds unchanged."
+tradeoffs = "After the fold the feature's elements read as pre-existing: its decorations vanish and its generated spec drifts."
+
+[[decision]]
+id = "rename-policy"
+title = "Ids are names; a rename breaks feature links loudly, fixed in the same PR (no aliases); a folded element is renamed by a feature that removes it and adds the new name"
+status = "accepted"
+affects = ["component:system-snapshot"]
+
+[[decision]]
+id = "decision-on-every-design-card"
+title = "A decision shows on every design card it affects; selecting one copy selects all"
+status = "accepted"
+affects = ["component:renderer"]
+
+[[decision]]
+id = "affects-by-id"
+title = "A decision's affects names element ids in either view (components, entities, fields)"
+status = "accepted"
+affects = ["component:design-model.toml"]
+
+[[decision]]
+id = "punch-list-panel"
+title = "The punch list is a Problems-style panel: the whole list grouped with path:line, N / Shift+N to step, the same list from foundry studio --check"
+status = "accepted"
+affects = ["component:punch-list"]
+
+[[decision]]
+id = "gate-on-punch-list"
+title = "Done is not gated on the punch list yet; foundry studio --check is there to script it"
+status = "accepted"
+affects = ["component:punch-list"]
+
+[[decision]]
+id = "ac-evidence"
+title = "A criterion is checked only when a features/ Scenario carries its id as a tag"
+status = "accepted"
+affects = ["component:punch-list"]
+
+[[decision]]
+id = "punch-list-scope"
+title = "The punch list ignores source paths for now (that is the design-conformance roadmap card)"
+status = "accepted"
+affects = ["component:punch-list"]
+
+[[decision]]
+id = "event-log-location"
+title = "The event log is .foundry/studio/<feature>/events.jsonl, gitignored; design-comments.json stays the versioned record"
+status = "accepted"
+affects = ["component:event-log"]
+
+[[decision]]
+id = "headless-agent"
+title = "Unattended answers: the studio-agent roadmap card"
+status = "accepted"
+chosen = "follow-up-card"
+affects = ["component:foundry-studio"]
+question = "Should comments get answered when no agent session is open?"
+context = "Today an agent answers only while a session runs 'foundry studio <feature> --wait', as this one does. Answering unattended costs a harness run per comment and needs a rule on whether that agent may edit the model or only reply."
+recommended = "follow-up-card"
+[[decision.option]]
+name = "build-in-card"
+summary = "Build 'foundry studio <feature> --agent' in this roadmap card: it loops on --wait, asks a harness through the adapters 'foundry run' uses, and posts each reply."
+tradeoffs = "A harness run per comment; the edit-rights rule has to be settled now; widens this roadmap card."
+[[decision.option]]
+name = "follow-up-card"
+summary = "Make it a roadmap card of its own with its own spec; a listening session answers until then."
+tradeoffs = "Comments wait until someone opens a session."
+
+[[decision]]
+id = "layout-persistence"
+title = "Dragged positions stay per browser"
+status = "accepted"
+affects = ["component:foundry-studio"]
+
+[[decision]]
+id = "generate-direction"
+title = "Regenerate in place: the model stays the source; generated sections are rebuilt on change, hand-written sections between them are kept, and the gate fails on drift"
+status = "accepted"
+affects = ["component:spec-generator"]
+
+[[decision]]
+id = "spec-feasibility"
+title = "What the model generates, and what people write"
+status = "accepted"
+chosen = "hand-written-sections"
+affects = ["component:spec-generator"]
+question = "Can a spec generated from the model alone pass the spec review (SPEC_REVIEW: CLEAN), or do people write some sections by hand?"
+context = "Regenerate-in-place is accepted (generate-direction). The model has no invariants, interfaces, metrics or tasks today, so a design.md generated from it lacks sections the spec rubric requires."
+recommended = "hand-written-sections"
+[[decision.option]]
+name = "hand-written-sections"
+summary = "The model generates the requirements and the design's structure; people write invariants, interfaces, metrics and tasks in kept sections."
+tradeoffs = "One spec, two sources: a kept section can drift from the model unless the review catches it."
+[[decision.option]]
+name = "grow-the-model"
+summary = "Add tables for invariants, interfaces, metrics and tasks to the model, so the whole spec generates."
+tradeoffs = "A bigger schema to learn and author; rationale and other prose fit TOML poorly."
+
+# ── Touches: the existing system elements this feature modifies, uses, or removes ─
+
+[[touch]]
+id = "component:gate-suite"
+change = "modify"
+note = "runs the generated-block check (gate/generated.py) and the Done-card check (gate/folds.py)"
+[[touch.interaction]]
+to = "fold-log"
+label = "Done roadmap cards folded"
+[[touch.interaction]]
+to = "spec-generator"
+label = "drift"
+
+[[touch]]
+id = "component:cli"
+change = "modify"
+note = "adds the foundry studio subcommand"
+[[touch.interaction]]
+to = "foundry-studio"
+label = "studio"
+[[touch.interaction]]
+to = "spec-generator"
+label = "studio --generate"
+[[touch.interaction]]
+to = "event-log"
+label = "studio --wait"
+[[touch.interaction]]
+to = "design-comments.json"
+label = "studio --reply"
+[[touch.interaction]]
+to = "punch-list"
+label = "studio --check"
+[[touch.interaction]]
+to = "fold-log"
+label = "studio --fold"
+
+[[touch]]
+id = "component:engineer"
+change = "use"
+note = "reviews the design in the studio"
+[[touch.interaction]]
+to = "foundry-studio"
+label = "reviews + comments"
+
+[[touch]]
+id = "component:harness"
+change = "use"
+note = "where the agent runs: reads comments, edits the model, folds deltas, runs --check"
+[[touch.interaction]]
+to = "design-comments.json"
+label = "reads"
+[[touch.interaction]]
+to = "design-model.toml"
+label = "edits"
+[[touch.interaction]]
+to = "cli"
+label = "foundry studio --wait, --reply, --check, --fold"
+
+[[touch]]
+id = "component:scenarios"
+change = "use"
+note = "Scenarios tagged with the criteria they check"
+
+[[touch]]
+id = "component:roadmap"
+change = "modify"
+note = "the spec files gain generated blocks (roadmap/specs/<feature>/)"
+
+[[touch]]
+id = "component:knowledge-base"
+change = "modify"
+note = "adds the system model (knowledge/architecture/) and the glossary terms"
+
+# ── Data model ────────────────────────────────────────────────────────────────
+
+[[entity]]
+name = "DesignModel"
+context = "Design model"
+summary = "the single source"
+fields = [
+  { name = "feature", type = "str" },
+  { name = "title", type = "str" },
+  { name = "summary", type = "str" },
+  { name = "stories", type = "list[Story]" },
+  { name = "requirements", type = "list[Requirement]" },
+  { name = "components", type = "list[Component]" },
+  { name = "entities", type = "list[Entity]" },
+  { name = "decisions", type = "list[Decision]" },
+  { name = "base", type = "str", optional = true },
+  { name = "touches", type = "list[Touch]" },
+  { name = "system", type = "DesignModel (derived: the system model as system_model derives it)", optional = true },
+]
+[[entity.relationship]]
+to = "Story"
+kind = "has-many"
+label = "stories"
+[[entity.relationship]]
+to = "Requirement"
+kind = "has-many"
+label = "requirements"
+[[entity.relationship]]
+to = "Component"
+kind = "has-many"
+label = "components"
+[[entity.relationship]]
+to = "Entity"
+kind = "has-many"
+label = "entities"
+[[entity.relationship]]
+to = "Decision"
+kind = "has-many"
+label = "decisions"
+[[entity.relationship]]
+to = "Touch"
+kind = "has-many"
+label = "touches"
+[[entity.relationship]]
+to = "DesignModel"
+kind = "references"
+label = "system"
+[[entity.relationship]]
+to = "Graph"
+kind = "depends-on"
+label = "to_graph"
+[[entity.relationship]]
+to = "PunchItem"
+kind = "depends-on"
+label = "punch_list"
+[[entity.relationship]]
+to = "TreeItem"
+kind = "depends-on"
+label = "explorer_tree"
+[[entity.relationship]]
+to = "SpecBundle"
+kind = "depends-on"
+label = "generate_specs"
+[[entity.relationship]]
+to = "VocabularyFlag"
+kind = "depends-on"
+label = "vocabulary_flags"
+[[entity.relationship]]
+to = "ModelError"
+kind = "depends-on"
+label = "raises"
+[[entity.relationship]]
+to = "RendererError"
+kind = "depends-on"
+label = "layout"
+[[entity.relationship]]
+to = "CommentError"
+kind = "depends-on"
+label = "post_comment"
+[[entity.relationship]]
+to = "Fold"
+kind = "depends-on"
+label = "system_model"
+
+[[entity]]
+name = "Touch"
+context = "Design model"
+summary = "an existing system element a feature modifies, uses, or removes, by element id"
+fields = [
+  { name = "id", type = "str" },
+  { name = "change", type = "modify | use | remove" },
+  { name = "note", type = "str", optional = true },
+  { name = "interactions", type = "list[Interaction]", optional = true },
+]
+[[entity.relationship]]
+to = "Interaction"
+kind = "has-many"
+label = "interactions"
+
+[[entity]]
+name = "Story"
+context = "Design model"
+summary = "a user story"
+fields = [
+  { name = "id", type = "str" },
+  { name = "title", type = "str" },
+  { name = "summary", type = "str", optional = true },
+]
+
+[[entity]]
+name = "Requirement"
+context = "Design model"
+summary = "a functional (EARS) or non-functional requirement"
+fields = [
+  { name = "id", type = "str" },
+  { name = "kind", type = "functional | non-functional" },
+  { name = "statement", type = "str" },
+  { name = "story", type = "str", optional = true },
+  { name = "category", type = "performance | security | reliability | operability | maintainability | cost | usability", optional = true },
+  { name = "title", type = "str", optional = true },
+  { name = "touches", type = "list[str]", optional = true },
+]
+[[entity.relationship]]
+to = "Story"
+kind = "references"
+label = "story"
+
+[[entity]]
+name = "Component"
+context = "Design model"
+summary = "an architecture node"
+fields = [
+  { name = "name", type = "str" },
+  { name = "kind", type = "service | module | store | external" },
+  { name = "summary", type = "str" },
+  { name = "interactions", type = "list[Interaction]", optional = true },
+  { name = "context", type = "str", optional = true },
+]
+[[entity.relationship]]
+to = "Interaction"
+kind = "has-many"
+label = "interactions"
+
+[[entity]]
+name = "Interaction"
+context = "Design model"
+summary = "a directed architecture edge"
+fields = [
+  { name = "from_component", type = "str" },
+  { name = "to_component", type = "str" },
+  { name = "label", type = "str" },
+]
+[[entity.relationship]]
+to = "Component"
+kind = "references"
+label = "to_component"
+
+[[entity]]
+name = "Entity"
+context = "Design model"
+summary = "a data-model node"
+fields = [
+  { name = "name", type = "str" },
+  { name = "summary", type = "str" },
+  { name = "fields", type = "list[Field]", optional = true },
+  { name = "relationships", type = "list[Relationship]", optional = true },
+  { name = "context", type = "str", optional = true },
+]
+[[entity.relationship]]
+to = "Field"
+kind = "has-many"
+label = "fields"
+[[entity.relationship]]
+to = "Relationship"
+kind = "has-many"
+label = "relationships"
+
+[[entity]]
+name = "Field"
+context = "Design model"
+summary = "one entity field, shown in the data-model view"
+fields = [
+  { name = "name", type = "str" },
+  { name = "type", type = "str" },
+  { name = "optional", type = "bool", optional = true },
+]
+
+[[entity]]
+name = "Relationship"
+context = "Design model"
+summary = "a directed data-model edge"
+fields = [
+  { name = "from_entity", type = "str" },
+  { name = "to_entity", type = "str" },
+  { name = "kind", type = "has-one | has-many | references | depends-on" },
+  { name = "label", type = "str" },
+]
+[[entity.relationship]]
+to = "Entity"
+kind = "references"
+label = "to_entity"
+
+[[entity]]
+name = "Decision"
+context = "Design model"
+summary = "a design decision on the canvas; an open one carries its question and options so the engineer can choose"
+fields = [
+  { name = "id", type = "str" },
+  { name = "title", type = "str" },
+  { name = "status", type = "open | accepted | superseded" },
+  { name = "affects", type = "list[element id]", optional = true },
+  { name = "adr_ref", type = "str", optional = true },
+  { name = "question", type = "str", optional = true },
+  { name = "context", type = "str", optional = true },
+  { name = "recommended", type = "option name", optional = true },
+  { name = "chosen", type = "option name", optional = true },
+  { name = "options", type = "list[DecisionOption]", optional = true },
+]
+[[entity.relationship]]
+to = "DecisionOption"
+kind = "has-many"
+label = "options"
+[[entity.relationship]]
+to = "DecisionOption"
+kind = "references"
+label = "recommended"
+[[entity.relationship]]
+to = "DecisionOption"
+kind = "references"
+label = "chosen"
+
+[[entity]]
+name = "DecisionOption"
+context = "Design model"
+summary = "one way to settle a decision, with what it costs"
+fields = [
+  { name = "name", type = "str" },
+  { name = "summary", type = "str" },
+  { name = "tradeoffs", type = "str", optional = true },
+]
+
+[[entity]]
+name = "Fold"
+context = "Design model"
+summary = "one entry of the fold log: a merged feature whose delta the system model now includes"
+fields = [
+  { name = "feature", type = "str (a roadmap/specs/ directory name)" },
+  { name = "folded_on", type = "TOML local date (UTC)" },
+  { name = "checksum", type = "sha256:<hex> of the feature's structure (Wire formats)" },
+  { name = "parent", type = "sha256:<hex> of the system model's structure before the fold" },
+]
+
+[[entity]]
+name = "TargetRef"
+context = "Review"
+summary = "what a comment anchors to; str() is the element id"
+fields = [
+  { name = "kind", type = "story | requirement | component | interaction | entity | field | relationship | decision" },
+  { name = "ref", type = "str" },
+]
+
+[[entity]]
+name = "Comment"
+context = "Review"
+summary = "the root of an anchored thread"
+fields = [
+  { name = "id", type = "str" },
+  { name = "target", type = "TargetRef" },
+  { name = "body", type = "str" },
+  { name = "status", type = "open | resolved" },
+  { name = "thread", type = "list[Reply]" },
+  { name = "created_at", type = "str" },
+  { name = "author", type = "engineer | agent" },
+]
+[[entity.relationship]]
+to = "TargetRef"
+kind = "has-one"
+label = "target"
+[[entity.relationship]]
+to = "Reply"
+kind = "has-many"
+label = "thread"
+
+[[entity]]
+name = "PunchItem"
+context = "Review"
+summary = "one thing left before the feature is ready; derived, never authored"
+fields = [
+  { name = "kind", type = "decide | resolve | rename | regenerate | check" },
+  { name = "target", type = "element id | view:<tab>" },
+  { name = "reason", type = "str" },
+  { name = "location", type = "path:line", optional = true },
+]
+
+[[entity]]
+name = "EventLog"
+context = "Review"
+summary = "one feature's append-only event log and the agent's heartbeat, under .foundry/studio/<feature>/"
+fields = [
+  { name = "feature", type = "str" },
+  { name = "directory", type = "Path (.foundry/studio/<feature>/)" },
+  { name = "path", type = "Path (events.jsonl)" },
+  { name = "heartbeat", type = "Path (agent.heartbeat)" },
+]
+[[entity.relationship]]
+to = "StudioEvent"
+kind = "depends-on"
+label = "appends"
+
+[[entity]]
+name = "StudioEvent"
+context = "Review"
+summary = "one line of the event log; one review action, append-only"
+fields = [
+  { name = "occurred_at", type = "str" },
+  { name = "feature", type = "str" },
+  { name = "event", type = "comment.posted | comment.replied | comment.resolved | comment.reopened | decision.chosen | model.reloaded | problems.changed | selected" },
+  { name = "actor", type = "engineer | agent | studio" },
+  { name = "target", type = "element id", optional = true },
+  { name = "comment", type = "str", optional = true },
+  { name = "detail", type = "dict", optional = true },
+]
+[[entity.relationship]]
+to = "Comment"
+kind = "references"
+label = "comment"
+
+[[entity]]
+name = "Reply"
+context = "Review"
+summary = "one reply in a thread"
+fields = [
+  { name = "author", type = "engineer | agent" },
+  { name = "body", type = "str" },
+  { name = "created_at", type = "str" },
+]
+
+[[entity]]
+name = "TreeItem"
+context = "Rendering"
+summary = "one row of a side-bar tree (the Explorer, the Changes view), derived on the server"
+fields = [
+  { name = "id", type = "element id | group:<path>" },
+  { name = "label", type = "str" },
+  { name = "kind", type = "story | requirement | component | entity | field | decision | group | context" },
+  { name = "description", type = "str", optional = true },
+  { name = "decoration", type = "A | M | U | D | I", optional = true },
+  { name = "checked", type = "bool", optional = true },
+  { name = "children", type = "list[TreeItem]" },
+]
+[[entity.relationship]]
+to = "TreeItem"
+kind = "has-many"
+label = "children"
+
+[[entity]]
+name = "Graph"
+context = "Analysis"
+summary = "one view's topology, derived from the model on every load and never stored: what validation, focus and impact, the punch list's order, and the layout read"
+fields = [
+  { name = "kind", type = "architecture | data-model" },
+  { name = "nodes", type = "list[Node]" },
+  { name = "edges", type = "list[Edge]" },
+]
+[[entity.relationship]]
+to = "Node"
+kind = "has-many"
+label = "nodes"
+[[entity.relationship]]
+to = "Edge"
+kind = "has-many"
+label = "edges"
+
+[[entity]]
+name = "Node"
+context = "Analysis"
+summary = "a component or an entity"
+fields = [
+  { name = "id", type = "str" },
+  { name = "label", type = "str" },
+  { name = "kind", type = "str" },
+  { name = "context", type = "str", optional = true },
+]
+
+[[entity]]
+name = "Edge"
+context = "Analysis"
+summary = "an interaction or a relationship; the source depends on the target"
+fields = [
+  { name = "id", type = "str" },
+  { name = "source", type = "str" },
+  { name = "target", type = "str" },
+  { name = "label", type = "str" },
+  { name = "kind", type = "interaction | has-one | has-many | references | depends-on" },
+  { name = "source_row", type = "str", optional = true },
+]
+[[entity.relationship]]
+to = "Node"
+kind = "references"
+label = "source"
+[[entity.relationship]]
+to = "Node"
+kind = "references"
+label = "target"
+
+[[entity]]
+name = "SpecBundle"
+context = "Emit"
+summary = "the blocks of spec markdown the model owns, derived on every call"
+fields = [
+  { name = "feature", type = "str" },
+  { name = "blocks", type = "list[GeneratedBlock]" },
+]
+[[entity.relationship]]
+to = "GeneratedBlock"
+kind = "has-many"
+label = "blocks"
+[[entity.relationship]]
+to = "GenerateError"
+kind = "depends-on"
+label = "raises"
+
+[[entity]]
+name = "GeneratedBlock"
+context = "Emit"
+summary = "one generated section of a spec file, between its markers"
+fields = [
+  { name = "file", type = "requirements.md | design.md" },
+  { name = "name", type = "str" },
+  { name = "body", type = "str" },
+]
+
+[[entity]]
+name = "GenerateError"
+context = "Emit"
+summary = "a spec file lacks a block's markers; names the file and the block, and nothing is written"
+
+[[entity]]
+name = "ModelError"
+context = "Design model"
+summary = "a design-model.toml violation, naming the file and the element"
+
+[[entity]]
+name = "CommentError"
+context = "Review"
+summary = "a rejected review action: unknown target or comment, empty body, bad author"
+
+[[entity]]
+name = "RendererError"
+context = "Rendering"
+summary = "dot missing or too old (naming the install command), or failing (with dot's error)"
+
+[[entity]]
+name = "VocabularyFlag"
+context = "Emit"
+summary = "a backticked term the glossary lacks (NFR-5)"
+fields = [
+  { name = "term", type = "str" },
+  { name = "where", type = "str" },
+]

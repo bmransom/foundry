@@ -13,6 +13,8 @@ jobs:
           node-version: 22
       - uses: astral-sh/setup-uv@v5
       - run: npm install -g @anthropic-ai/claude-code
+      - run: sudo apt-get update && sudo apt-get install -y graphviz  # spec-studio render tests
+      - run: uv run playwright install --with-deps chromium  # spec-studio browser tests
       - run: uv run foundry gate
 
   docs-build:

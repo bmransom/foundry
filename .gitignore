@@ -11,3 +11,4 @@ evals/fixtures/navigation-breadth/tree/
 .foundry/reports/
 .foundry/tmp/
 .foundry/runs/
+.foundry/studio/

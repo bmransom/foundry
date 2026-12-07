@@ -1,0 +1,1730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spec-studio</title>
+<style>
+/* Layout: an IDE workbench for designing a feature — activity bar, side bar (Explorer /
+   Changes / Comments), tabbed editors with breadcrumbs (two canvases, the spec, the model
+   source), an Inspector, a bottom panel (Problems / Impact), and a status bar.
+   Color: neutral chrome, one blue accent (selection, comments, action), and source-control
+   decoration colors for what a feature changes: Added green, Modified amber, Impact orange,
+   Uses grey. Type: system sans 12/13px for chrome, monospace for ids, paths, and source. */
+:root {
+  --chrome: #f6f7f9; --editor: #ffffff; --canvas: #f7f8fa; --grid: #dde1e6; --card: #ffffff;
+  --card-line: #d8dde3; --line-strong: #aab2bc; --edge: #a1a9b4; --ink: #1f2328; --muted: #59636e;
+  --faint: #8c959f; --rule: #e3e6ea; --hover: #eef0f3; --active: #e2e8f0; --group: #edf0f3;
+  --accent: #0969da; --accent-soft: #ddeeff; --on-accent: #ffffff; --focus: #8250df;
+  --added: #1a7f37; --modified: #9a6700; --impact: #bc4c00; --uses: #6e7781; --error: #cf222e; --removed: #cf222e;
+  --live: #1a7f37; --shadow: rgba(31, 35, 40, .08);
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease: 120ms ease-out;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --chrome: #15171b; --editor: #1b1e23; --canvas: #16181c; --grid: #2a2e35; --card: #1f2329;
+    --card-line: #333941; --line-strong: #59616b; --edge: #5c646e; --ink: #e6e8eb; --muted: #9aa3ad;
+    --faint: #6e7781; --rule: #2a2e35; --hover: #22262c; --active: #2b3139; --group: #1a1d22;
+    --accent: #4493f8; --accent-soft: #1a2d4a; --on-accent: #0b1220; --focus: #b392f0;
+    --added: #3fb950; --modified: #d29922; --impact: #f0883e; --uses: #8b949e; --error: #f85149; --removed: #f85149;
+    --live: #3fb950; --shadow: rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --chrome: #15171b; --editor: #1b1e23; --canvas: #16181c; --grid: #2a2e35; --card: #1f2329;
+  --card-line: #333941; --line-strong: #59616b; --edge: #5c646e; --ink: #e6e8eb; --muted: #9aa3ad;
+  --faint: #6e7781; --rule: #2a2e35; --hover: #22262c; --active: #2b3139; --group: #1a1d22;
+  --accent: #4493f8; --accent-soft: #1a2d4a; --on-accent: #0b1220; --focus: #b392f0;
+  --added: #3fb950; --modified: #d29922; --impact: #f0883e; --uses: #8b949e; --error: #f85149; --removed: #f85149;
+  --live: #3fb950; --shadow: rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) { :root { --ease: 0ms linear; } }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; font: 13px/20px var(--sans); background: var(--chrome); color: var(--ink); overflow: hidden;
+  display: grid; grid-template-rows: minmax(0, 1fr) 24px; -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.grow { flex: 1; }
+.ico { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- workbench grid ---------- */
+.app {
+  display: grid; min-height: 0;
+  grid-template-columns: 44px var(--side, 264px) minmax(0, 1fr) var(--insp, 320px);
+}
+body.no-side .app { --side: 0px; }
+body.no-insp .app { --insp: 0px; }
+.activity { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: var(--chrome); border-right: 1px solid var(--rule); }
+.activity button { position: relative; width: 36px; height: 36px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); transition: color var(--ease), background var(--ease); }
+.activity button:hover { color: var(--ink); }
+.activity button.on { color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); border-radius: 0 6px 6px 0; }
+.activity .ico { width: 20px; height: 20px; }
+.act-badge { position: absolute; right: 3px; bottom: 3px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: 600 10px/15px var(--sans); }
+.act-badge:empty { display: none; }
+
+.sidebar, .inspector { min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--chrome); }
+.sidebar { border-right: 1px solid var(--rule); }
+.inspector { border-left: 1px solid var(--rule); }
+body.no-side .sidebar, body.no-insp .inspector { border: 0; }
+.pane-head { height: 35px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pane-head .tool { width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; color: var(--muted); }
+.pane-head .tool:hover { background: var(--hover); color: var(--ink); }
+.pane-body { flex: 1; min-height: 0; overflow: auto; }
+
+/* ---------- explorer tree ---------- */
+.tree { padding: 0 0 16px; }
+.tr {
+  height: 22px; display: flex; align-items: center; gap: 6px; padding-right: 8px; cursor: pointer; white-space: nowrap;
+  padding-left: calc(8px + var(--d, 0) * 12px); color: var(--ink);
+}
+.tr:hover { background: var(--hover); }
+.tr.selected { background: var(--accent-soft); }
+.tr.section { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tr .tw { width: 12px; flex: none; color: var(--faint); display: grid; place-items: center; }
+.tr .tw svg { width: 10px; height: 10px; transition: transform var(--ease); }
+.tr.open .tw svg { transform: rotate(90deg); }
+.tr .ico { color: var(--muted); width: 14px; height: 14px; }
+.tr .tl { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; max-width: 80%; }
+.tr .tm { color: var(--faint); overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 12px; flex: 1 1 0; }
+.tr .tc { margin-left: auto; color: var(--accent); font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 2px; }
+.deco { font: 600 11px var(--mono); width: 12px; text-align: center; flex: none; }
+.tr .tc + .deco, .tr .tl + .deco, .tr .tm + .deco { margin-left: auto; }
+.tr .tc ~ .deco { margin-left: 4px; }
+.deco.A { color: var(--added); } .deco.M { color: var(--modified); } .deco.I { color: var(--impact); } .deco.U { color: var(--uses); } .deco.D { color: var(--removed); }
+.tl.A { color: var(--added); } .tl.M { color: var(--modified); } .tl.I { color: var(--impact); } .tl.D { color: var(--removed); text-decoration: line-through; }
+.tr .ok { color: var(--added); } .tr .todo { color: var(--faint); }
+.changes .tm { margin-left: 6px; }
+.empty-note { padding: 8px 16px; color: var(--muted); margin: 0; }
+
+/* ---------- center: tabs, breadcrumbs, editor, panel ---------- */
+.center { display: grid; grid-template-rows: 35px 26px minmax(0, 1fr) var(--panel, 200px); min-width: 0; min-height: 0; background: var(--editor); }
+body.no-panel .center { --panel: 0px; }
+.tabs { display: flex; align-items: stretch; background: var(--chrome); border-bottom: 1px solid var(--rule); min-width: 0; overflow: hidden; }
+.tab { display: flex; align-items: center; gap: 6px; padding: 0 14px; color: var(--muted); border-right: 1px solid var(--rule); white-space: nowrap; position: relative; }
+.tab:hover { color: var(--ink); }
+.tab.on { background: var(--editor); color: var(--ink); }
+.tab.on::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent); }
+.tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--editor); }
+.tab .ico { width: 14px; height: 14px; }
+.tabs .tool { width: 35px; display: grid; place-items: center; color: var(--muted); }
+.tabs .tool:hover { color: var(--ink); background: var(--hover); }
+.crumbs { display: flex; align-items: center; gap: 2px; padding: 0 12px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--rule); min-width: 0; overflow: hidden; white-space: nowrap; background: var(--editor); }
+.crumbs button { padding: 0 4px; border-radius: 3px; color: var(--muted); }
+.crumbs button:hover { color: var(--ink); background: var(--hover); }
+.crumbs button:last-child { color: var(--ink); }
+.crumbs .sep { color: var(--faint); }
+.editor { position: relative; min-height: 0; min-width: 0; background: var(--canvas); }
+.view { position: absolute; inset: 0; display: none; }
+.view.on { display: block; }
+.float { position: absolute; z-index: 2; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 8px; background: var(--editor); box-shadow: 0 0 0 1px var(--card-line), 0 2px 8px var(--shadow); }
+.controls { right: 12px; bottom: 12px; }
+.controls button { height: 26px; min-width: 26px; padding: 0 8px; border-radius: 5px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.controls button:hover { background: var(--hover); color: var(--ink); }
+.controls button.on { background: var(--active); color: var(--ink); font-weight: 600; }
+.controls .sep { width: 1px; height: 16px; background: var(--rule); margin: 0 3px; }
+.controls [hidden] { display: none; }
+.notice { position: absolute; z-index: 3; top: 12px; left: 12px; right: 12px; padding: 10px 14px; border-radius: 6px; background: var(--editor); color: var(--error); box-shadow: 0 0 0 1px var(--error); white-space: pre-wrap; font: 12px/18px var(--mono); display: none; max-height: 40%; overflow: auto; }
+.notice.on { display: block; }
+
+.panel { display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--rule); background: var(--editor); overflow: hidden; }
+body.no-panel .panel { border: 0; }
+.panel-tabs { height: 32px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 12px; }
+.panel-tabs button { height: 32px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid transparent; }
+.panel-tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.panel-tabs .n { margin-left: 4px; padding: 0 5px; border-radius: 8px; background: var(--active); font-size: 10px; letter-spacing: 0; }
+.panel-tabs .tool { width: 24px; height: 24px; border-bottom: 0; border-radius: 4px; display: grid; place-items: center; }
+.panel-tabs .tool:hover { background: var(--hover); color: var(--ink); }
+.panel-body { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
+.prow { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 12px 0 24px; cursor: pointer; white-space: nowrap; }
+.prow:hover { background: var(--hover); }
+.prow.current { background: var(--accent-soft); }
+.prow.group { padding-left: 12px; color: var(--muted); font-weight: 600; cursor: default; }
+.prow.group:hover { background: none; }
+.prow .sev { width: 14px; flex: none; display: grid; place-items: center; }
+.sev .ico { width: 14px; height: 14px; }
+.sev.decide { color: var(--modified); } .sev.resolve { color: var(--accent); } .sev.rename { color: var(--impact); } .sev.regenerate { color: var(--modified); } .sev.check { color: var(--muted); } .sev.error { color: var(--error); }
+.prow .msg { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.prow .msg .id { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-right: 6px; }
+.prow .loc { margin-left: auto; padding-left: 12px; font: 12px var(--mono); color: var(--faint); }
+.prow .loc:hover { color: var(--accent); text-decoration: underline; }
+.prow .path { color: var(--muted); }
+.prow .path b { color: var(--ink); font-weight: 400; }
+
+/* ---------- canvas (the drawn diagram) ---------- */
+.board-view { background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 24px 24px; }
+.board { width: 100%; height: 100%; display: block; user-select: none; touch-action: none; }
+.board.panning { cursor: grabbing; }
+.board text { font-family: var(--sans); }
+.group rect { fill: var(--group); }
+.group text { fill: var(--faint); font-size: 12px; font-weight: 600; cursor: zoom-in; transition: fill var(--ease); }
+.group text:hover { fill: var(--accent); }
+.board.far :is(.row text, .row .glyph-dot, .divider, .subtitle, .elabel, .label-bg) { display: none; }
+.board.far .row { pointer-events: none; }
+.node { cursor: grab; }
+.board.dragging .node.moving { cursor: grabbing; }
+.node .card { fill: var(--card); stroke: var(--card-line); stroke-width: 1; filter: drop-shadow(0 1px 2px var(--shadow)); transition: stroke var(--ease); }
+.node.external .card, .node.decision.open .card { stroke-dasharray: 4 3; stroke: var(--line-strong); }
+.node:hover .card { stroke: var(--line-strong); }
+.node .ring { fill: none; stroke: none; }
+.node.selected .ring { stroke: var(--accent-soft); stroke-width: 4; }
+.node.selected .card { stroke: var(--accent); stroke-width: 1.5; }
+.node .title { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.node .subtitle { fill: var(--muted); font-size: 12px; }
+.node .divider { stroke: var(--rule); }
+.row .row-bg { fill: transparent; transition: fill var(--ease); }
+.row:hover .row-bg, .row.peer .row-bg { fill: var(--hover); }
+.row.selected .row-bg { fill: var(--accent-soft); }
+.row .label { fill: var(--ink); font-size: 12.5px; }
+.row.selected .label { fill: var(--accent); font-weight: 600; }
+.row .detail { fill: var(--muted); font-family: var(--mono); font-size: 11.5px; }
+.row .glyph-dot { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 1.6; }
+.row.accepted .glyph-dot { fill: var(--muted); stroke-dasharray: none; }
+.row.superseded .glyph-dot { stroke: var(--faint); stroke-dasharray: none; }
+.row.superseded .label { fill: var(--faint); text-decoration: line-through; }
+.edge { cursor: pointer; }
+.edge .hit { fill: none; stroke: transparent; stroke-width: 14; }
+.edge .line { fill: none; stroke: var(--edge); stroke-width: 1.25; transition: stroke var(--ease); }
+.edge.references .line { stroke-dasharray: 5 4; }
+.edge.depends-on .line { stroke-dasharray: 2 3; }
+.edge:hover .line { stroke: var(--line-strong); }
+.edge.selected .line { stroke: var(--accent); stroke-width: 2; }
+.edge .label-bg { fill: var(--canvas); }
+.edge.quiet:not(:hover):not(.selected) :is(.label-bg, .elabel) { display: none; }
+.edge .elabel { fill: var(--muted); font-size: 11.5px; }
+.edge.selected .elabel { fill: var(--accent); font-weight: 600; }
+.marker { fill: var(--edge); stroke: var(--edge); }
+.marker.on { fill: var(--accent); stroke: var(--accent); }
+.node.tier-context { opacity: .62; }
+.board.scoped .node.untiered, .board.scoped .edge.untiered { opacity: .28; }
+.badge rect { fill: var(--card); stroke-width: 1; }
+.badge text { font-size: 10.5px; font-weight: 600; }
+.badge.added rect { stroke: var(--added); } .badge.added text { fill: var(--added); }
+.badge.modified rect { stroke: var(--modified); } .badge.modified text { fill: var(--modified); }
+.badge.impact rect { stroke: var(--impact); stroke-dasharray: 3 2; } .badge.impact text { fill: var(--impact); }
+.badge.uses rect { stroke: var(--line-strong); } .badge.uses text { fill: var(--uses); }
+.badge.removed rect { stroke: var(--removed); } .badge.removed text { fill: var(--removed); }
+/* A removed element: struck red until its feature folds and it leaves the system model. */
+.node.tier-change.remove .card { stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.node.tier-change.remove .title { fill: var(--removed); text-decoration: line-through; }
+.edge.removed .line { stroke: var(--removed); stroke-dasharray: 4 3; }
+.board.far .badge { display: none; }
+.board.far .node.tier-change.new .card { stroke: var(--added); stroke-width: 2.5; }
+.board.far .node.tier-change.modify .card { stroke: var(--modified); stroke-width: 2.5; }
+.board.far .node.tier-change.remove .card { stroke: var(--removed); stroke-width: 2.5; }
+.board.far .node.tier-impact .card { stroke: var(--impact); stroke-width: 2; stroke-dasharray: 6 4; }
+.pin { cursor: pointer; }
+.pin circle { fill: var(--accent); stroke: var(--canvas); stroke-width: 2; }
+.pin text { fill: var(--on-accent); font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---------- spec document ---------- */
+.doc { overflow: auto; background: var(--editor); }
+.spec { max-width: 780px; margin: 0 auto; padding: 32px 32px 64px; }
+.spec h1 { font-size: 18px; line-height: 24px; font-weight: 600; margin: 0 0 8px; }
+.spec .summary { color: var(--muted); max-width: 65ch; margin: 0 0 28px; }
+.spec h2 { font-size: 14px; font-weight: 600; margin: 28px 0 8px; }
+.spec h3 { font-size: 13px; font-weight: 600; margin: 16px 0 2px; display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.spec h3:hover { background: var(--hover); }
+.spec h3.selected { background: var(--accent-soft); }
+.spec h3 .mono { color: var(--muted); font-weight: 400; }
+.rows { display: grid; gap: 2px; }
+.srow { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 5px 8px; border-radius: 6px; cursor: pointer; transition: background var(--ease); }
+.srow:hover { background: var(--hover); }
+.srow.selected { background: var(--accent-soft); }
+.srow .id { color: var(--muted); }
+.srow .text { max-width: 68ch; }
+.srow .meta { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.srow .meta .ev { font: 11.5px var(--mono); color: var(--added); }
+.ears { font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
+.glyph { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+.glyph.open { border: 1.5px dashed var(--muted); }
+.glyph.accepted { background: var(--muted); }
+.glyph.superseded { border: 1.5px solid var(--faint); }
+
+/* ---------- source editor ---------- */
+.source { display: none; flex-direction: column; background: var(--editor); }
+.source.on { display: flex; }
+.src-bar { height: 30px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--muted); }
+.src-bar button { height: 22px; padding: 0 8px; border-radius: 4px; color: var(--muted); }
+.src-bar button:hover { background: var(--hover); color: var(--ink); }
+.src-bar button.on { background: var(--active); color: var(--ink); }
+.code { flex: 1; overflow: auto; font: 12.5px/20px var(--mono); padding: 8px 0 40px; counter-reset: ln; }
+.ln { display: flex; white-space: pre; padding-right: 24px; cursor: default; }
+.ln:hover { background: var(--hover); }
+.ln.def { cursor: pointer; }
+.ln.hl { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.ln .no { width: 56px; flex: none; text-align: right; padding-right: 16px; color: var(--faint); user-select: none; }
+.tok-c { color: var(--faint); font-style: italic; } .tok-h { color: var(--accent); font-weight: 600; }
+.tok-k { color: var(--modified); } .tok-s { color: var(--added); } .tok-n { color: var(--impact); }
+.src-note { padding: 16px; color: var(--muted); }
+
+/* ---------- inspector ---------- */
+.insp { padding: 0 16px 24px; }
+.insp .head { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.insp .head .ico { color: var(--muted); }
+.insp .head h2 { font-size: 15px; font-weight: 600; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.insp .pill { margin-left: auto; padding: 0 7px; border-radius: 10px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; }
+.pill.A { color: var(--added); } .pill.M { color: var(--modified); } .pill.I { color: var(--impact); } .pill.U { color: var(--uses); } .pill.D { color: var(--removed); }
+.insp .eid { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.insp .eid button { color: var(--faint); font-size: 11px; }
+.insp .eid button:hover { color: var(--ink); }
+.insp .desc { margin: 10px 0 0; color: var(--ink); }
+.insp h3 { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; display: flex; justify-content: space-between; }
+.insp .kv { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 8px; }
+.insp .kv dt { color: var(--muted); } .insp .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.insp .links { display: grid; gap: 1px; }
+.insp .link { display: flex; align-items: center; gap: 6px; padding: 2px 6px; margin: 0 -6px; border-radius: 4px; text-align: left; min-width: 0; }
+.insp .link:hover { background: var(--hover); }
+.insp .link .lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.insp .link .via { color: var(--faint); font-size: 12px; margin-left: auto; white-space: nowrap; }
+.insp .def { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.insp .def button, .insp .def a { white-space: nowrap; text-align: left; }
+.insp .def button { color: var(--accent); font: 12px var(--mono); }
+.insp .def button:hover { text-decoration: underline; }
+.insp .def a { color: var(--muted); font-size: 12px; text-decoration: none; }
+.insp .def a:hover { color: var(--ink); }
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.chain button { font: 12px var(--mono); color: var(--accent); }
+.chain .arr { color: var(--faint); }
+.insp .none { color: var(--faint); }
+.opt { border: 1px solid var(--card-line); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; background: var(--editor); }
+.opt.chosen { border-color: var(--added); box-shadow: inset 3px 0 0 var(--added); }
+.opt.muted { opacity: .6; }
+.opt .oh { display: flex; align-items: center; gap: 8px; }
+.opt .oh .mono { font-weight: 600; color: var(--ink); }
+.opt .rec { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: 9px; padding: 0 6px; }
+.opt .rec.done { color: var(--added); border-color: var(--added); }
+.opt .oh .btn { margin-left: auto; }
+.opt p { margin: 4px 0 0; }
+.opt .trade { color: var(--muted); font-size: 12px; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+.keys kbd { font: 11px var(--mono); color: var(--ink); background: var(--editor); border: 1px solid var(--card-line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; justify-self: start; }
+
+/* comments (inspector + side bar) */
+textarea { display: block; width: 100%; min-height: 64px; resize: vertical; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--card-line); background: var(--editor); transition: border-color var(--ease); }
+textarea::placeholder { color: var(--faint); }
+textarea:focus { outline: none; border-color: var(--accent); }
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.actions .hint { margin-right: auto; color: var(--faint); font-size: 12px; }
+.btn { height: 26px; padding: 0 12px; border-radius: 6px; background: var(--active); font-weight: 600; font-size: 12px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn:hover { filter: brightness(1.06); }
+.link-btn { color: var(--muted); font-size: 12px; font-weight: 600; }
+.link-btn:hover { color: var(--ink); }
+.chip { color: var(--accent); font: 12px var(--mono); border-radius: 4px; padding: 0 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip:hover { background: var(--accent-soft); }
+.chip.gone { color: var(--error); text-decoration: line-through; }
+.filters { display: flex; gap: 4px; padding: 0 12px 8px; }
+.filters button { height: 22px; padding: 0 8px; border-radius: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.filters button.on { background: var(--active); color: var(--ink); font-weight: 600; }
+.threads { display: grid; gap: 2px; padding: 0 6px 16px; }
+.thread { padding: 8px 10px; border-radius: 6px; }
+.thread:hover { background: var(--hover); }
+.thread.focus { background: var(--accent-soft); }
+.thread.resolved .body, .thread.resolved .reply { color: var(--muted); }
+.thread .th { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; white-space: nowrap; min-width: 0; }
+.thread .th .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot.open { background: var(--accent); } .dot.resolved { border: 1.5px solid var(--uses); } .dot.orphaned { border: 1.5px solid var(--error); border-radius: 2px; }
+.thread .th .time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.thread .body { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply { margin-top: 6px; padding-left: 10px; box-shadow: inset 2px 0 0 var(--rule); }
+.reply .who { font-size: 12px; font-weight: 600; color: var(--muted); }
+.reply.agent .who { color: var(--accent); }
+.reply .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.thread textarea { min-height: 48px; margin-top: 6px; }
+.thread .actions { justify-content: flex-start; gap: 14px; }
+
+/* ---------- status bar ---------- */
+.status { display: flex; align-items: center; gap: 2px; padding: 0 6px; background: var(--chrome); border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.status button, .status span.item { height: 22px; padding: 0 7px; border-radius: 3px; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.status button:hover { background: var(--hover); color: var(--ink); }
+.status .ico { width: 13px; height: 13px; }
+.status .ok { color: var(--added); } .status .bad { color: var(--error); }
+.status .live { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
+.status .live.down { background: var(--error); }
+.status .agent-on { color: var(--added); } .status .agent-off { color: var(--faint); }
+.waiting { color: var(--modified); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.act-row { display: grid; grid-template-columns: 64px 64px 150px minmax(0, 1fr); gap: 10px; align-items: center; height: 22px; padding: 0 12px; white-space: nowrap; font-size: 12px; }
+.act-row:hover { background: var(--hover); }
+.act-row .when { color: var(--faint); font: 11.5px var(--mono); }
+.act-row .who { font-weight: 600; } .act-row .who.engineer { color: var(--ink); } .act-row .who.agent { color: var(--accent); } .act-row .who.studio { color: var(--faint); }
+.act-row .what { color: var(--muted); font: 12px var(--mono); }
+.act-row .detail { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--ink); }
+.act-row .detail button { font: 12px var(--mono); color: var(--accent); margin-right: 6px; }
+
+/* ---------- command palette ---------- */
+.palette { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .12); display: flex; justify-content: center; align-items: flex-start; padding-top: 10vh; }
+.palette[hidden] { display: none; }
+.pal-box { width: min(600px, 92vw); background: var(--editor); border-radius: 8px; box-shadow: 0 0 0 1px var(--card-line), 0 12px 32px var(--shadow); overflow: hidden; }
+.pal-box input { width: 100%; height: 40px; border: 0; border-bottom: 1px solid var(--rule); padding: 0 14px; background: var(--editor); font-size: 14px; outline: none; }
+.pal-list { max-height: 50vh; overflow: auto; padding: 4px 0; }
+.pal-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 14px; cursor: pointer; white-space: nowrap; }
+.pal-item.on { background: var(--accent-soft); }
+.pal-item .ico { color: var(--muted); width: 14px; height: 14px; }
+.pal-item .pl { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pal-item .pl b { color: var(--accent); font-weight: 600; }
+.pal-item .pd { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pal-item .pk { margin-left: auto; font: 11px var(--mono); color: var(--faint); }
+.pal-empty { padding: 10px 14px; color: var(--muted); }
+.toast { position: fixed; bottom: 36px; left: 50%; transform: translateX(-50%); padding: 7px 12px; border-radius: 6px; background: var(--ink); color: var(--editor); opacity: 0; transition: opacity var(--ease); pointer-events: none; z-index: 30; font-size: 12px; }
+.toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="activity" aria-label="Views">
+    <button data-act="explorer" title="Explorer  (⌘⇧E)" aria-label="Explorer"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4h7l2 2h7v13H4z"/></svg></button>
+    <button data-act="changes" title="Changes: what this feature adds, modifies, and puts at risk" aria-label="Changes"><svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M18 10c0 4-6 3-11 7"/></svg><span class="act-badge" id="changes-badge"></span></button>
+    <button data-act="comments" title="Comments" aria-label="Comments"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="act-badge" id="comments-badge"></span></button>
+    <span class="grow"></span>
+    <button id="palette-btn" title="Command palette  (⌘K)" aria-label="Command palette"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
+  </nav>
+  <aside class="sidebar" aria-label="Side bar">
+    <div class="pane-head"><span id="side-title">Explorer</span><span class="grow"></span><span id="side-tools"></span></div>
+    <div class="pane-body" id="side-body"></div>
+  </aside>
+  <section class="center">
+    <div class="tabs" id="tabs" role="tablist">
+      <button class="tab" data-view="architecture" role="tab"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h4v10"/></svg>Architecture</button>
+      <button class="tab" data-view="data-model" role="tab"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M9 9v11"/></svg>Data model</button>
+      <button class="tab" data-view="requirements" role="tab"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg>Spec</button>
+      <button class="tab" data-view="source" role="tab" id="source-tab"><svg class="ico" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg><span id="source-tab-label">design-model.toml</span></button>
+      <span class="grow"></span>
+      <button class="tool" data-toggle="insp" title="Toggle Inspector  (⌘⌥B)" aria-label="Toggle Inspector"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16"/></svg></button>
+    </div>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="editor">
+      <div class="view board-view" id="view-architecture"><svg class="board" aria-label="Architecture"></svg></div>
+      <div class="view board-view" id="view-data-model"><svg class="board" aria-label="Data model"></svg></div>
+      <div class="view doc" id="view-requirements"><div class="spec"></div></div>
+      <div class="view source" id="view-source">
+        <div class="src-bar" id="src-bar"></div>
+        <div class="code" id="code"></div>
+      </div>
+      <div class="float controls" id="controls">
+        <button data-scope="focus" title="Only what this feature changes, what that puts at risk, and what it relies on" hidden>Focus</button>
+        <button data-scope="system" title="The whole system, this feature marked" hidden>System</button>
+        <span class="sep" id="scope-sep" hidden></span>
+        <button data-zoom="out" title="Zoom out  (−)" aria-label="Zoom out">−</button>
+        <button data-zoom="fit" title="Fit  (0)" id="pct">100%</button>
+        <button data-zoom="in" title="Zoom in  (+)" aria-label="Zoom in">+</button>
+        <button data-zoom="reset" title="Reset layout" aria-label="Reset layout">↺</button>
+      </div>
+      <div class="notice" id="notice" role="alert"></div>
+    </div>
+    <div class="panel" id="panel">
+      <div class="panel-tabs">
+        <button data-ptab="problems">Problems<span class="n" id="problems-n">0</span></button>
+        <button data-ptab="impact">Impact<span class="n" id="impact-n">0</span></button>
+        <button data-ptab="activity" title="The event log: every review action, and who did it">Activity</button>
+        <span class="grow"></span>
+        <button class="tool" data-toggle="panel" title="Close panel  (⌘J)" aria-label="Close panel">×</button>
+      </div>
+      <div class="panel-body" id="panel-body"></div>
+    </div>
+  </section>
+  <aside class="inspector" aria-label="Inspector">
+    <div class="pane-head"><span>Inspector</span></div>
+    <div class="pane-body"><div class="insp" id="insp"></div></div>
+  </aside>
+</div>
+<footer class="status" id="status"></footer>
+<div class="palette" id="palette" hidden>
+  <div class="pal-box" role="dialog" aria-label="Command palette">
+    <input id="pal-input" placeholder="Go to an element, or run a command" autocomplete="off" spellcheck="false">
+    <div class="pal-list" id="pal-list"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+{ const t = new URLSearchParams(location.search).get("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; }
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const SVG_NS = "http://www.w3.org/2000/svg";
+const BOARDS = ["architecture", "data-model"];
+const VIEW_OF = { component: "architecture", interaction: "architecture", decision: "architecture",
+  entity: "data-model", field: "data-model", relationship: "data-model",
+  story: "requirements", requirement: "requirements" };
+const VIEW_LABEL = { architecture: "Architecture", "data-model": "Data model", requirements: "Spec", source: "Source" };
+const DECO = { A: "Added", M: "Modified", U: "Uses", I: "Impact" };
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("studio:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("studio:" + k, JSON.stringify(v)); } catch {} },
+};
+
+const ui = {
+  state: null, version: null, anchors: new Set(), boards: {},
+  view: store.get("view", "architecture"), selected: null, filter: store.get("filter", "open"),
+  drafts: {}, replying: null, focusComment: null,
+  scope: store.get("scope", "focus"), act: store.get("act", "explorer"), ptab: store.get("ptab", "problems"),
+  punchAt: -1, expanded: new Set(store.get("expanded", ["group:requirements", "group:architecture", "group:data-model", "group:decisions"])),
+  seeded: store.get("expanded", null) !== null,
+  source: { path: null, text: "", key: null, line: null },
+  agent: { listening: false, last_seen: null }, activity: [], activityNext: 0,
+};
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false)
+    n.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return n;
+}
+function sv(tag, attrs = {}, ...kids) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v);
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false)
+    n.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return n;
+}
+// Small line icons by element kind (16px, currentColor).
+const ICONS = {
+  service: "M4 6h16v12H4z M4 10h16", module: "M5 5h14v14H5z", store: "M5 6c0-2 14-2 14 0v12c0 2-14 2-14 0z M5 6c0 2 14 2 14 0",
+  external: "M5 5h14v14H5z", entity: "M4 5h16v14H4z M4 9h16 M9 9v10", field: "M8 12h8", relationship: "M5 12h11 M13 8l4 4-4 4",
+  interaction: "M5 12h11 M13 8l4 4-4 4", decision: "M12 4l8 8-8 8-8-8z", requirement: "M7 4h8l3 3v13H7z M10 11h6 M10 15h6",
+  story: "M7 4h10v16l-5-4-5 4z", context: "M4 6h6l2 2h8v10H4z", command: "M6 8l4 4-4 4 M12 16h6", view: "M4 5h16v14H4z",
+};
+function icon(kind, extra = "") {
+  const d = ICONS[kind] || ICONS.module;
+  return sv("svg", { class: `ico ${extra}`, viewBox: "0 0 24 24" }, ...d.split(" M").map((p, i) => sv("path", { d: (i ? "M" : "") + p,
+    "stroke-dasharray": kind === "external" ? "3 2" : null })));
+}
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), 2200);
+}
+function copy(text, what) {
+  try { navigator.clipboard.writeText(text).then(() => toast(`Copied ${what}`), () => toast("Copy failed")); }
+  catch { toast("Copy failed"); }
+}
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+/* ================= the model, indexed ================= */
+
+function index() {
+  const s = ui.state;
+  if (ui._ix && ui._ix.v === s.version) return ui._ix;
+  const nodes = new Map(), edges = [];
+  for (const kind of BOARDS) {
+    const lay = s.views[kind];
+    if (!lay) continue;
+    for (const n of lay.nodes) nodes.set(n.id, { ...n, view: kind });
+    for (const e of lay.edges) edges.push({ ...e, view: kind });
+  }
+  ui._ix = { v: s.version, nodes, edges };
+  return ui._ix;
+}
+const kindOf = id => id.split(":", 1)[0];
+const refOf = id => id.slice(id.indexOf(":") + 1);
+const ownerOf = id => { const k = kindOf(id); return (k === "field" || k === "relationship") ? `entity:${refOf(id).split(".")[0]}` : id; };
+
+function labelOf(id) {
+  const k = kindOf(id), ref = refOf(id), s = ui.state;
+  if (k === "interaction") return ref.replace("->", " → ");
+  if (k === "story") { const st = s.stories.find(x => x.id === ref); return st ? `${ref} ${st.title}` : ref; }
+  if (k === "decision") return ref;
+  return ref;
+}
+function iconKind(id) {
+  const k = kindOf(id), n = index().nodes.get(id);
+  if (k === "component" && n) return n.style;
+  return k;
+}
+// The source-control decoration of an element for the open feature: A / M / U / D / I or null (tree.decorations).
+const decoOf = id => (ui.state && ui.state.decorations && ui.state.decorations[id]) || null;
+const decoEl = id => { const d = decoOf(id); return d ? el("span", { class: `deco ${d}`, title: DECO[d] }, d) : null; };
+
+function openCounts() {
+  const counts = {};
+  for (const c of ui.state.comments) if (c.status === "open" && !c.orphaned) counts[c.target] = (counts[c.target] || 0) + 1;
+  return counts;
+}
+
+/* ================= canvas engine: draw, drag, pan, zoom ================= */
+
+const focusScope = () => !!(ui.state && ui.state.has_focus && ui.scope === "focus");
+const posKey = kind => `pos:${ui.state.feature}:${kind}:${focusScope() ? "focus" : "system"}`;
+const TOP = 12;
+
+function buildBoard(kind) {
+  const lay = (focusScope() ? ui.state.focus_views : ui.state.views)[kind], svg = $(`#view-${kind} .board`);
+  const b = ui.boards[kind] || (ui.boards[kind] = { kind, svg, view: null });
+  svg.replaceChildren();
+  svg.classList.toggle("scoped", !!ui.state.has_focus && !focusScope());
+  b.lay = lay; b.measured = false;
+  if (!lay) return;
+  const G = lay.geometry, saved = store.get(posKey(kind), {});
+  b.G = G;
+  b.nodes = new Map(lay.nodes.map(n => {
+    const p = saved[n.id];
+    return [n.id, { ...n, x: p ? p[0] : n.x, y: p ? p[1] : n.y }];
+  }));
+  b.rowOf = new Map();  // a decision can sit on several design cards; every copy is one element
+  for (const n of b.nodes.values()) n.rows.forEach((r, i) => {
+    const at = b.rowOf.get(r.id) || [];
+    at.push({ node: n, index: i });
+    b.rowOf.set(r.id, at);
+  });
+  const untiered = id => ui.state.has_focus && !(b.nodes.get(id) || {}).tier;
+  b.world = sv("g", { class: "world" });
+  // Group labels sit above the edges, so an edge crossing a label never takes its double-click.
+  b.layers = { groups: sv("g"), edges: sv("g"), labels: sv("g"), nodes: sv("g"), pins: sv("g") };
+  b.world.append(b.layers.groups, b.layers.edges, b.layers.labels, b.layers.nodes, b.layers.pins);
+  svg.append(markers(), b.world);
+  b.groupEls = lay.groups.map((gr, i) => {
+    const g = sv("g", { class: "group", "data-group": i }, sv("rect", { rx: 12 }));
+    const label = sv("text", { class: "group-label" }, sv("title", {}, `Zoom to ${gr.label}`), gr.label);
+    b.layers.groups.append(g);
+    b.layers.labels.append(sv("g", { class: "group", "data-group": i }, label));
+    return { gr, g, label };
+  });
+  b.edgeEls = lay.edges.map(e => {
+    const quiet = e.from_row && e.from_row.endsWith("." + e.label);
+    const faded = untiered(e.from) || untiered(e.to);
+    const removed = decoOf(e.id) === "D";  // an edge to or from a removed element
+    const g = sv("g", { class: `edge ${e.kind}${quiet ? " quiet" : ""}${faded ? " untiered" : ""}${removed ? " removed" : ""}`, id: e.id, "data-anchor": e.id },
+      sv("title", {}, `${e.label}  (${e.id})`), sv("path", { class: "hit" }), sv("path", { class: "line" }),
+      sv("rect", { class: "label-bg", rx: 4, height: 16 }), sv("text", { class: "elabel" }, e.label));
+    b.layers.edges.append(g);
+    return { e, g };
+  });
+  b.nodeEls = new Map();
+  for (const n of b.nodes.values()) {
+    const g = buildCard(n, G);
+    b.layers.nodes.append(g);
+    b.nodeEls.set(n.id, g);
+    sizeCard(g, n, G);
+  }
+  wireBoard(b);
+}
+
+function markers() {
+  const m = (id, d, cls, w = 10) => sv("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: w, markerHeight: w, orient: "auto-start-reverse", markerUnits: "userSpaceOnUse" },
+    sv("path", { d, class: cls }));
+  const arrow = "M1,1.5 L9,5 L1,8.5 Z", vee = "M1,1.5 L9,5 L1,8.5", crow = "M9,1 L1,5 L9,9 M1,5 L9,5";
+  return sv("defs", {},
+    m("m-arrow", arrow, "marker"), m("m-arrow-on", arrow, "marker on"),
+    m("m-vee", vee, "marker", 11), m("m-vee-on", vee, "marker on", 11),
+    m("m-crow", crow, "marker", 12), m("m-crow-on", crow, "marker on", 12));
+}
+const MARKER = { interaction: "arrow", "has-one": "arrow", "has-many": "crow", references: "vee", "depends-on": "vee" };
+const BADGE_TIP = { Added: "This feature adds it", Modified: "This feature changes it", Uses: "This feature relies on it, unchanged",
+  Removed: "This feature removes it: it leaves the system model when the feature folds",
+  Impact: "Depends on something this feature changes: re-check it" };
+
+function headerOf(n, G) { return n.style === "entity" ? G.entity_header : G.header; }
+
+function buildCard(n, G) {
+  const header = headerOf(n, G), entity = n.style === "entity";
+  const tier = n.tier ? ` tier-${n.tier}${n.change ? " " + n.change : ""}` : ui.state.has_focus ? " untiered" : "";
+  const g = sv("g", { class: `node ${n.style}${n.status ? " " + n.status : ""}${tier}`, id: n.id, "data-anchor": n.id },
+    sv("title", {}, n.tooltip || n.title),
+    sv("rect", { class: "ring", x: -3, y: -3, rx: 10 }),
+    sv("rect", { class: "card", rx: 8 }),
+    sv("text", { class: "title", x: G.pad, y: 23 }, n.title),
+    n.badge ? sv("g", { class: `badge ${n.badge.toLowerCase()}` }, sv("title", {}, BADGE_TIP[n.badge]),
+      sv("rect", { rx: 4, y: 10, height: 18 }), sv("text", { y: 23, "text-anchor": "middle" }, n.badge)) : null,
+    n.subtitle ? sv("text", { class: "subtitle", x: G.pad, y: 40 }, n.subtitle) : null,
+    n.rows.length ? sv("line", { class: "divider", x1: 0, y1: header, y2: header }) : null);
+  n.rows.forEach((r, i) => {
+    const top = header + i * G.row + (entity ? 0 : 3), mid = G.row / 2;
+    g.append(sv("g", { class: `row${r.status ? " " + r.status : ""}`, "data-anchor": r.id, transform: `translate(0 ${top})` },
+      sv("title", {}, r.tooltip || r.label),
+      sv("rect", { class: "row-bg", x: 1, y: 0, height: G.row }),
+      r.status ? sv("circle", { class: "glyph-dot", cx: G.pad + 4, cy: mid, r: 4 }) : null,
+      sv("text", { class: "label", x: r.status ? G.pad + 16 : G.pad, y: mid + 4 }, r.label),
+      r.detail ? sv("text", { class: "detail", y: mid + 4, "text-anchor": "end" }, r.detail) : null));
+  });
+  return g;
+}
+
+function sizeCard(g, n, G) {
+  $(".card", g).setAttribute("width", n.w); $(".card", g).setAttribute("height", n.h);
+  $(".ring", g).setAttribute("width", n.w + 6); $(".ring", g).setAttribute("height", n.h + 6);
+  const div = $(".divider", g); if (div) div.setAttribute("x2", n.w);
+  for (const r of $$(".row-bg", g)) r.setAttribute("width", n.w - 2);
+  for (const t of $$(".detail", g)) t.setAttribute("x", n.w - G.pad);
+  const badge = $(".badge", g);
+  if (badge) {
+    const bw = n.badgeW || n.badge.length * 6.6 + 14, x = n.w - G.pad + 4 - bw;
+    $("rect", badge).setAttribute("x", x); $("rect", badge).setAttribute("width", bw);
+    $("text", badge).setAttribute("x", x + bw / 2);
+  }
+}
+
+// Once a board is visible, widen any design card whose text overflows (fonts differ from the estimate).
+function measureBoard(b) {
+  if (b.measured || !b.lay) return;
+  const G = b.G;
+  for (const n of b.nodes.values()) {
+    const g = b.nodeEls.get(n.id);
+    let need = 0;
+    for (const t of $$(".title, .subtitle", g)) need = Math.max(need, t.getComputedTextLength() + 2 * G.pad);
+    const badgeText = $(".badge text", g);
+    if (badgeText) {
+      n.badgeW = badgeText.getComputedTextLength() + 14;
+      need = Math.max(need, $(".title", g).getComputedTextLength() + 2 * G.pad + n.badgeW + 4);
+    }
+    for (const row of $$(".row", g)) {
+      const label = $(".label", row), detail = $(".detail", row);
+      need = Math.max(need, +label.getAttribute("x") + label.getComputedTextLength() + (detail ? 24 + detail.getComputedTextLength() : 0) + G.pad);
+    }
+    if (need > n.w) n.w = Math.ceil(need);
+    sizeCard(g, n, G);
+    n.titleLen = $(".title", g).getComputedTextLength();
+  }
+  b.measured = true;
+}
+
+// Overview (semantic zoom): below FAR a design card shows only its name, sized to stay legible.
+const FAR = 0.6;
+function setDetail(b) {
+  const k = b.view.k, far = k < FAR;
+  if (!far && !b.far) return;
+  b.far = far;
+  b.svg.classList.toggle("far", far);
+  for (const n of b.nodes.values()) {
+    const t = $(".title", b.nodeEls.get(n.id));
+    if (far) {
+      const len = n.titleLen || n.title.length * 7.8;
+      const size = Math.min(13 / k, 13 * (n.w - 2 * b.G.pad) / len, n.h * 0.45);
+      t.style.fontSize = `${size}px`;
+      t.setAttribute("x", n.w / 2); t.setAttribute("y", n.h / 2 + size * 0.35); t.setAttribute("text-anchor", "middle");
+    } else {
+      t.style.fontSize = "";
+      t.setAttribute("x", b.G.pad); t.setAttribute("y", 23); t.removeAttribute("text-anchor");
+    }
+  }
+  b.groupFont = far ? Math.min(12 / k, 40) : 12;
+  for (const { label } of b.groupEls) label.style.fontSize = far ? `${b.groupFont}px` : "";
+  drawBoard(b);
+}
+
+function rowCenter(b, rowId, copy = 0) {
+  const hit = (b.rowOf.get(rowId) || [])[copy];
+  if (!hit) return null;
+  const { node: n, index } = hit, entity = n.style === "entity";
+  return n.y - n.h / 2 + headerOf(n, b.G) + index * b.G.row + (entity ? 0 : 3) + b.G.row / 2;
+}
+
+function route(b, e) {
+  const a = b.nodes.get(e.from), t = b.nodes.get(e.to);
+  const sy = e.from_row ? rowCenter(b, e.from_row) : a.y;
+  const ey = t.style === "entity" ? t.y - t.h / 2 + b.G.entity_header / 2 : t.y;
+  const aL = a.x - a.w / 2, aR = a.x + a.w / 2, tL = t.x - t.w / 2, tR = t.x + t.w / 2;
+  let sx, ex, sd, ed;
+  if (a === t) return bez([aR, sy], [aR + 56, sy], [aR + 56, ey], [aR, ey]);
+  if (tL >= aR + 12) { sx = aR; ex = tL; sd = 1; ed = -1; }
+  else if (aL >= tR + 12) { sx = aL; ex = tR; sd = -1; ed = 1; }
+  else if (!e.from_row) {
+    const down = t.y > a.y;
+    const y1 = down ? a.y + a.h / 2 : a.y - a.h / 2, y2 = down ? t.y - t.h / 2 : t.y + t.h / 2;
+    const c = Math.max(30, Math.abs(y2 - y1) / 2) * (down ? 1 : -1);
+    return bez([a.x, y1], [a.x, y1 + c], [t.x, y2 - c], [t.x, y2]);
+  } else { sx = aR; ex = tR; sd = 1; ed = 1; }
+  const c = Math.max(40, Math.abs(ex - sx) / 2);
+  return bez([sx, sy], [sx + sd * c, sy], [ex + ed * c, ey], [ex, ey]);
+}
+function bez(p0, p1, p2, p3) {
+  const at = u => [0, 1].map(i => (1 - u) ** 3 * p0[i] + 3 * (1 - u) ** 2 * u * p1[i] + 3 * (1 - u) * u * u * p2[i] + u ** 3 * p3[i]);
+  return { d: `M${p0} C${p1} ${p2} ${p3}`, at };
+}
+const LABEL_TS = [0.5, 0.38, 0.62, 0.28, 0.72];
+function placeLabel(at, w, taken) {
+  const h = 16, hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  for (const t of LABEL_TS) {
+    const [x, y] = at(t), box = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+    if (!taken.some(o => hit(box, o))) { taken.push(box); return [x, y]; }
+  }
+  return at(0.5);
+}
+
+function drawBoard(b) {
+  if (!b.lay) return;
+  const taken = [...b.nodes.values()].map(n => ({ x0: n.x - n.w / 2 - 4, x1: n.x + n.w / 2 + 4, y0: n.y - n.h / 2 - 4, y1: n.y + n.h / 2 + 4 }));
+  for (const n of b.nodes.values()) b.nodeEls.get(n.id).setAttribute("transform", `translate(${n.x - n.w / 2} ${n.y - n.h / 2})`);
+  for (const { e, g } of b.edgeEls) {
+    const r = route(b, e), on = e.id === ui.selected;
+    for (const p of $$("path", g)) p.setAttribute("d", r.d);
+    $(".line", g).setAttribute("marker-end", `url(#m-${MARKER[e.kind] || "arrow"}${on ? "-on" : ""})`);
+    const text = $(".elabel", g);
+    const w = (b.measured ? text.getComputedTextLength() : e.label.length * 6.2) + 10;
+    const [x, y] = g.classList.contains("quiet") ? r.at(0.5) : placeLabel(r.at, w, taken);
+    text.setAttribute("x", x); text.setAttribute("y", y + 4); text.setAttribute("text-anchor", "middle");
+    const bg = $(".label-bg", g);
+    bg.setAttribute("x", x - w / 2); bg.setAttribute("y", y - 8); bg.setAttribute("width", w);
+    e._mid = [x + w / 2, y];
+  }
+  for (const { gr, g, label } of b.groupEls) {
+    const ns = gr.members.map(id => b.nodes.get(id)).filter(Boolean);
+    const x0 = Math.min(...ns.map(n => n.x - n.w / 2)) - 20, x1 = Math.max(...ns.map(n => n.x + n.w / 2)) + 20;
+    const y0 = Math.min(...ns.map(n => n.y - n.h / 2)) - 40, y1 = Math.max(...ns.map(n => n.y + n.h / 2)) + 20;
+    const r = $("rect", g);
+    r.setAttribute("x", x0); r.setAttribute("y", y0); r.setAttribute("width", x1 - x0); r.setAttribute("height", y1 - y0);
+    label.setAttribute("x", x0 + 16); label.setAttribute("y", y0 + 10 + (b.groupFont || 12));
+  }
+  drawPins(b);
+}
+
+function drawPins(b) {
+  if (!b.lay) return;
+  b.layers.pins.replaceChildren();
+  const s = b.far ? Math.min(1 / b.view.k, 2.5) : 1;
+  for (const [id, count] of Object.entries(openCounts())) {
+    const spots = [];
+    if (b.nodes.has(id)) { const n = b.nodes.get(id); spots.push([n.x + n.w / 2, n.y - n.h / 2]); }
+    else if (b.rowOf.has(id)) b.rowOf.get(id).forEach(({ node: n }, i) => spots.push([n.x + n.w / 2 + 14, rowCenter(b, id, i)]));
+    else { const hit = b.edgeEls.find(({ e }) => e.id === id); if (hit && hit.e._mid) spots.push([hit.e._mid[0] + 12, hit.e._mid[1]]); }
+    for (const [x, y] of spots)
+      b.layers.pins.append(sv("g", { class: "pin", "data-anchor": id },
+        sv("title", {}, `${count} open comment${count > 1 ? "s" : ""} on ${id}`), sv("circle", { cx: x, cy: y, r: 9 * s }),
+        sv("text", { x, y: y + 3.5 * s, "text-anchor": "middle", style: `font-size:${10.5 * s}px` }, count)));
+  }
+}
+
+function applyView(b) {
+  const { k, tx, ty } = b.view;
+  b.world.setAttribute("transform", `translate(${tx} ${ty}) scale(${k})`);
+  const host = b.svg.parentElement, step = 24 * k;
+  host.style.backgroundSize = `${step}px ${step}px`;
+  host.style.backgroundPosition = `${tx}px ${ty}px`;
+  if (ui.view === b.kind) { $("#pct").textContent = `${Math.round(k * 100)}%`; renderStatus(); }
+  setDetail(b);
+}
+
+function bounds(b, ids) {
+  const ns = ids ? ids.map(id => b.nodes.get(id)).filter(Boolean) : [...b.nodes.values()];
+  let x0 = Math.min(...ns.map(n => n.x - n.w / 2)), x1 = Math.max(...ns.map(n => n.x + n.w / 2));
+  let y0 = Math.min(...ns.map(n => n.y - n.h / 2)), y1 = Math.max(...ns.map(n => n.y + n.h / 2));
+  if (b.groupEls.length) { x0 -= 20; x1 += 20; y0 -= 40; y1 += 20; }
+  return { x0, y0, x1, y1 };
+}
+function fit(b, animate = false, ids = null, maxK = 1) {
+  const W = b.svg.clientWidth, H = b.svg.clientHeight;
+  if (!W || !b.lay) return;
+  const { x0, y0, x1, y1 } = bounds(b, ids), margin = 32;
+  const k = Math.max(0.3, Math.min(maxK, (W - 2 * margin) / (x1 - x0), (H - TOP - 2 * margin) / (y1 - y0)));
+  moveTo(b, { k, tx: (W - (x1 - x0) * k) / 2 - x0 * k, ty: TOP + (H - TOP - (y1 - y0) * k) / 2 - y0 * k }, animate);
+}
+function neighborhood(b, id) {
+  const ids = new Set([id]);
+  for (const { e } of b.edgeEls) { if (e.from === id) ids.add(e.to); if (e.to === id) ids.add(e.from); }
+  return [...ids];
+}
+const focusCard = (b, id) => fit(b, true, neighborhood(b, id), 1.25);
+const focusGroup = (b, i) => fit(b, true, b.lay.groups[i].members, 1.25);
+function moveTo(b, target, animate) {
+  if (!animate || !b.view || reduceMotion()) { b.view = target; applyView(b); return; }
+  const from = { ...b.view }, t0 = performance.now(), dur = 220;
+  const step = now => {
+    const u = Math.min(1, (now - t0) / dur), e = 1 - (1 - u) ** 3;
+    b.view = { k: from.k + (target.k - from.k) * e, tx: from.tx + (target.tx - from.tx) * e, ty: from.ty + (target.ty - from.ty) * e };
+    applyView(b);
+    if (u < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function zoomAt(b, px, py, factor) {
+  const { k, tx, ty } = b.view, nk = Math.max(0.25, Math.min(2.5, k * factor));
+  b.view = { k: nk, tx: px - (px - tx) * nk / k, ty: py - (py - ty) * nk / k };
+  applyView(b);
+}
+function placed(b, id) { return !!(b && b.lay && (b.nodes.has(id) || b.rowOf.has(id) || b.edgeEls.some(({ e }) => e.id === id))); }
+function centerOn(b, id) {
+  let x, y;
+  if (b.nodes.has(id)) ({ x, y } = b.nodes.get(id));
+  else if (b.rowOf.has(id)) { x = b.rowOf.get(id)[0].node.x; y = rowCenter(b, id, 0); }
+  else { const hit = b.edgeEls.find(({ e }) => e.id === id); if (!hit || !hit.e._mid) return; [x, y] = hit.e._mid; }
+  const W = b.svg.clientWidth, H = b.svg.clientHeight, k = Math.max(b.view.k, 1);
+  moveTo(b, { k, tx: W / 2 - x * k, ty: H / 2 - y * k }, true);
+}
+function savePositions(b) {
+  const out = {};
+  for (const n of b.nodes.values()) out[n.id] = [Math.round(n.x), Math.round(n.y)];
+  store.set(posKey(b.kind), out);
+}
+
+function wireBoard(b) {
+  if (b.wired) return;
+  b.wired = true;
+  const svg = b.svg;
+  svg.addEventListener("pointerover", e => {  // hovering one copy of a decision lights up its other copies
+    const row = e.target.closest && e.target.closest(".row[data-anchor^='decision:']");
+    const id = row ? row.dataset.anchor : null;
+    if (id === b.peer) return;
+    $$(".row.peer", svg).forEach(r => r.classList.remove("peer"));
+    b.peer = id;
+    if (id) $$(".row[data-anchor]", svg).forEach(r => { if (r.dataset.anchor === id) r.classList.add("peer"); });
+  });
+  let frame = 0;
+  const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; drawBoard(b); }); };
+  svg.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || !b.lay) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const nodeEl = e.target.closest(".node"), anchorEl = e.target.closest("[data-anchor]");
+    const node = nodeEl ? b.nodes.get(nodeEl.id) : null, label = e.target.closest(".group-label");
+    b.drag = { x: e.clientX, y: e.clientY, moved: false, node, orig: node && [node.x, node.y], view: { ...b.view },
+      anchor: anchorEl ? anchorEl.dataset.anchor : null, group: label ? +label.parentNode.dataset.group : null };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener("pointermove", e => {
+    const d = b.drag;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    if (!d.moved) {
+      d.moved = true;
+      svg.classList.add(d.node ? "dragging" : "panning");
+      if (d.node) b.nodeEls.get(d.node.id).classList.add("moving");
+    }
+    if (d.node) {
+      d.node.x = d.orig[0] + dx / b.view.k; d.node.y = d.orig[1] + dy / b.view.k;
+      b.layers.nodes.append(b.nodeEls.get(d.node.id));
+      redraw();
+    } else {
+      b.view = { ...d.view, tx: d.view.tx + dx, ty: d.view.ty + dy };
+      applyView(b);
+    }
+  });
+  const end = () => {
+    const d = b.drag;
+    if (!d) return;
+    b.drag = null;
+    svg.classList.remove("dragging", "panning");
+    $$(".moving", svg).forEach(n => n.classList.remove("moving"));
+    if (!d.moved && d.group !== null) focusGroup(b, d.group);
+    else if (!d.moved) select(d.anchor);
+    else if (d.node) savePositions(b);
+    if (ui.deferred) { ui.deferred = false; refresh(); }
+  };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("dblclick", e => {
+    if (!b.lay) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY) || e.target;  // pointer capture retargets clicks
+    const nodeEl = under.closest(".node"), groupEl = under.closest(".group");
+    if (nodeEl) focusCard(b, nodeEl.id);
+    else if (groupEl) focusGroup(b, +groupEl.dataset.group);
+    else fit(b, true);
+  });
+  svg.addEventListener("wheel", e => {
+    if (!b.lay || !b.view) return;
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) { const r = svg.getBoundingClientRect(); zoomAt(b, e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.01)); }
+    else { b.view = { ...b.view, tx: b.view.tx - e.deltaX, ty: b.view.ty - e.deltaY }; applyView(b); }
+  }, { passive: false });
+}
+
+function showBoard(kind) {
+  const b = ui.boards[kind];
+  if (!b || !b.lay) return;
+  measureBoard(b);
+  drawBoard(b);
+  if (!b.view) fit(b); else applyView(b);
+}
+
+/* ================= render: the whole workbench ================= */
+
+function render() {
+  const s = ui.state;
+  document.title = s.title === "spec-studio" ? "spec-studio" : `${s.title} – spec-studio`;
+  const notice = $("#notice");
+  notice.textContent = s.error || ""; notice.classList.toggle("on", !!s.error);
+  ui.anchors = new Set(s.anchors);
+  if (ui.selected && !ui.anchors.has(ui.selected)) ui.selected = null;
+  for (const n of $$("[data-scope], #scope-sep")) n.hidden = !s.has_focus;
+  for (const kind of BOARDS) buildBoard(kind);
+  renderSpec(); renderSide(); renderPanel(); renderInspector(); renderStatus(); showView(ui.view, false);
+}
+
+function setScope(scope) {
+  ui.scope = scope; store.set("scope", scope);
+  for (const b of Object.values(ui.boards)) { b.view = null; b.far = false; }  // a fresh fit decides the overview again
+  render();
+}
+
+/* ---- side bar: Explorer / Changes / Comments ---- */
+
+function renderSide() {
+  for (const b of $$(".activity [data-act]")) b.classList.toggle("on", b.dataset.act === ui.act && !document.body.classList.contains("no-side"));
+  const s = ui.state, counts = openCounts();
+  const changed = s.has_focus ? [...index().nodes.values()].filter(n => n.tier === "change").length : 0;
+  $("#changes-badge").textContent = changed || "";
+  const open = s.comments.filter(c => c.status === "open").length;
+  $("#comments-badge").textContent = open || "";
+  const title = { explorer: s.title.toUpperCase(), changes: "Changes", comments: "Comments" }[ui.act];
+  $("#side-title").textContent = title;
+  $("#side-tools").replaceChildren();
+  const body = $("#side-body");
+  if (ui.act === "explorer") body.replaceChildren(renderTree(counts));
+  else if (ui.act === "changes") body.replaceChildren(renderChanges());
+  else body.replaceChildren(renderCommentsList());
+}
+
+function treeRow(key, depth, opts) {
+  const { anchor, label, mono, meta, icon: ik, count, kids, section, labelDeco, extra } = opts;
+  const open = kids && ui.expanded.has(key);
+  const row = el("div", { class: `tr${section ? " section" : ""}${open ? " open" : ""}${anchor && anchor === ui.selected ? " selected" : ""}`,
+    style: `--d:${depth}`, "data-key": key, "data-anchor": anchor || null, title: anchor || label },
+    el("span", { class: "tw" }, kids ? sv("svg", { viewBox: "0 0 10 10" }, sv("path", { d: "M3 2l4 3-4 3", fill: "none", stroke: "currentColor", "stroke-width": 1.4 })) : null),
+    ik ? icon(ik) : null,
+    el("span", { class: `tl${mono ? " mono" : ""}${labelDeco ? " " + labelDeco : ""}` }, label),
+    meta ? el("span", { class: "tm" }, meta) : null,
+    extra || null,
+    count ? el("span", { class: "tc", title: `${count} open comment${count > 1 ? "s" : ""}` }, count) : null,
+    anchor ? decoEl(anchor) : null);
+  return open ? [row, kids()] : [row];
+}
+
+// One row per server TreeItem (tree.explorer_tree / tree.changes_tree); comment counts overlay by id.
+function itemRow(it, depth, counts) {
+  const element = !it.id.startsWith("group:"), k = element ? kindOf(it.id) : null;
+  const check = it.checked === true ? el("span", { class: "ok", title: `Checked by ${ui.state.evidence[refOf(it.id)]}` }, "✓")
+    : it.checked === false ? el("span", { class: "todo", title: "No Scenario checks it" }, "○") : null;
+  return treeRow(it.id, depth, {
+    anchor: element ? it.id : null, label: it.label, meta: it.description, section: depth === 0 && !element,
+    icon: element ? iconKind(it.id) : depth > 0 ? "context" : null,  // a folder below the top level
+    count: element ? counts[it.id] : null,
+    labelDeco: k === "component" || k === "entity" ? it.decoration : null, extra: check,
+    kids: it.children.length ? () => it.children.map(c => itemRow(c, depth + 1, counts)) : null });
+}
+
+function renderTree(counts) {
+  const s = ui.state, tree = focusScope() ? s.explorer.focus : s.explorer.system;
+  if (!ui.seeded) {  // first visit: the top groups and every context folder open
+    const open = items => items.forEach(it => { if (it.kind === "group" || it.kind === "context") { ui.expanded.add(it.id); open(it.children); } });
+    open(tree); ui.seeded = true; store.set("expanded", [...ui.expanded]);
+  }
+  return el("div", { class: "tree" }, tree.map(it => itemRow(it, 0, counts)));
+}
+
+function renderChanges() {
+  const s = ui.state;
+  if (!s.has_focus) return el("p", { class: "empty-note" }, "This model has no base, so there is no delta. A feature model names its system model with `base`.");
+  if (!ui._chgInit) { s.changes.forEach(g => ui.expanded.add(g.id)); ui._chgInit = true; }
+  return el("div", { class: "tree changes" }, s.changes.map(g => itemRow(g, 0, {})));
+}
+
+function renderCommentsList() {
+  const s = ui.state, wrap = el("div", {});
+  const counts = { open: 0, resolved: 0, all: s.comments.length };
+  for (const c of s.comments) counts[c.status]++;
+  const filters = el("div", { class: "filters" }, ["open", "resolved", "all"].map(f =>
+    el("button", { class: f === ui.filter ? "on" : "", "data-filter": f }, `${f[0].toUpperCase()}${f.slice(1)} ${counts[f]}`)));
+  const shown = s.comments.filter(c => ui.filter === "all" || c.status === ui.filter);
+  wrap.append(filters, shown.length ? el("div", { class: "threads" }, shown.map(c => thread(c, true)))
+    : el("p", { class: "empty-note" }, s.comments.length ? `No ${ui.filter} comments.` : "No comments yet. Select an element and press Enter to comment."));
+  return wrap;
+}
+
+/* ---- tabs, breadcrumbs, spec, source ---- */
+
+function showView(kind, remember = true) {
+  ui.view = kind;
+  if (remember) store.set("view", kind);
+  for (const b of $$("#tabs [data-view]")) { const on = b.dataset.view === kind; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }
+  for (const v of $$(".view")) v.classList.toggle("on", v.id === `view-${kind}`);
+  $("#controls").style.visibility = BOARDS.includes(kind) ? "visible" : "hidden";
+  for (const btn of $$("[data-scope]")) btn.classList.toggle("on", btn.dataset.scope === (focusScope() ? "focus" : "system"));
+  if (BOARDS.includes(kind)) showBoard(kind);
+  if (kind === "source") renderSource();
+  renderCrumbs(); renderStatus();
+}
+
+function renderCrumbs() {
+  const s = ui.state, parts = [];
+  const seg = (label, onclick) => el("button", { onclick }, label);
+  parts.push(seg(s.title, () => showView(ui.view === "source" ? "architecture" : ui.view)));
+  parts.push(seg(VIEW_LABEL[ui.view] + (ui.view === "source" && ui.source.path ? ` · ${ui.source.path}` : ""), () => {
+    const b = ui.boards[ui.view]; if (b && b.view) fit(b, true); }));
+  if (ui.selected) {
+    const owner = ownerOf(ui.selected), n = index().nodes.get(owner);
+    if (n && n.context) parts.push(seg(n.context, () => {
+      const b = ui.boards[n.view]; if (!b || !b.lay) return; const i = b.lay.groups.findIndex(g => g.label === n.context);
+      if (i >= 0) { showView(n.view); focusGroup(b, i); } }));
+    if (owner !== ui.selected) parts.push(seg(labelOf(owner), () => reveal(owner)));
+    parts.push(seg(labelOf(ui.selected), () => reveal(ui.selected)));
+  }
+  $("#crumbs").replaceChildren(...parts.flatMap((p, i) => i ? [el("span", { class: "sep" }, "›"), p] : [p]));
+}
+
+function ears(text) {
+  return text.split(/\b(WHEN|WHILE|IF|WHERE|THEN|THE|SHALL)\b/).map((part, i) => i % 2 ? el("span", { class: "ears" }, part) : part);
+}
+function renderSpec() {
+  const s = ui.state, root = $("#view-requirements .spec");
+  const row = (anchor, id, text, meta) => el("div", { class: "srow", "data-anchor": anchor, title: anchor },
+    el("span", { class: "id mono" }, id), el("span", { class: "text" }, text), el("span", { class: "meta" }, meta || ""));
+  const nfrs = s.requirements.filter(r => r.kind === "non-functional");
+  root.replaceChildren(...[
+    el("h1", {}, s.title),
+    s.summary ? el("p", { class: "summary" }, s.summary.trim()) : null,
+    el("h2", {}, "Functional requirements"),
+    s.stories.map(st => [
+      el("h3", { "data-anchor": `story:${st.id}`, title: `story:${st.id}` }, el("span", { class: "mono" }, st.id), el("span", {}, st.title)),
+      el("div", { class: "rows" }, s.requirements.filter(r => r.story === st.id).map(r => row(`requirement:${r.id}`, r.id, ears(r.statement),
+        s.evidence[r.id] ? el("span", { class: "ev", title: "The Scenario that checks it" }, `✓ ${s.evidence[r.id]}`) : "unchecked"))),
+    ]),
+    nfrs.length ? [el("h2", {}, "Non-functional requirements"),
+      el("div", { class: "rows" }, nfrs.map(r => row(`requirement:${r.id}`, r.id, r.statement, r.category)))] : null,
+    s.decisions.length ? [el("h2", {}, "Decisions"),
+      el("div", { class: "rows" }, s.decisions.map(d => row(`decision:${d.id}`, "", d.question || d.title,
+        [el("i", { class: `glyph ${d.status}` }), d.chosen ? `${d.status}: ${d.chosen}` : d.status])))] : null,
+  ].flat(Infinity).filter(Boolean));
+}
+
+function defOf(id) {
+  const d = ui.state.definitions[id];
+  if (!d) return null;
+  const i = d.lastIndexOf(":");
+  return { path: d.slice(0, i), line: +d.slice(i + 1) };
+}
+const editorLink = (path, line) => `vscode://file/${ui.state.repo_root}/${path}:${line}`;
+const shortPath = path => path.split("/").slice(-2).join("/");  // every model file is design-model.toml
+// The model files the source view switches between: the feature's, each folded model before it
+// (named by its feature), and the snapshot.
+const modelFiles = s => [["Feature model", s.files.model], ...(s.files.folded || []).map(p => [p.split("/").slice(-2)[0], p]),
+  ["System model", s.files.base]].filter(([, p]) => p);
+
+async function goToDefinition(id) {
+  const d = id && defOf(id);
+  if (!d) { toast(id ? `No definition found for ${id}` : "Select an element first"); return; }
+  await openSource(d.path, d.line);
+}
+async function openSource(path, line) {
+  ui.source.path = path; ui.source.line = line;
+  showView("source");
+  await loadSource();
+  renderSource(true);
+}
+async function loadSource() {
+  const path = ui.source.path || ui.state.files.model;
+  const key = `${path}@${ui.state.version.split(":")[0]}:${ui.state.version.split(":")[2]}`;
+  if (ui.source.key === key) return;
+  try {
+    const r = await api(`/api/source?path=${encodeURIComponent(path)}`);
+    ui.source = { ...ui.source, path, text: r.text, key };
+  } catch (e) { ui.source = { ...ui.source, path, text: null, key }; }
+}
+function tokenize(line) {
+  const m = line.match(/^(\s*)(#.*)$/);
+  if (m) return [m[1], el("span", { class: "tok-c" }, m[2])];
+  const h = line.match(/^(\s*)(\[\[?[^\]]+\]\]?)(.*)$/);
+  if (h) return [h[1], el("span", { class: "tok-h" }, h[2]), h[3]];
+  const out = [];
+  const kv = line.match(/^(\s*)([A-Za-z_][\w-]*)(\s*=\s*)(.*)$/);
+  let rest = line;
+  if (kv) { out.push(kv[1], el("span", { class: "tok-k" }, kv[2]), kv[3]); rest = kv[4]; }
+  const re = /("(?:[^"\\]|\\.)*")|(\b(?:true|false)\b|\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w-]*)(?=\s*=)/g;
+  let last = 0, t;
+  while ((t = re.exec(rest))) {
+    out.push(rest.slice(last, t.index));
+    out.push(el("span", { class: t[1] ? "tok-s" : t[2] ? "tok-n" : "tok-k" }, t[0]));
+    last = re.lastIndex;
+  }
+  out.push(rest.slice(last));
+  return out;
+}
+function renderSource(scroll = false) {
+  const s = ui.state, path = ui.source.path || s.files.model;
+  const files = modelFiles(s);
+  $("#source-tab-label").textContent = shortPath(path);
+  const sel = ui.selected && defOf(ui.selected);
+  const hlLine = sel && sel.path === path ? sel.line : (ui.source.line || null);
+  $("#src-bar").replaceChildren(
+    ...files.map(([label, p]) => el("button", { class: p === path ? "on" : "", title: p, onclick: async () => { ui.source.path = p; ui.source.line = null; await loadSource(); renderSource(); } },
+      label)),
+    el("span", { class: "grow" }),
+    el("span", { class: "mono" }, path),
+    el("a", { href: editorLink(path, hlLine || 1), title: "Open in VS Code", style: "margin-left:12px;color:inherit" }, "Open in editor ↗"));
+  const code = $("#code");
+  if (ui.source.text === null) { code.replaceChildren(el("p", { class: "src-note" }, `Cannot read ${path}.`)); return; }
+  if (!ui.source.text) { loadSource().then(() => renderSource(scroll)); return; }
+  const lineDefs = {};
+  for (const [id, d] of Object.entries(s.definitions)) {
+    const i = d.lastIndexOf(":"); if (d.slice(0, i) === path) (lineDefs[d.slice(i + 1)] = lineDefs[d.slice(i + 1)] || id);
+  }
+  code.replaceChildren(...ui.source.text.split("\n").map((line, i) => {
+    const n = i + 1, def = lineDefs[n];
+    return el("div", { class: `ln${def ? " def" : ""}${n === hlLine ? " hl" : ""}`, "data-line": n, "data-def": def || null, title: def || null },
+      el("span", { class: "no" }, n), ...tokenize(line));
+  }));
+  if (scroll || hlLine) { const hl = $(".ln.hl", code); if (hl) hl.scrollIntoView({ block: "center" }); }
+}
+
+/* ---- inspector: the selected element ---- */
+
+function renderInspector() {
+  const box = $("#insp"), s = ui.state, id = ui.selected;
+  if (!id) {
+    const k = (mac, other) => isMac ? mac : other;
+    box.replaceChildren(el("p", { class: "none", style: "margin-top:4px" }, s.error ? "Fix the model error to inspect elements." : "Select an element on a canvas, in the Explorer, or with ⌘K."),
+      el("div", { class: "keys" },
+        el("kbd", {}, k("⌘K", "Ctrl+K")), "Go to anything",
+        el("kbd", {}, "F8"), "Next problem (Shift+F8 back)",
+        el("kbd", {}, "F12"), "Go to definition",
+        el("kbd", {}, "Enter"), "Comment on the selection",
+        el("kbd", {}, "F"), "Focus the selection",
+        el("kbd", {}, "0"), "Fit the canvas",
+        el("kbd", {}, k("⌘B", "Ctrl+B")), "Toggle side bar",
+        el("kbd", {}, k("⌘J", "Ctrl+J")), "Toggle panel"));
+    return;
+  }
+  const k = kindOf(id), ix = index(), n = ix.nodes.get(id), deco = decoOf(id), def = defOf(id);
+  const link = (target, sub) => el("button", { class: "link", onclick: () => reveal(target), title: target },
+    icon(iconKind(target)), el("span", { class: "lb" }, labelOf(target)), decoEl(target), sub ? el("span", { class: "via" }, sub) : null);
+  const section = (title, items, count = true) => items.length ? [el("h3", {}, el("span", {}, title), count ? el("span", {}, items.length) : null), el("div", { class: "links" }, items)] : null;
+  const parts = [];
+  parts.push(el("div", { class: "head" }, icon(iconKind(id)), el("h2", {}, labelOf(id)), deco ? el("span", { class: `pill ${deco}` }, DECO[deco]) : null));
+  parts.push(el("div", { class: "eid" }, el("span", { class: "mono" }, id), el("button", { onclick: () => copy(id, id), title: "Copy element id" }, "copy")));
+  let desc = null;
+  if (n) desc = n.tooltip;
+  if (k === "requirement") { const r = s.requirements.find(x => x.id === refOf(id)); desc = r ? ears(r.statement) : null; }
+  if (k === "decision") { const d = s.decisions.find(x => x.id === refOf(id)); desc = d ? (d.question || d.title) : null; }
+  if (k === "story") { const st = s.stories.find(x => x.id === refOf(id)); desc = st ? st.title : null; }
+  if (k === "field") { const owner = ix.nodes.get(ownerOf(id)); const row = owner && owner.rows.find(r => r.id === id); desc = row ? row.tooltip : null; }
+  if (desc) parts.push(el("p", { class: "desc" }, desc));
+  parts.push(el("h3", {}, "Definition"));
+  parts.push(def ? el("div", { class: "def" },
+      el("button", { onclick: () => openSource(def.path, def.line), title: `${def.path}:${def.line}  (F12)` }, `${shortPath(def.path)}:${def.line}`),
+      el("a", { href: editorLink(def.path, def.line), title: `Open ${def.path}:${def.line} in VS Code` }, "Open in editor ↗"))
+    : el("p", { class: "none", style: "margin:0" }, "Not declared in a model file (derived)."));
+  const paths = Object.assign({}, ...BOARDS.map(v => s.impact_paths[v] || {}));
+  if (paths[id]) parts.push(el("h3", {}, "Why impacted"), el("div", { class: "chain" },
+    paths[id].flatMap((p, i) => i ? [el("span", { class: "arr" }, "→"), el("button", { onclick: () => reveal(p) }, refOf(p))] : [el("button", { onclick: () => reveal(p) }, refOf(p))]),
+    el("span", { class: "via" }, " depends on a change")));
+  const touch = s.touches.find(t => t.id === id);
+  if (touch && touch.note) parts.push(el("h3", {}, touch.change === "modify" ? "What this feature changes" : "How this feature uses it"), el("p", { class: "desc", style: "margin:0" }, touch.note));
+  if (n) {
+    const out = ix.edges.filter(e => e.from === id), into = ix.edges.filter(e => e.to === id);
+    parts.push(section("Depends on", out.map(e => link(e.to, e.label))));
+    parts.push(section("Used by", into.map(e => link(e.from, e.label))));
+    if (n.view === "data-model") parts.push(section("Fields", n.rows.filter(r => kindOf(r.id) === "field").map(r => link(r.id, r.detail))));
+  }
+  if (k === "requirement") {
+    const r = s.requirements.find(x => x.id === refOf(id));
+    if (r) {
+      parts.push(el("h3", {}, "Check"), el("p", { class: "desc", style: "margin:0" }, s.evidence[r.id]
+        ? el("button", { class: "chip", onclick: () => toast(`Scenario at ${s.evidence[r.id]}`) }, `✓ ${s.evidence[r.id]}`) : "No Scenario checks it yet."));
+      parts.push(section("Touches", (r.touches || []).map(t => link(t))));
+      if (r.story) parts.push(section("Story", [link(`story:${r.story}`)], false));
+    }
+  }
+  if (k === "decision") {
+    const d = s.decisions.find(x => x.id === refOf(id));
+    if (d) {
+      parts.push(el("dl", { class: "kv" }, el("dt", {}, "Status"), el("dd", {}, d.status + (d.chosen ? ` (${d.chosen})` : ""))));
+      if (d.context) parts.push(el("h3", {}, "Context"), el("p", { class: "desc", style: "margin:0" }, d.context));
+      if (d.options.length) parts.push(el("h3", {}, el("span", {}, "Options"), el("span", {}, d.options.length)), d.options.map(o => {
+        const isChosen = d.chosen === o.name, decided = d.status !== "open";
+        return el("div", { class: `opt${isChosen ? " chosen" : decided && d.chosen ? " muted" : ""}` },
+          el("div", { class: "oh" }, el("span", { class: "mono" }, o.name),
+            d.recommended === o.name ? el("span", { class: "rec", title: "The agent's recommendation" }, "Recommended") : null,
+            isChosen ? el("span", { class: "rec done" }, "Chosen")
+              : el("button", { class: `btn${d.recommended === o.name && !decided ? " primary" : ""}`, onclick: () => choose(d.id, o.name),
+                  title: "Post this choice; the agent records it in the model" }, "Choose")),
+          el("p", {}, o.summary), o.tradeoffs ? el("p", { class: "trade" }, o.tradeoffs) : null);
+      }));
+      else if (d.status === "open") parts.push(el("p", { class: "none" }, "No options written down yet: ask the agent in a comment."));
+      if (d.options.length && d.status === "open" && !d.recommended) parts.push(el("p", { class: "none" }, "No recommendation yet: ask the agent in a comment."));
+      parts.push(section("Affects", d.affects.map(a => link(a))));
+    }
+  }
+  const traced = s.requirements.filter(r => (r.touches || []).some(t => t === id || ownerOf(t) === id));
+  parts.push(section("Traced by", traced.map(r => link(`requirement:${r.id}`, r.statement.slice(0, 40) + "…"))));
+  const decided = s.decisions.filter(d => d.affects.some(a => a === id || ownerOf(a) === id));
+  if (k !== "decision") parts.push(section("Decisions", decided.map(d => link(`decision:${d.id}`, d.status))));
+  // comments on this element
+  const threads = s.comments.filter(c => c.target === id);
+  parts.push(el("h3", {}, el("span", {}, "Comments"), el("span", {}, threads.length || "")));
+  parts.push(composer(id));
+  if (threads.length) parts.push(el("div", { class: "threads", style: "padding:6px 0 0;margin:0 -10px" }, threads.map(c => thread(c, false))));
+  const focusedDraft = document.activeElement && document.activeElement.id === "new-body";
+  box.replaceChildren(...parts.flat(Infinity).filter(Boolean));
+  if (focusedDraft) { const ta = $("#new-body"); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
+}
+
+function composer(id) {
+  const ta = el("textarea", { placeholder: "Add a comment", id: "new-body", "aria-label": "New comment" });
+  ta.value = ui.drafts["new:" + id] || "";
+  ta.addEventListener("input", () => { ui.drafts["new:" + id] = ta.value; });
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) postComment(); if (e.key === "Escape") ta.blur(); });
+  return el("div", {}, ta, el("div", { class: "actions" }, el("span", { class: "hint" }, isMac ? "⌘ Enter" : "Ctrl Enter"),
+    el("button", { class: "btn primary", onclick: postComment }, "Comment")));
+}
+
+function thread(c, showTarget) {
+  const replying = ui.replying === c.id;
+  let box = null;
+  if (replying) {
+    box = el("textarea", { placeholder: "Reply", "aria-label": `Reply to ${c.id}` });
+    box.value = ui.drafts["reply:" + c.id] || "";
+    box.addEventListener("input", () => { ui.drafts["reply:" + c.id] = box.value; });
+    box.addEventListener("keydown", e => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) act(c.id, "reply", box.value);
+      if (e.key === "Escape") { ui.replying = null; renderSide(); renderInspector(); }
+    });
+    setTimeout(() => box.focus(), 0);
+  }
+  const state = c.orphaned ? "orphaned" : c.status;
+  const lastAuthor = c.thread.length ? c.thread[c.thread.length - 1].author : (c.author || "engineer");  // the root's opener
+  const waiting = c.status === "open" && lastAuthor !== "agent";
+  return el("div", { class: `thread ${c.status}${c.id === ui.focusComment ? " focus" : ""}` },
+    el("div", { class: "th" }, el("i", { class: `dot ${state}`, title: state }),
+      waiting ? el("span", { class: "waiting", title: ui.agent.listening ? "An agent is listening and will answer" : "No agent is listening: run foundry studio <feature> --wait" },
+        ui.agent.listening ? "waiting for the agent" : "no agent listening") : null,
+      showTarget ? el("button", { class: `chip${c.orphaned ? " gone" : ""}`, onclick: () => c.orphaned ? toast(`${c.target} is no longer in the model`) : reveal(c.target) }, c.target)
+        : el("span", {}, c.id),
+      el("span", { class: "time", title: c.created_at }, c.created_at.slice(5, 16).replace("T", " "))),
+    el("div", { class: "body" }, c.body),
+    c.thread.map(r => el("div", { class: `reply ${r.author}` }, el("div", { class: "who" }, r.author === "agent" ? "Agent" : "Engineer"), el("div", { class: "text" }, r.body))),
+    box,
+    el("div", { class: "actions" },
+      replying ? [el("button", { class: "btn primary", onclick: () => act(c.id, "reply", box.value) }, "Reply"),
+        el("button", { class: "link-btn", onclick: () => { ui.replying = null; renderSide(); renderInspector(); } }, "Cancel")]
+        : el("button", { class: "link-btn", onclick: () => { ui.replying = c.id; renderSide(); renderInspector(); } }, "Reply"),
+      el("button", { class: "link-btn", onclick: () => act(c.id, c.status === "open" ? "resolve" : "reopen") }, c.status === "open" ? "Resolve" : "Reopen")));
+}
+
+/* ---- bottom panel: Problems / Impact ---- */
+
+const SEV = {
+  decide: "M12 4l8 8-8 8-8-8z", resolve: "M4 5h16v11H9l-5 4z", rename: "M5 19h4L19 9l-4-4L5 15z", regenerate: "M20 12a8 8 0 1 1-2.3-5.7 M20 4v4h-4", check: "M5 5h14v14H5z", error: "M12 3l9 16H3z M12 9v4 M12 16v.5",
+};
+const sevIcon = k => sv("svg", { class: "ico", viewBox: "0 0 24 24" }, ...SEV[k].split(" M").map((p, i) => sv("path", { d: (i ? "M" : "") + p })));
+
+function renderPanel() {
+  const s = ui.state, items = s.punch || [];
+  const paths = BOARDS.flatMap(v => Object.entries(s.impact_paths[v] || {}));
+  $("#problems-n").textContent = items.length + (s.error ? 1 : 0);
+  $("#impact-n").textContent = paths.length;
+  for (const b of $$(".panel-tabs [data-ptab]")) b.classList.toggle("on", b.dataset.ptab === ui.ptab);
+  const body = $("#panel-body");
+  if (ui.ptab === "activity") { renderActivity(); return; }
+  if (ui.ptab === "impact") {
+    body.replaceChildren(...(paths.length ? paths.map(([id, path]) => el("div", { class: "prow", "data-anchor": id },
+      el("span", { class: "sev" }, el("span", { class: "deco I" }, "I")),
+      el("span", { class: "msg" }, el("span", { class: "id" }, refOf(id)),
+        el("span", { class: "path" }, "depends on ", path.slice(1).map((p, i) => [i ? " → " : "", el("b", {}, refOf(p))]), " (", DECO[decoOf(path[path.length - 1])] || "change", ")")),
+      el("span", { class: "loc" }, VIEW_LABEL[VIEW_OF[kindOf(id)]])))
+      : [el("p", { class: "empty-note" }, s.has_focus ? "Nothing depends on this feature's changes." : "Impact needs a feature model with a base.")]));
+    return;
+  }
+  const rows = [];
+  if (s.error) rows.push(el("div", { class: "prow group" }, "Model"), el("div", { class: "prow" }, el("span", { class: "sev error" }, sevIcon("error")),
+    el("span", { class: "msg" }, s.error.split("\n").slice(1).map(x => x.trim()).join("; ") || s.error)));
+  for (const [kind, title] of [["decide", "Decisions"], ["resolve", "Comments"], ["rename", "Names"], ["regenerate", "Out of date"], ["check", "Unchecked criteria"]]) {
+    const group = items.map((it, i) => [it, i]).filter(([it]) => it.kind === kind);
+    if (!group.length) continue;
+    rows.push(el("div", { class: "prow group" }, `${title} (${group.length})`));
+    for (const [it, i] of group) rows.push(el("div", { class: `prow${i === ui.punchAt ? " current" : ""}`, "data-punch": i, title: it.reason },
+      el("span", { class: `sev ${kind}` }, sevIcon(kind)),
+      el("span", { class: "msg" }, el("span", { class: "id" }, it.target.startsWith("view:") ? VIEW_LABEL[it.target.slice(5)] : it.target), it.reason),
+      it.location ? el("button", { class: "loc", title: "Go to source", onclick: e => { e.stopPropagation(); const [p, line] = locationOf(it.location);
+        if (modelFiles(s).some(([, f]) => f === p)) openSource(p, line);
+        else if (it.target.startsWith("view:")) location.href = editorLink(p, line);  // a spec file: open it in the editor
+        else goToDefinition(it.target); } }, it.location) : null));
+  }
+  body.replaceChildren(...(rows.length ? rows : [el("p", { class: "empty-note" }, "No problems. Ready: decisions settled, comments resolved, every criterion checked by a Scenario.")]));
+}
+
+async function loadActivity() {
+  try {
+    const r = await api(`/api/events?since=${ui.activityNext}`);
+    if (r.next < ui.activityNext) { ui.activity = []; }  // the log was reset
+    ui.activity = ui.activity.concat(r.events).slice(-500);
+    ui.activityNext = r.next;
+  } catch {}
+}
+function renderActivity() {
+  const body = $("#panel-body");
+  if (!ui.activity.length) { body.replaceChildren(el("p", { class: "empty-note" }, "No events yet. Comments, replies, reloads, and selections appear here.")); return; }
+  const stick = body.scrollTop + body.clientHeight >= body.scrollHeight - 4;
+  body.replaceChildren(...ui.activity.map(e => {
+    const d = e.detail || {};
+    const what = e.event === "problems.changed" ? `${d.total} left` : e.event === "model.reloaded" ? (d.ok ? "loads" : "error") : d.body || "";
+    return el("div", { class: "act-row", title: JSON.stringify(e) },
+      el("span", { class: "when" }, (e.occurred_at || e.ts || "").slice(11, 19)),  // ts: lines written before the rename
+      el("span", { class: `who ${e.actor}` }, e.actor),
+      el("span", { class: "what" }, e.event),
+      el("span", { class: "detail" }, e.target ? el("button", { onclick: () => reveal(e.target) }, e.target) : null, e.comment ? `${e.comment}  ` : "", what));
+  }));
+  if (stick) body.scrollTop = body.scrollHeight;
+}
+
+function goToProblem(i) {
+  const items = ui.state.punch || [];
+  if (!items.length) { toast("No problems: ready"); return; }
+  ui.punchAt = (i + items.length) % items.length;
+  ui.ptab = "problems"; store.set("ptab", "problems");
+  document.body.classList.remove("no-panel");
+  renderPanel();
+  reveal(items[ui.punchAt].target);
+  const row = $(`#panel-body [data-punch="${ui.punchAt}"]`);
+  if (row) row.scrollIntoView({ block: "nearest" });
+}
+
+/* ---- status bar ---- */
+
+function renderStatus() {
+  const s = ui.state;
+  if (!s) return;
+  const items = s.punch || [], by = k => items.filter(i => i.kind === k).length;
+  const b = ui.boards[ui.view];
+  const left = [
+    s.branch ? el("span", { class: "item", title: "Branch" }, icon("story"), s.branch) : null,
+    s.fold ? el("span", { class: "item", title: `Folded into the system model on ${s.fold.folded_on} (${s.fold.checksum.slice(0, 19)}…); it loads against the system as it stood before its fold` },
+      icon("context"), `Folded ${s.fold.folded_on}`) : null,
+    el("button", { title: s.error ? "The model does not load: see Problems" : "The model loads", onclick: () => togglePanel(true, "problems") },
+      s.error ? el("span", { class: "bad" }, "✕ Model error") : el("span", { class: "ok" }, "✓ Model")),
+    el("button", { title: "Problems: decisions, comments, names to spell out, out-of-date spec blocks, unchecked criteria (F8)", onclick: () => togglePanel(true, "problems") },
+      sevIcon("decide"), by("decide"), sevIcon("resolve"), by("resolve"), sevIcon("rename"), by("rename"), sevIcon("regenerate"), by("regenerate"), sevIcon("check"), by("check")),
+    items.length ? null : el("span", { class: "item ok" }, "Ready"),
+  ];
+  const right = [
+    ui.selected ? el("span", { class: "item mono" }, ui.selected) : null,
+    s.has_focus && BOARDS.includes(ui.view) ? el("button", { title: "Toggle Focus / System", onclick: () => setScope(focusScope() ? "system" : "focus") }, focusScope() ? "Focus" : "System") : null,
+    b && b.view && BOARDS.includes(ui.view) ? el("button", { title: "Fit (0)", onclick: () => fit(b, true) }, `${Math.round(b.view.k * 100)}%`) : null,
+    el("span", { class: "item", title: ui.agent.listening ? `An agent is listening (heartbeat ${ui.agent.last_seen})` : `No agent is listening. Start one with: foundry studio ${s.feature} --wait` },
+      el("span", { class: ui.agent.listening ? "agent-on" : "agent-off" }, ui.agent.listening ? "● Agent listening" : "○ No agent listening")),
+    el("button", { title: "Command palette", onclick: openPalette }, isMac ? "⌘K" : "Ctrl+K"),
+    el("span", { class: "item", title: "Live: reloads when the model, its snapshot or folds, the comments, or a Scenario changes" }, el("i", { class: `live${ui.offline ? " down" : ""}` })),
+  ];
+  $("#status").replaceChildren(...left.filter(Boolean), el("span", { class: "grow" }), ...right.filter(Boolean));
+}
+
+/* ---- command palette ---- */
+
+function commands() {
+  const b = () => ui.boards[ui.view];
+  return [
+    ["Show Architecture", () => showView("architecture"), "view"], ["Show Data model", () => showView("data-model"), "view"],
+    ["Show Spec", () => showView("requirements"), "view"], ["Show model source", () => openSource(ui.state.files.model, null), "view"],
+    ui.state.files.base ? ["Show system model source", () => openSource(ui.state.files.base, null), "view"] : null,
+    ui.state.has_focus ? ["Focus: only this feature", () => setScope("focus"), "command"] : null,
+    ui.state.has_focus ? ["System: the whole system", () => setScope("system"), "command"] : null,
+    ["Go to definition", () => goToDefinition(ui.selected), "command", "F12"],
+    ["Next problem", () => goToProblem(ui.punchAt + 1), "command", "F8"], ["Previous problem", () => goToProblem(ui.punchAt - 1), "command", "⇧F8"],
+    ["Fit the canvas", () => b() && b().view && fit(b(), true), "command", "0"], ["Reset layout", resetLayout, "command"],
+    ["Copy element id", () => ui.selected ? copy(ui.selected, ui.selected) : toast("Select an element first"), "command"],
+    ["Open in editor", () => { const d = ui.selected && defOf(ui.selected); if (d) location.href = editorLink(d.path, d.line); else toast("Select an element first"); }, "command"],
+    ["Toggle side bar", () => toggleSide(), "command", isMac ? "⌘B" : "Ctrl+B"], ["Toggle panel", () => togglePanel(), "command", isMac ? "⌘J" : "Ctrl+J"],
+    ["Toggle Inspector", () => toggleInsp(), "command", isMac ? "⌘⌥B" : "Ctrl+Alt+B"],
+    ["Show Explorer", () => setAct("explorer"), "command"], ["Show Changes", () => setAct("changes"), "command"], ["Show Comments", () => setAct("comments"), "command"],
+    ["Show Problems", () => togglePanel(true, "problems"), "command"], ["Show Impact", () => togglePanel(true, "impact"), "command"],
+  ].filter(Boolean).map(([label, run, kind, key]) => ({ label, run, kind, key, detail: "" }));
+}
+function paletteItems() {
+  const s = ui.state, ix = index();
+  const els = [...ui.anchors].map(id => {
+    const n = ix.nodes.get(id);
+    const detail = n ? (n.subtitle || n.context || "") : kindOf(id) === "requirement" ? (s.requirements.find(r => r.id === refOf(id)) || {}).statement || ""
+      : kindOf(id) === "decision" ? (s.decisions.find(d => d.id === refOf(id)) || {}).title || "" : kindOf(id);
+    return { label: labelOf(id), id, kind: iconKind(id), detail, run: () => reveal(id) };
+  });
+  return [...commands(), ...els];
+}
+function fuzzy(q, text) {
+  if (!q) return { score: 0, hits: [] };
+  const t = text.toLowerCase(), hits = [];
+  let score = 0, j = 0, prev = -2;
+  for (const ch of q.toLowerCase()) {
+    const k = t.indexOf(ch, j);
+    if (k < 0) return null;
+    score += k === prev + 1 ? 3 : 1;
+    if (k === 0 || /[\s:._\->]/.test(t[k - 1])) score += 2;
+    hits.push(k); prev = k; j = k + 1;
+  }
+  return { score: score - t.length * 0.01, hits };
+}
+function openPalette(initial = "") {
+  ui.pal = { items: paletteItems(), at: 0, shown: [] };
+  const box = $("#palette"), input = $("#pal-input");
+  box.hidden = false; input.value = initial; input.focus();
+  filterPalette();
+}
+function closePalette() { $("#palette").hidden = true; }
+function filterPalette() {
+  const q = $("#pal-input").value.trim();
+  const scored = [];
+  for (const it of ui.pal.items) {
+    const m = fuzzy(q, it.label) || (it.id ? fuzzy(q, it.id) : null);
+    if (m) scored.push({ it, m });
+  }
+  scored.sort((a, b) => b.m.score - a.m.score);
+  ui.pal.shown = (q ? scored : scored.filter(x => x.it.kind === "view" || x.it.kind === "command").concat(scored.filter(x => x.it.id))).slice(0, 60);
+  ui.pal.at = 0;
+  drawPalette();
+}
+function drawPalette() {
+  const list = $("#pal-list");
+  if (!ui.pal.shown.length) { list.replaceChildren(el("div", { class: "pal-empty" }, "No matches")); return; }
+  list.replaceChildren(...ui.pal.shown.map(({ it, m }, i) => {
+    const hits = new Set(it.label.toLowerCase() === it.label.toLowerCase() && m.hits.length && fuzzy($("#pal-input").value.trim(), it.label) ? m.hits : []);
+    const label = [...it.label].map((ch, k) => hits.has(k) ? el("b", {}, ch) : ch);
+    return el("div", { class: `pal-item${i === ui.pal.at ? " on" : ""}`, "data-i": i },
+      icon(it.kind === "view" ? "view" : it.kind), el("span", { class: "pl" }, label),
+      el("span", { class: "pd" }, it.id ? it.id : it.kind === "view" ? "" : "Command"), it.detail && it.id ? el("span", { class: "pd" }, it.detail) : null,
+      it.key ? el("span", { class: "pk" }, it.key) : decoEl(it.id || ""));
+  }));
+  const on = $(".pal-item.on", list); if (on) on.scrollIntoView({ block: "nearest" });
+}
+function runPalette(i) {
+  const pick = ui.pal.shown[i];
+  closePalette();
+  if (pick) pick.it.run();
+}
+
+/* ================= selection + navigation ================= */
+
+function markSelection() {
+  for (const n of $$("[data-anchor]")) { if (!n.classList.contains("pin")) n.classList.toggle("selected", n.dataset.anchor === ui.selected); }
+  for (const b of Object.values(ui.boards)) {
+    if (!b.lay) continue;
+    for (const { e, g } of b.edgeEls) $(".line", g).setAttribute("marker-end", `url(#m-${MARKER[e.kind] || "arrow"}${e.id === ui.selected ? "-on" : ""})`);
+    drawPins(b);
+  }
+}
+function select(id) {
+  ui.selected = id || null;
+  clearTimeout(select.timer);  // report a selection once it settles (US-9)
+  if (id) select.timer = setTimeout(() => { if (ui.selected === id) api("/api/events", { event: "selected", target: id }).catch(() => {}); }, 800);
+  try { history.replaceState(null, "", location.pathname + location.search + (id ? `#${encodeURIComponent(id)}` : "")); } catch {}
+  if (id) expandTo(id);
+  markSelection(); renderInspector(); renderCrumbs(); renderStatus();
+  if (ui.act === "explorer") { renderSide(); const row = $(`#side-body .tr.selected`); if (row) row.scrollIntoView({ block: "nearest" }); }
+  if (ui.view === "source") renderSource(true);
+}
+function expandTo(id) {
+  const n = index().nodes.get(ownerOf(id)), k = kindOf(id);
+  const add = key => { if (!ui.expanded.has(key)) ui.expanded.add(key); };
+  if (n) { const g = n.view === "architecture" ? "group:architecture" : "group:data-model"; add(g); if (n.context) add(`${g}/${n.context}`); if (k === "field") add(n.id); }
+  if (k === "requirement") { const r = ui.state.requirements.find(x => x.id === refOf(id)); add("group:requirements"); if (r && r.story) add(`story:${r.story}`); else add("group:requirements/non-functional"); }
+  if (k === "decision") add("group:decisions");
+  store.set("expanded", [...ui.expanded]);
+}
+function reveal(anchor) {
+  if (!anchor) return;
+  if (anchor.startsWith("view:")) { showView(anchor.slice(5)); return; }
+  const view = VIEW_OF[kindOf(anchor)];
+  if (BOARDS.includes(view) && focusScope() && !placed(ui.boards[view], anchor)) {
+    setScope("system"); toast("Outside the feature's focus: showing the System scope");
+  }
+  if (view) showView(view);
+  select(anchor);
+  if (BOARDS.includes(view)) { const b = ui.boards[view]; if (b && b.view) centerOn(b, anchor); return; }
+  const target = $$(`#view-${view} [data-anchor]`).find(n => n.dataset.anchor === anchor);
+  if (target) target.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
+}
+
+function setAct(act) {
+  if (ui.act === act && !document.body.classList.contains("no-side")) { toggleSide(false); return; }
+  ui.act = act; store.set("act", act);
+  document.body.classList.remove("no-side");
+  renderSide(); relayout();
+}
+function toggleSide(force) { document.body.classList.toggle("no-side", force === undefined ? undefined : !force); store.set("no-side", document.body.classList.contains("no-side")); renderSide(); relayout(); }
+function togglePanel(force, tab) {
+  if (tab) { ui.ptab = tab; store.set("ptab", tab); }
+  document.body.classList.toggle("no-panel", force === undefined ? undefined : !force);
+  store.set("no-panel", document.body.classList.contains("no-panel"));
+  renderPanel(); relayout();
+}
+function toggleInsp(force) { document.body.classList.toggle("no-insp", force === undefined ? undefined : !force); store.set("no-insp", document.body.classList.contains("no-insp")); relayout(); }
+function relayout() { setTimeout(() => { const b = ui.boards[ui.view]; if (b && b.view) applyView(b); }, 0); }
+function resetLayout() {
+  const b = ui.boards[ui.view];
+  if (!b || !BOARDS.includes(ui.view)) return;
+  store.set(posKey(ui.view), {}); buildBoard(ui.view); measureBoard(b); drawBoard(b); fit(b, true); markSelection(); toast("Layout reset");
+}
+
+/* ================= actions ================= */
+
+async function postComment() {
+  const ta = $("#new-body");
+  if (!ta || !ta.value.trim() || !ui.selected) return;
+  try {
+    const c = await api("/api/comments", { target: ui.selected, body: ta.value });
+    delete ui.drafts["new:" + ui.selected];
+    ta.value = ""; ta.blur();
+    ui.focusComment = c.id;
+    toast(`Added ${c.id}`);
+    await refresh();
+  } catch (e) { toast(e.message); }
+}
+// "path:line" -> [path, line]; a bare path (a missing block) opens the whole file at line 1.
+function locationOf(loc) {
+  const m = /^(.*):(\d+)$/.exec(loc);
+  return m ? [m[1], +m[2]] : [loc, 1];
+}
+
+async function choose(decision, option) {
+  try {
+    await api(`/api/decisions/${encodeURIComponent(decision)}/choose`, { option });
+    toast(ui.agent && ui.agent.listening ? `Chose ${option}: the agent will record it` : `Chose ${option}: no agent is listening yet`);
+    await refresh();
+  } catch (e) { toast(e.message); }
+}
+
+async function act(id, action, body) {
+  if (action === "reply" && !(body || "").trim()) return;
+  try {
+    await api(`/api/comments/${id}/${action}`, action === "reply" ? { body } : {});
+    if (action === "reply") { delete ui.drafts["reply:" + id]; ui.replying = null; }
+    ui.focusComment = id;
+    if (document.activeElement) document.activeElement.blur();
+    await refresh();
+  } catch (e) { toast(e.message); }
+}
+
+/* ================= live reload ================= */
+
+async function refresh() {
+  if (Object.values(ui.boards).some(b => b.drag)) { ui.deferred = true; return; }
+  const state = await api("/api/state");
+  const modelChanged = !ui.state || state.views_key !== ui.state.views_key || state.error !== ui.state.error;  // the model or its base
+  ui.state = state; ui.version = state.version;
+  if (modelChanged) { ui.source.key = null; render(); if (ui.view === "source") { await loadSource(); renderSource(); } return; }
+  renderSpec(); renderSide(); renderPanel(); renderInspector(); renderStatus(); markSelection();
+}
+async function poll() {
+  try {
+    const { version, agent } = await api("/api/version");
+    if (ui.offline) { ui.offline = false; renderStatus(); }
+    if (agent && agent.listening !== ui.agent.listening) { ui.agent = agent; renderStatus(); renderSide(); renderInspector(); }
+    else if (agent) ui.agent = agent;
+    if (version !== ui.version) await refresh();
+    if (ui.ptab === "activity" && !document.body.classList.contains("no-panel")) { const n = ui.activityNext; await loadActivity(); if (ui.activityNext !== n) renderActivity(); }
+  } catch { ui.offline = true; renderStatus(); }
+  setTimeout(poll, 1500);
+}
+
+/* ================= wiring ================= */
+
+document.addEventListener("click", e => {
+  const actBtn = e.target.closest(".activity [data-act]");
+  if (actBtn) { setAct(actBtn.dataset.act); return; }
+  if (e.target.closest("#palette-btn")) { openPalette(); return; }
+  if (e.target.closest("#palette") && !e.target.closest(".pal-box")) { closePalette(); return; }
+  const palItem = e.target.closest(".pal-item");
+  if (palItem) { runPalette(+palItem.dataset.i); return; }
+  const toggle = e.target.closest("[data-toggle]");
+  if (toggle) { toggle.dataset.toggle === "insp" ? toggleInsp() : togglePanel(false); return; }
+  const tab = e.target.closest("#tabs [data-view]");
+  if (tab) { tab.dataset.view === "source" ? openSource(ui.source.path || ui.state.files.model, ui.source.line) : showView(tab.dataset.view); return; }
+  const scope = e.target.closest("#controls [data-scope]");
+  if (scope) { if (scope.dataset.scope !== (focusScope() ? "focus" : "system")) setScope(scope.dataset.scope); return; }
+  const z = e.target.closest("#controls [data-zoom]");
+  if (z) {
+    const b = ui.boards[ui.view];
+    if (!b || !b.view) return;
+    if (z.dataset.zoom === "fit") fit(b, true);
+    else if (z.dataset.zoom === "reset") resetLayout();
+    else zoomAt(b, b.svg.clientWidth / 2, b.svg.clientHeight / 2, z.dataset.zoom === "in" ? 1.25 : 0.8);
+    return;
+  }
+  const ptab = e.target.closest(".panel-tabs [data-ptab]");
+  if (ptab) { ui.ptab = ptab.dataset.ptab; store.set("ptab", ui.ptab); if (ui.ptab === "activity") loadActivity().then(renderPanel); else renderPanel(); return; }
+  const prob = e.target.closest("#panel-body [data-punch]");
+  if (prob) { goToProblem(+prob.dataset.punch); return; }
+  const filt = e.target.closest(".filters [data-filter]");
+  if (filt) { ui.filter = filt.dataset.filter; store.set("filter", ui.filter); renderSide(); return; }
+  const tr = e.target.closest("#side-body .tr");
+  if (tr) {
+    const key = tr.dataset.key, hasKids = tr.querySelector(".tw svg");
+    if (tr.dataset.anchor && !(e.target.closest(".tw") && hasKids)) reveal(tr.dataset.anchor);
+    if (hasKids && (!tr.dataset.anchor || e.target.closest(".tw") || tr.classList.contains("section"))) {
+      ui.expanded.has(key) ? ui.expanded.delete(key) : ui.expanded.add(key);
+      store.set("expanded", [...ui.expanded]); renderSide();
+    }
+    return;
+  }
+  const line = e.target.closest("#code .ln[data-def]");
+  if (line) { select(line.dataset.def); return; }
+  const anchored = e.target.closest("#view-requirements [data-anchor], #panel-body .prow[data-anchor]");
+  if (anchored) { anchored.closest("#panel-body") ? reveal(anchored.dataset.anchor) : select(anchored.dataset.anchor); return; }
+});
+document.addEventListener("dblclick", e => {
+  const tr = e.target.closest("#side-body .tr[data-anchor]");
+  if (tr) goToDefinition(tr.dataset.anchor);
+});
+$("#pal-input").addEventListener("input", filterPalette);
+$("#pal-input").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); ui.pal.at = Math.min(ui.pal.at + 1, ui.pal.shown.length - 1); drawPalette(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); ui.pal.at = Math.max(ui.pal.at - 1, 0); drawPalette(); }
+  else if (e.key === "Enter") { e.preventDefault(); runPalette(ui.pal.at); }
+  else if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+});
+document.addEventListener("keydown", e => {
+  const mod = isMac ? e.metaKey : e.ctrlKey, key = e.key.toLowerCase();
+  if (mod && (key === "k" || key === "p")) { e.preventDefault(); openPalette(); return; }
+  if (mod && e.altKey && key === "b") { e.preventDefault(); toggleInsp(); return; }
+  if (mod && key === "b") { e.preventDefault(); toggleSide(); return; }
+  if (mod && key === "j") { e.preventDefault(); togglePanel(); return; }
+  if (mod && e.shiftKey && key === "e") { e.preventDefault(); setAct("explorer"); return; }
+  if (!$("#palette").hidden) return;
+  if (e.key === "F8") { e.preventDefault(); goToProblem(ui.punchAt + (e.shiftKey ? -1 : 1)); return; }
+  if (e.key === "F12") { e.preventDefault(); goToDefinition(ui.selected); return; }
+  const t = e.target instanceof Element ? e.target : null;
+  if ((t && t.closest("textarea, input")) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") { select(null); return; }
+  if (key === "n") { e.preventDefault(); goToProblem(ui.punchAt + (e.shiftKey ? -1 : 1)); return; }
+  const onButton = t && t.closest("button");
+  if (((e.key === "Enter" && !onButton) || key === "c") && ui.selected) {
+    const ta = $("#new-body");
+    if (ta) { e.preventDefault(); toggleInsp(true); ta.focus(); }
+    return;
+  }
+  const b = ui.boards[ui.view];
+  if (!b || !b.view || !BOARDS.includes(ui.view)) return;
+  const W = b.svg.clientWidth, H = b.svg.clientHeight;
+  const keys = {
+    "+": () => zoomAt(b, W / 2, H / 2, 1.25), "=": () => zoomAt(b, W / 2, H / 2, 1.25),
+    "-": () => zoomAt(b, W / 2, H / 2, 0.8), "0": () => fit(b, true),
+    "1": () => zoomAt(b, W / 2, H / 2, 1 / b.view.k),
+    f: () => {
+      const sel = ui.selected && (b.nodes.has(ui.selected) ? ui.selected : b.rowOf.has(ui.selected) ? b.rowOf.get(ui.selected)[0].node.id : null);
+      sel ? focusCard(b, sel) : fit(b, true);
+    },
+  };
+  const run = keys[key];
+  if (run) { e.preventDefault(); run(); }
+});
+window.addEventListener("resize", relayout);
+
+if (store.get("no-side", false)) document.body.classList.add("no-side");
+if (store.get("no-panel", false)) document.body.classList.add("no-panel");
+if (store.get("no-insp", false)) document.body.classList.add("no-insp");
+window.addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+refresh()
+  .then(() => { if (location.hash.length > 1) reveal(decodeURIComponent(location.hash.slice(1))); })
+  .then(poll)
+  .catch(e => { $("#notice").textContent = String(e); $("#notice").classList.add("on"); poll(); });
+</script>
+</body>
+</html>
